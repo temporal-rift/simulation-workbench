@@ -56,9 +56,9 @@ def played(game, era, player, action, target=None):
 
 
 def declared(game, era, player, target=None):
-    event, outcome = (target or (None, None))[:2]
+    event, outcome, target_player = target if target is not None else (None, None, None)
     return {"gameId": game, "eraNumber": era, "roundNumber": 1, "playerId": player, "mode": "RALLY",
-            "targetEventId": event, "targetOutcomeId": outcome}
+            "targetEventId": event, "targetOutcomeId": outcome, "targetPlayerId": target_player}
 
 
 def scored(game, era, updates):
@@ -69,12 +69,27 @@ def scored(game, era, updates):
 
 
 class SameTargetVoidsTest(unittest.TestCase):
+    def test_only_signature_bets_with_an_outcome_form_groups(self):
+        cases = [case_row("c1", "g1", ["WEAVERS", "ACTIVISTS"])]
+        rows = [event_row("c1", "g1", "FactionAssigned", assigned("g1", "p0", "WEAVERS")),
+                event_row("c1", "g1", "FactionAssigned", assigned("g1", "p1", "ACTIVISTS")),
+                event_row("c1", "g1", "ActivistDeclarationRecorded", declared("g1", 1, "p1", ("e", "o", None))),
+                event_row("c1", "g1", "ScoresUpdated",
+                          scored("g1", 1, [("p0", "WEAVERS", "OTHER"), ("p1", "ACTIVISTS", "OTHER")]))]
+        tapestry = event_row("c1", "g1", "SpecialActionPlayed",
+                             played("g1", 1, "p0", "TAPESTRY", ("e", "o", None)))
+        thread = event_row("c1", "g1", "SpecialActionPlayed",
+                           played("g1", 1, "p0", "THREAD", ("e", "o", None)))
+        self.assertEqual(voids.find_groups(cases, [*rows, tapestry]), [])
+        group, = voids.find_groups(cases, [*rows, tapestry, thread])
+        self.assertTrue(group["verifiable"])
+
     def test_verifiable_group_without_erasure(self):
         cases = [case_row("c1", "g1", ["WEAVERS", "PROPHETS"])]
         rows = [event_row("c1", "g1", "FactionAssigned", assigned("g1", "p0", "WEAVERS")),
                 event_row("c1", "g1", "FactionAssigned", assigned("g1", "p1", "PROPHETS")),
                 event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p0", "THREAD", ("e", "o", None))),
-                event_row("c1", "g1", "ActivistDeclarationRecorded", declared("g1", 1, "p1", ("e", "o"))),
+                event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p1", "FORESIGHT", ("e", "o", None))),
                 event_row("c1", "g1", "ScoresUpdated",
                           scored("g1", 1, [("p0", "WEAVERS", "OTHER"), ("p1", "PROPHETS", "OTHER")]))]
         result = voids.analyze(cases, rows)
@@ -94,7 +109,7 @@ class SameTargetVoidsTest(unittest.TestCase):
         base = [event_row("c1", "g1", "FactionAssigned", assigned("g1", "p0", "WEAVERS")),
                 event_row("c1", "g1", "FactionAssigned", assigned("g1", "p1", "PROPHETS")),
                 event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p0", "THREAD", ("e", "o", None))),
-                event_row("c1", "g1", "ActivistDeclarationRecorded", declared("g1", 1, "p1", ("e", "o")))]
+                event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p1", "FORESIGHT", ("e", "o", None)))]
         settled_win = base + [event_row("c1", "g1", "ScoresUpdated",
                                         scored("g1", 1, [("p0", "WEAVERS", "CHAIN_LINK_ADDED"),
                                                          ("p1", "PROPHETS", "OTHER")]))]
@@ -115,7 +130,7 @@ class SameTargetVoidsTest(unittest.TestCase):
                 event_row("c1", "g1", "FactionAssigned", assigned("g1", "p1", "PROPHETS")),
                 event_row("c1", "g1", "FactionAssigned", assigned("g1", "p2", "ERASERS")),
                 event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p0", "THREAD", ("e", "o", None))),
-                event_row("c1", "g1", "ActivistDeclarationRecorded", declared("g1", 1, "p1", ("e", "o"))),
+                event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p1", "FORESIGHT", ("e", "o", None))),
                 event_row("c1", "g1", "SpecialActionPlayed",
                           played("g1", 1, "p2", "ANNIHILATE", ("e", "o", None))),
                 event_row("c1", "g1", "ScoresUpdated",
@@ -132,7 +147,7 @@ class SameTargetVoidsTest(unittest.TestCase):
                 event_row("c1", "g1", "FactionAssigned", assigned("g1", "p1", "PROPHETS")),
                 event_row("c1", "g1", "FactionAssigned", assigned("g1", "p2", "ERASERS")),
                 event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p0", "THREAD", ("e", "o", None))),
-                event_row("c1", "g1", "ActivistDeclarationRecorded", declared("g1", 1, "p1", ("e", "o"))),
+                event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p1", "FORESIGHT", ("e", "o", None))),
                 event_row("c1", "g1", "SpecialActionPlayed",
                           played("g1", 1, "p2", "ANNIHILATE", ("other", "o", None))),
                 event_row("c1", "g1", "ScoresUpdated",
@@ -147,11 +162,37 @@ class SameTargetVoidsTest(unittest.TestCase):
         rows = [event_row("c1", "g1", "FactionAssigned", assigned("g1", "p0", "WEAVERS")),
                 event_row("c1", "g1", "FactionAssigned", assigned("g1", "p1", "PROPHETS")),
                 event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p0", "THREAD", ("e", "o", None))),
-                event_row("c1", "g1", "ActivistDeclarationRecorded", declared("g1", 1, "p1", ("e", "o"))),
+                event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p1", "FORESIGHT", ("e", "o", None))),
                 event_row("c1", "g1", "ScoresUpdated",
                           scored("g1", 1, [("p0", "WEAVERS", "CHAIN_LINK_ADDED,PARADOX_STABILIZED"),
                                            ("p1", "PROPHETS", "EVENT_RESOLVED_AS_WRITTEN,OTHER")]))]
         self.assertEqual(voids.analyze(cases, rows)["groups"], [])
+
+    def test_non_bet_specials_never_form_groups(self):
+        cases = [case_row("c1", "g1", ["WEAVERS", "PROPHETS"])]
+        rows = [event_row("c1", "g1", "FactionAssigned", assigned("g1", "p0", "WEAVERS")),
+                event_row("c1", "g1", "FactionAssigned", assigned("g1", "p1", "PROPHETS")),
+                event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p0", "MIMIC", ("e", "o", None))),
+                event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p1", "SEAL", ("e", "o", None))),
+                event_row("c1", "g1", "ScoresUpdated",
+                          scored("g1", 1, [("p0", "WEAVERS", "OTHER"), ("p1", "PROPHETS", "OTHER")]))]
+        self.assertEqual(voids.analyze(cases, rows)["groups"], [])
+
+    def test_player_targeted_voids_group_by_target_player(self):
+        cases = [case_row("c1", "g1", ["WEAVERS", "REVISIONISTS"])]
+        rows = [event_row("c1", "g1", "FactionAssigned", assigned("g1", "p0", "WEAVERS")),
+                event_row("c1", "g1", "FactionAssigned", assigned("g1", "p1", "REVISIONISTS")),
+                event_row("c1", "g1", "SpecialActionPlayed",
+                          played("g1", 1, "p0", "THREAD", (None, None, "px"))),
+                event_row("c1", "g1", "SpecialActionPlayed",
+                          played("g1", 1, "p1", "REWRITE", (None, None, "px"))),
+                event_row("c1", "g1", "ScoresUpdated",
+                          scored("g1", 1, [("p0", "WEAVERS", "OTHER"), ("p1", "REVISIONISTS", "OTHER")]))]
+        group, = voids.analyze(cases, rows)["groups"]
+        self.assertEqual((group["targetEvent"], group["targetOutcome"], group["targetPlayer"]),
+                         (None, None, "px"))
+        self.assertTrue(group["verifiable"])
+        self.assertFalse(group["erasureAttributed"])
 
     def test_settled_targetless_and_single_commitments_form_no_group(self):
         cases = [case_row("c1", "g1", ["WEAVERS", "PROPHETS"])]
@@ -170,14 +211,14 @@ class SameTargetVoidsTest(unittest.TestCase):
         rows = [event_row("c1", "g1", "FactionAssigned", assigned("g1", "p0", "WEAVERS")),
                 event_row("c1", "g1", "FactionAssigned", assigned("g1", "p1", "PROPHETS")),
                 event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p0", "THREAD", ("e", "o", None))),
-                event_row("c1", "g1", "ActivistDeclarationRecorded", declared("g1", 1, "p1", ("e", "o"))),
+                event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p1", "FORESIGHT", ("e", "o", None))),
                 event_row("c1", "g1", "ScoresUpdated",
                           scored("g1", 1, [("p0", "WEAVERS", "OTHER"), ("p1", "PROPHETS", "OTHER")])),
                 event_row("c2", "g2", "FactionAssigned", assigned("g2", "p0", "ERASERS")),
                 event_row("c2", "g2", "FactionAssigned", assigned("g2", "p1", "PROPHETS")),
                 event_row("c2", "g2", "SpecialActionPlayed",
                           played("g2", 1, "p0", "ANNIHILATE", ("e", "o", None))),
-                event_row("c2", "g2", "ActivistDeclarationRecorded", declared("g2", 1, "p1", ("e", "o"))),
+                event_row("c2", "g2", "SpecialActionPlayed", played("g2", 1, "p1", "FORESIGHT", ("e", "o", None))),
                 event_row("c2", "g2", "ScoresUpdated",
                           scored("g2", 1, [("p0", "ERASERS", "OTHER"), ("p1", "PROPHETS", "OTHER")]))]
         groups = {group["game"]: group for group in voids.analyze(cases, rows)["groups"]}
@@ -193,7 +234,7 @@ class SameTargetVoidsTest(unittest.TestCase):
                     event_row("c1", "g1", "FactionAssigned", assigned("g1", "p1", "PROPHETS")),
                     event_row("c1", "g1", "SpecialActionPlayed",
                               played("g1", 1, "p0", "THREAD", ("e", "o", None))),
-                    event_row("c1", "g1", "ActivistDeclarationRecorded", declared("g1", 1, "p1", ("e", "o"))),
+                    event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p1", "FORESIGHT", ("e", "o", None))),
                     event_row("c1", "g1", "ScoresUpdated",
                               scored("g1", 1, [("p0", "WEAVERS", "OTHER"), ("p1", "PROPHETS", "OTHER")]))]
             (root / "cases.jsonl").write_text("\n".join(map(json.dumps, cases)) + "\n", encoding="utf-8")
@@ -243,8 +284,12 @@ class CrossStyleBaselineTest(unittest.TestCase):
             baseline.build_manifest({"items": []}, bundles(), presets("a", "b", "c"), 3, 9300000, 3)
         with self.assertRaisesRegex(ValueError, "lane bundle"):
             baseline.build_manifest(discovery(), {"items": []}, presets("a", "b", "c"), 3, 9300000, 3)
-        with self.assertRaisesRegex(ValueError, "3 to 5 presets"):
+        with self.assertRaisesRegex(ValueError, "exactly 3 presets"):
             baseline.build_manifest(discovery(), bundles(), presets("a", "b"), 3, 9300000, 3)
+        with self.assertRaisesRegex(ValueError, "exactly 3 presets"):
+            baseline.build_manifest(discovery(), bundles(), presets("a", "b", "c", "d"), 3, 9300000, 3)
+        with self.assertRaisesRegex(ValueError, "distinct artifact digests"):
+            baseline.build_manifest(discovery(), bundles(), presets("a", "b", "b"), 3, 9300000, 3)
         with self.assertRaisesRegex(ValueError, "at least 2 blocks"):
             baseline.parse_blocks(["3:1"])
         with self.assertRaisesRegex(ValueError, "3, 4 or 5"):
@@ -269,7 +314,7 @@ import cross_style_report as report
 
 def cohort(table, players, metrics):
     return {"tableId": table, "playerCount": players, "factionSet": None, "seatIndex": None,
-            "metrics": metrics}
+            "caseCounts": {"succeeded": 3, "requested": 3}, "metrics": metrics}
 
 
 def win_metric(faction, value, low, high):
@@ -288,8 +333,22 @@ def reason_metric(faction, reason, value):
 
 
 class CrossStyleReportTest(unittest.TestCase):
+    def test_win_ratio_splits_ties_and_scales_to_even_share(self):
+        seats = ["ERASERS", "PROPHETS", "WEAVERS"]
+        cases = [case_row("c1", "g1", seats), case_row("c2", "g2", seats)]
+        cases[0]["result"]["winners"] = [{"seatIndex": 0}, {"seatIndex": 1}]
+        cases[1]["result"]["winners"] = [{"seatIndex": 0}]
+        cases[1]["seed"] = "2"
+        cells = {cell["faction"]: cell for cell in report.win_ratios(cases, 3)["greedy"]}
+        self.assertEqual({f: c["value"] for f, c in cells.items()},
+                         {"ERASERS": 2.25, "PROPHETS": 0.75, "WEAVERS": 0})
+        self.assertEqual(cells["ERASERS"]["precision"], "imprecise")
+        self.assertEqual(cells["WEAVERS"]["precision"], "inconclusive")
+        self.assertIsNone(cells["WEAVERS"]["interval"])
+
     def test_precision_flags_and_measures(self):
-        rep = {"cohorts": [cohort("spread", 3, [win_metric("ERASERS", 0.4, 0.35, 0.45),
+        rep = {"runId": "run", "manifestDigest": "digest",
+               "cohorts": [cohort("spread", 3, [win_metric("ERASERS", 0.4, 0.35, 0.45),
                                                 win_metric("WEAVERS", 0.0, 0.0, 0.0),
                                                 win_metric("PROPHETS", 0.5, 0.3, 0.7),
                                                 win_metric("REVISIONISTS", 0.2, None, None),
@@ -307,15 +366,15 @@ class CrossStyleReportTest(unittest.TestCase):
                          case_row("c2", "g2", ["WEAVERS"], table="spread"),
                          case_row("c3", "g3", ["WEAVERS"], table="spread")]
             for case in case_rows:
-                case["result"] = {"eras": 5, "endReason": "TIMELINE_STABILIZED"}
-            case_rows[1]["result"] = {"eras": 3, "endReason": "TIMELINE_COLLAPSED"}
-            case_rows[2]["result"] = {"eras": 3, "endReason": "TIMELINE_STABILIZED"}
+                case["result"] = {"eras": 5, "endReason": "TIMELINE_STABILIZED", "winners": []}
+            case_rows[1]["result"].update(eras=3, endReason="TIMELINE_COLLAPSED")
+            case_rows[2]["result"].update(eras=3)
             for size in (3, 4, 5):
                 (root / f"report-{size}.json").write_text(json.dumps(rep), encoding="utf-8")
                 (root / f"voids-{size}.json").write_text(json.dumps(voids), encoding="utf-8")
                 (root / f"events-{size}.jsonl").write_text("", encoding="utf-8")
-                (root / f"cases-{size}.jsonl").write_text("\n".join(map(json.dumps, case_rows)) + "\n",
-                                                         encoding="utf-8")
+                rows = (json.dumps(dict(case, playerCount=size)) for case in case_rows)
+                (root / f"cases-{size}.jsonl").write_text("\n".join(rows) + "\n", encoding="utf-8")
             args = []
             for flag, stem in (("--report", "report"), ("--voids", "voids"), ("--events", "events"),
                                ("--cases", "cases")):
@@ -324,15 +383,11 @@ class CrossStyleReportTest(unittest.TestCase):
                     args += [flag, f"{size}:{root / f'{stem}-{size}.{ext}'}"]
             self.assertEqual(report.main(args + [str(root / "out")]), 0)
             data = json.loads((root / "out" / "campaign-report.json").read_text(encoding="utf-8"))
-            flags = {m["dimensions"]["faction"]: m["precision"]
-                     for m in data["tables"]["3"]["spread"]["metrics"]
-                     if m["name"] == "faction_win_rate"}
-            self.assertEqual(flags, {"ERASERS": "ok", "WEAVERS": "inconclusive",
-                                     "PROPHETS": "imprecise", "REVISIONISTS": "imprecise"})
+            flags = {m["faction"]: m["precision"] for m in data["tables"]["3"]["spread"]["winRatios"]}
+            self.assertEqual(flags, {"WEAVERS": "inconclusive"})
             md = (root / "out" / "campaign-report.md").read_text(encoding="utf-8")
             self.assertIn("inconclusive", md)
             self.assertIn("WEAVERS 0.000 no interval inconclusive", md)
-            self.assertIn("REVISIONISTS 0.200 no interval imprecise", md)
             self.assertIn("exposure:", md)
             self.assertIn("truncations:", md)
             measures = data["measures"]["3"]["spread"]
@@ -347,7 +402,7 @@ class CrossStyleReportTest(unittest.TestCase):
 
     def test_parse_sized_rejects_missing_or_malformed_sizes(self):
         with self.assertRaisesRegex(ValueError, "exactly one file per player count"):
-            report.parse_sized(["3:a", "3:b", "4:c"])
+            report.parse_sized(["3:a", "3:b", "4:c", "5:d"])
         with self.assertRaisesRegex(ValueError, "N:path"):
             report.parse_sized(["3", "4:c", "5:d"])
         self.assertEqual(report.parse_sized(["5:e", "3:a", "4:c"]),

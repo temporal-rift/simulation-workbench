@@ -68,21 +68,16 @@ def build_manifest(policies_data, bundles_data, presets_data, players, seed_base
     spread = _policy_by_id(policies_data, "faction-spread")
     greedy = _policy_by_id(policies_data, "faction-greedy")
     styles = [preset["policy"] for preset in presets_data["presets"]]
-    if not 3 <= len(styles) <= 5:
-        raise ValueError(f"Need 3 to 5 presets, found {len(styles)}")
+    if len(styles) != 3:
+        raise ValueError(f"Need exactly 3 presets, found {len(styles)}")
     if len(bundles_data["items"]) != 1:
         raise ValueError("Expected exactly one lane bundle; select the intended bundle explicitly")
     bundle = bundles_data["items"][0]
-    seen = set()
-    policies = []
-    for policy in ({"id": spread["id"], "version": spread["version"],
-                    "artifactDigest": spread["artifactDigest"], "parameters": {}},
-                   {"id": greedy["id"], "version": greedy["version"],
-                    "artifactDigest": greedy["artifactDigest"], "parameters": {}},
-                   *styles):
-        if policy["artifactDigest"] not in seen:
-            seen.add(policy["artifactDigest"])
-            policies.append(policy)
+    policies = [{"id": policy["id"], "version": policy["version"],
+                 "artifactDigest": policy["artifactDigest"], "parameters": {}}
+                for policy in (spread, greedy)] + styles
+    if len({policy["artifactDigest"] for policy in policies}) != len(policies):
+        raise ValueError("The five policies must have distinct artifact digests")
     tables = [_homogeneous_table("spread", policies[0], players),
               _homogeneous_table("greedy", policies[1], players),
               *_mixed_tables(styles, players)]

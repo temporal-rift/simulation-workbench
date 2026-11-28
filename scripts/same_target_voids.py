@@ -3,14 +3,16 @@
 
 Usage: python scripts/same_target_voids.py CASES.jsonl EVENTS.jsonl OUTPUT.json
 CASES.jsonl rows come from cross-style-cases.sql; EVENTS.jsonl rows from
-cross-style-evidence.sql. Commitments are SpecialActionPlayed and
-ActivistDeclarationRecorded payloads; settlements are ScoresUpdated updates.
+cross-style-evidence.sql. Commitments are the faction's signature bet or an
+Activist declaration of record; settlements are ScoresUpdated updates.
 A commitment is voided when its seat-era lists no win or miss reason of its
 faction. A group shares (game, era, target) with voided commitments from at
-least two distinct seats; target-less commitments cannot form a group. A group
-is verifiable when every voided seat has settlement records for that era,
-otherwise its evidence is incomplete. Erasure is attributed only when the same
-game and era records ANNIHILATED_OUTCOME.
+least two distinct seats, where target is the (event, outcome, player) triple;
+fully target-less commitments cannot form a group. A group is verifiable when
+every voided seat has settlement records for that era, otherwise its evidence
+is incomplete. Erasure is attributed only when an Eraser commitment in the same
+game and era shares the group's exact target and that Eraser's seat-era records
+ANNIHILATED_OUTCOME.
 """
 
 import sys
@@ -27,6 +29,8 @@ BET_REASONS = {
     "ACTIVISTS": ({"DECLARED_OUTCOME_WON", "DECLARED_OUTCOME_WON_WITH_RALLY"},
                   {"DECLARED_OUTCOME_MISSED", "DECLARED_OUTCOME_MISSED_WITH_RALLY"}),
 }
+BET_ACTIONS = {"ERASERS": "ANNIHILATE", "PROPHETS": "FORESIGHT",
+               "REVISIONISTS": "REWRITE", "WEAVERS": "THREAD"}
 
 
 def _index_cases(cases):
@@ -47,15 +51,16 @@ def _collect(rows):
         if row["type"] == "FactionAssigned":
             factions[(row["gameId"], payload["playerId"])] = payload["faction"]
         elif row["type"] in ("SpecialActionPlayed", "ActivistDeclarationRecorded"):
+            action = payload.get("specialAction")
+            if row["type"] == "SpecialActionPlayed" and action not in BET_ACTIONS.values():
+                continue
             commitments.append({"case": row["caseId"], "game": row["gameId"], "player": payload["playerId"],
-                                "era": payload["eraNumber"],
-                                "action": payload.get("specialAction", payload.get("mode")),
+                                "era": payload["eraNumber"], "action": action,
                                 "target": (payload.get("targetEventId"), payload.get("targetOutcomeId"),
                                            payload.get("targetPlayerId"))})
-            if payload.get("specialAction") == "ANNIHILATE":
+            if action == "ANNIHILATE":
                 eraser_targets[(row["gameId"], payload["eraNumber"], payload["playerId"])].add(
-                    (payload.get("targetEventId"), payload.get("targetOutcomeId"),
-                     payload.get("targetPlayerId")))
+                    commitments[-1]["target"])
         elif row["type"] == "ScoresUpdated":
             for update in payload["updates"]:
                 for reason in update["reason"].split(","):
@@ -63,7 +68,7 @@ def _collect(rows):
     erasures = {(game, era, target)
                 for (game, player, era), reasons in settlements.items()
                 if "ANNIHILATED_OUTCOME" in reasons
-                for target in eraser_targets.get((game, era, player), (konst for konst in ()))}
+                for target in eraser_targets.get((game, era, player), ())}
     return factions, commitments, settlements, erasures
 
 
@@ -71,7 +76,7 @@ def _voided(commitments, factions, settlements):
     voided = []
     for commitment in commitments:
         faction = factions.get((commitment["game"], commitment["player"]))
-        if faction is None:
+        if faction is None or commitment["action"] != BET_ACTIONS.get(faction):
             continue
         wins, misses = BET_REASONS[faction]
         reasons = settlements.get((commitment["game"], commitment["player"], commitment["era"]), set())
@@ -85,7 +90,10 @@ def find_groups(cases, rows):
     factions, commitments, settlements, erasures = _collect(rows)
     buckets = defaultdict(list)
     for commitment in _voided(commitments, factions, settlements):
-        if commitment["case"] not in seats_of or all(part is None for part in commitment["target"]):
+        case = seats_of.get(commitment["case"])
+        if case is None or case["game"] != commitment["game"]:
+            continue
+        if all(part is None for part in commitment["target"]):
             continue
         buckets[(commitment["game"], commitment["era"]) + commitment["target"]].append(commitment)
     groups = []
