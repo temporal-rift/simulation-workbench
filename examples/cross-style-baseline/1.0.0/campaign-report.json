@@ -46170,6 +46170,7 @@
     }
   },
   "gaps": [
+    "read-service source revision in the pinned manifests is the value served by the lane bundle, not a verified full commit SHA; the pinned image digests (sha256 of the jars) were verified instead, and the manifests are kept byte-identical to preserve the manifestDigest linkage with the reports",
     "5p greedy WEAVERS: win ratio [0, 0], inconclusive"
   ]
 }

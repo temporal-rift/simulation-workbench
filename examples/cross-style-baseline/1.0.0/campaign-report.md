@@ -123,4 +123,5 @@ Precision objective: 95% interval half-width 0.1 on the win ratio, per faction, 
 - truncations: 0 recorded (every game reached the 5-era maximum; rescore of greedy 3p reports 0 truncatedCases over 600 judged cases)
 
 ## Evidence gaps
+- read-service source revision in the pinned manifests is the value served by the lane bundle, not a verified full commit SHA; the pinned image digests (sha256 of the jars) were verified instead, and the manifests are kept byte-identical to preserve the manifestDigest linkage with the reports
 - 5p greedy WEAVERS: win ratio [0, 0], inconclusive

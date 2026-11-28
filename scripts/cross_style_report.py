@@ -133,7 +133,10 @@ def tapestry_use(table):
 
 
 def gaps(data):
-    found = []
+    found = ["read-service source revision in the pinned manifests is the value served by the lane "
+             "bundle, not a verified full commit SHA; the pinned image digests (sha256 of the jars) "
+             "were verified instead, and the manifests are kept byte-identical to preserve the "
+             "manifestDigest linkage with the reports"]
     incomplete = sum(v["incompleteGroups"] for size in data["voids"].values() for v in size["byTable"].values())
     if incomplete:
         found.append(f"{incomplete} same-target void groups lack settlement records for a voided seat; "
