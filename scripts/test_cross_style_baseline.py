@@ -332,6 +332,62 @@ def reason_metric(faction, reason, value):
             "method": "BLOCK_BOOTSTRAP"}, "unknownCount": 0}
 
 
+import verify_rescore_inputs as rescore_check
+
+
+def engine():
+    return {"maxEras": 5, "reasonPoints": [{"scoreReason": "WIN", "points": 1},
+                                           {"scoreReason": "MISS", "points": -1}]}
+
+
+def settled_case(name, game, table, factions, eras, end, updates):
+    cases = [{"runId": "run", "caseId": name, "seed": "1", "playerCount": len(factions), "state": "SUCCEEDED",
+              "tableId": table, "seats": [{"seatIndex": i, "faction": f} for i, f in enumerate(factions)],
+              "result": {"eras": eras, "endReason": end}, "gameId": game}]
+    rows = [event_row(name, game, "FactionAssigned", assigned(game, f"p{i}", f))
+            for i, f in enumerate(factions)]
+    rows.append(event_row(name, game, "ScoresUpdated",
+                          {"gameId": game, "eraNumber": eras,
+                           "updates": [{"playerId": f"p{i}", "faction": f, "pointsDelta": 0,
+                                        "reason": reason, "newTotal": 0}
+                                       for i, (f, reason) in enumerate(updates)]}))
+    return cases, rows
+
+
+class RescoreInputsTest(unittest.TestCase):
+    def test_judged_truncated_and_unpriced_are_distinguished(self):
+        judged, rows_j = settled_case("c1", "g1", "spread", ["WEAVERS"], 5, "TIMELINE_STABILIZED",
+                                      [("WEAVERS", "WIN")])
+        short, rows_s = settled_case("c2", "g2", "spread", ["WEAVERS"], 3, "TIMELINE_COLLAPSED",
+                                     [("WEAVERS", "MISS")])
+        truncated, rows_t = settled_case("c3", "g3", "spread", ["WEAVERS"], 3, "TIMELINE_STABILIZED",
+                                         [("WEAVERS", "MISS")])
+        unfunded, rows_u = settled_case("c4", "g4", "spread", ["WEAVERS"], 5, "TIMELINE_STABILIZED",
+                                        [("WEAVERS", "MYSTERY")])
+        result = rescore_check.verify(engine(), judged + short + truncated + unfunded,
+                                      rows_j + rows_s + rows_t + rows_u)
+        self.assertEqual(result["games"], 4)
+        self.assertEqual(result["judged"], 3)
+        self.assertEqual(result["truncated"], 1)
+        self.assertEqual(result["unpricedReasons"], ["MYSTERY"])
+        self.assertFalse(result["readable"])
+        self.assertEqual(result["byTable"]["spread"]["truncated"], 1)
+
+    def test_no_score_change_does_not_block_readability(self):
+        cases, rows = settled_case("c1", "g1", "spread", ["WEAVERS"], 5, "TIMELINE_STABILIZED",
+                                   [("WEAVERS", "NO_SCORE_CHANGE")])
+        result = rescore_check.verify(engine(), cases, rows)
+        self.assertTrue(result["readable"])
+        self.assertEqual(result["unpricedReasons"], [])
+
+    def test_clean_run_is_readable(self):
+        cases, rows = settled_case("c1", "g1", "spread", ["WEAVERS"], 5, "TIMELINE_STABILIZED",
+                                   [("WEAVERS", "WIN")])
+        result = rescore_check.verify(engine(), cases, rows)
+        self.assertTrue(result["readable"])
+        self.assertEqual((result["judged"], result["truncated"]), (1, 0))
+
+
 class CrossStyleReportTest(unittest.TestCase):
     def test_win_ratio_splits_ties_and_scales_to_even_share(self):
         seats = ["ERASERS", "PROPHETS", "WEAVERS"]
