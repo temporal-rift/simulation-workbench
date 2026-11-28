@@ -232,5 +232,59 @@ class CrossStyleBaselineTest(unittest.TestCase):
             self.assertEqual(len(five["seeds"]), 40)
 
 
+import cross_style_report as report
+
+
+def cohort(table, players, metrics):
+    return {"tableId": table, "playerCount": players, "factionSet": None, "seatIndex": None,
+            "metrics": metrics}
+
+
+def win_metric(faction, value, low, high):
+    return {"name": "faction_win_rate", "statistic": "RATE", "dimensions": {"faction": faction},
+            "value": value, "numerator": value, "denominator": 1, "unit": "games",
+            "status": "AVAILABLE", "interval": None if low is None else {"level": 0.95, "lower": low,
+            "upper": high, "method": "BLOCK_BOOTSTRAP"}, "unknownCount": 0}
+
+
+class CrossStyleReportTest(unittest.TestCase):
+    def test_precision_flags_and_measures(self):
+        rep = {"cohorts": [cohort("spread", 3, [win_metric("ERASERS", 0.4, 0.35, 0.45),
+                                                win_metric("WEAVERS", 0.0, 0.0, 0.0),
+                                                win_metric("PROPHETS", 0.5, 0.3, 0.7),
+                                                win_metric("REVISIONISTS", 0.2, None, None)])]}
+        voids = {"groups": [], "summary": {"games": 10, "groups": 2, "verifiableGroups": 1,
+                                           "incompleteGroups": 1, "erasureAttributedGroups": 0}}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for size in (3, 4, 5):
+                (root / f"report-{size}.json").write_text(json.dumps(rep), encoding="utf-8")
+                (root / f"voids-{size}.json").write_text(json.dumps(voids), encoding="utf-8")
+                (root / f"events-{size}.jsonl").write_text("", encoding="utf-8")
+            args = []
+            for flag, stem in (("--report", "report"), ("--voids", "voids"), ("--events", "events")):
+                for size in (3, 4, 5):
+                    ext = "jsonl" if stem == "events" else "json"
+                    args += [flag, f"{size}:{root / f'{stem}-{size}.{ext}'}"]
+            self.assertEqual(report.main(args + [str(root / "out")]), 0)
+            data = json.loads((root / "out" / "campaign-report.json").read_text(encoding="utf-8"))
+            flags = {m["dimensions"]["faction"]: m["precision"]
+                     for m in data["tables"]["3"]["spread"]["metrics"]}
+            self.assertEqual(flags, {"ERASERS": "ok", "WEAVERS": "inconclusive",
+                                     "PROPHETS": "imprecise", "REVISIONISTS": "imprecise"})
+            self.assertIn("inconclusive", (root / "out" / "campaign-report.md").read_text(encoding="utf-8"))
+            self.assertTrue(any("unverified" in gap for gap in data["gaps"]))
+
+    def test_chain_timing_counts_completions_per_era(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            rows = [{"type": "ScoresUpdated", "payload": {"eraNumber": 3, "updates": [
+                {"playerId": "p", "faction": "WEAVERS", "pointsDelta": 0,
+                 "reason": "CHAIN_COMPLETED,CHAIN_LINK_ADDED", "newTotal": 0}]}}]
+            (root / "events.jsonl").write_text("\n".join(map(json.dumps, rows)) + "\n", encoding="utf-8")
+            timing = report.chain_timing(str(root / "events.jsonl"))
+            self.assertEqual(timing, {3: 1})
+
+
 if __name__ == "__main__":
     unittest.main()
