@@ -1,0 +1,36 @@
+{
+  "games": 3000,
+  "judged": 3000,
+  "truncated": 0,
+  "unpricedReasons": [],
+  "casesMissingFactions": [],
+  "uncoveredGames": [],
+  "byTable": {
+    "greedy": {
+      "games": 600,
+      "judged": 600,
+      "truncated": 0
+    },
+    "mixed-1": {
+      "games": 600,
+      "judged": 600,
+      "truncated": 0
+    },
+    "mixed-2": {
+      "games": 600,
+      "judged": 600,
+      "truncated": 0
+    },
+    "mixed-3": {
+      "games": 600,
+      "judged": 600,
+      "truncated": 0
+    },
+    "spread": {
+      "games": 600,
+      "judged": 600,
+      "truncated": 0
+    }
+  },
+  "readable": true
+}

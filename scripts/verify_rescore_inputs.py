@@ -48,9 +48,12 @@ def verify(engine, cases, rows):
     recorded_reasons = {reason for reasons in settlements.values() for reason in reasons}
     # Rescore itself filters NO_SCORE_CHANGE before pricing (RecordedGames).
     unpriced = sorted(recorded_reasons - priced - {"NO_SCORE_CHANGE"})
-    missing_factions = sorted({case["caseId"] for case in cases
-                               if case["state"] == "SUCCEEDED" and case.get("gameId")
-                               and not {seat["faction"] for seat in case["seats"]}})
+    case_games = {case["caseId"]: case["gameId"] for case in cases
+                  if case["state"] == "SUCCEEDED" and case.get("gameId")}
+    settled_games = {game for game, _, _ in settlements}
+    uncovered_games = sorted(game for game in case_games.values() if game not in settled_games)
+    missing_factions = sorted({player for (game, player, _) in settlements
+                               if (game, player) not in factions})
     judged = truncated = 0
     by_table = defaultdict(lambda: {"games": 0, "judged": 0, "truncated": 0})
     for case in cases:
@@ -68,9 +71,9 @@ def verify(engine, cases, rows):
             cell["truncated"] += 1
     return {"games": sum(cell["games"] for cell in by_table.values()), "judged": judged,
             "truncated": truncated, "unpricedReasons": unpriced,
-            "casesMissingFactions": missing_factions,
+            "casesMissingFactions": missing_factions, "uncoveredGames": uncovered_games,
             "byTable": dict(sorted(by_table.items())),
-            "readable": not unpriced and not missing_factions}
+            "readable": not unpriced and not missing_factions and not uncovered_games}
 
 
 def main(argv=None):
