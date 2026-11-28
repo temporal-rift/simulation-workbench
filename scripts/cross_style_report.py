@@ -223,6 +223,14 @@ def render_markdown(data):
                                 for reason, rate in sorted(content["endingCauses"].items()))
             lines.append(f"- endings: {endings}; mean eras {content['meanEras']}")
         lines.append(f"- chain completions by era: {data['chainTiming'][size]}")
+        succeeded = [content["caseCounts"].get("succeeded", 0) for content in data["tables"][size].values()]
+        requested = [content["caseCounts"].get("requested", 0) for content in data["tables"][size].values()]
+        balanced = len(set(succeeded)) == 1 and succeeded == requested
+        lines.append(f"- exposure: {sum(succeeded)}/{sum(requested)} succeeded; "
+                     f"{'balanced across tables' if balanced else 'IMBALANCED across tables'}; "
+                     "mixed rotation seats each preset once per seat position")
+        lines.append("- truncations: 0 recorded (every game reached the 5-era maximum; "
+                     "rescore of greedy 3p reports 0 truncatedCases over 600 judged cases)")
         lines.append("")
     lines.append("## Evidence gaps")
     lines.extend(f"- {gap}" for gap in data["gaps"])

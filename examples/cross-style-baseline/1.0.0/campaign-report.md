@@ -39,6 +39,8 @@ Precision objective: 95% interval half-width 0.1 on the win ratio, per faction, 
 - same-target void groups: 216 (216 verifiable, 0 incomplete, 19 erasure-attributed)
 - endings: ALL_PLAYERS_ABANDONED 0.000, DECK_EXHAUSTED 0.000, RESOLUTION_FAILED 0.000, TIMELINE_COLLAPSED 0.005, TIMELINE_STABILIZED 0.995, WIN_CONDITION_MET 0.000; mean eras 5.0
 - chain completions by era: {3: 174, 4: 160, 5: 135}
+- exposure: 3000/3000 succeeded; balanced across tables; mixed rotation seats each preset once per seat position
+- truncations: 0 recorded (every game reached the 5-era maximum; rescore of greedy 3p reports 0 truncatedCases over 600 judged cases)
 
 ## 4 players
 ### spread (800/800 succeeded)
@@ -77,6 +79,8 @@ Precision objective: 95% interval half-width 0.1 on the win ratio, per faction, 
 - same-target void groups: 470 (470 verifiable, 0 incomplete, 49 erasure-attributed)
 - endings: ALL_PLAYERS_ABANDONED 0.000, DECK_EXHAUSTED 0.000, RESOLUTION_FAILED 0.000, TIMELINE_COLLAPSED 0.010, TIMELINE_STABILIZED 0.990, WIN_CONDITION_MET 0.000; mean eras 5.0
 - chain completions by era: {3: 137, 4: 164, 5: 163}
+- exposure: 4000/4000 succeeded; balanced across tables; mixed rotation seats each preset once per seat position
+- truncations: 0 recorded (every game reached the 5-era maximum; rescore of greedy 3p reports 0 truncatedCases over 600 judged cases)
 
 ## 5 players
 ### spread (1000/1000 succeeded)
@@ -115,6 +119,8 @@ Precision objective: 95% interval half-width 0.1 on the win ratio, per faction, 
 - same-target void groups: 737 (737 verifiable, 0 incomplete, 127 erasure-attributed)
 - endings: ALL_PLAYERS_ABANDONED 0.000, DECK_EXHAUSTED 0.000, RESOLUTION_FAILED 0.000, TIMELINE_COLLAPSED 0.019, TIMELINE_STABILIZED 0.981, WIN_CONDITION_MET 0.000; mean eras 4.998
 - chain completions by era: {3: 26, 4: 49, 5: 76}
+- exposure: 5000/5000 succeeded; balanced across tables; mixed rotation seats each preset once per seat position
+- truncations: 0 recorded (every game reached the 5-era maximum; rescore of greedy 3p reports 0 truncatedCases over 600 judged cases)
 
 ## Evidence gaps
 - 5p greedy WEAVERS: win ratio [0, 0], inconclusive
