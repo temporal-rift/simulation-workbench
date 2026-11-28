@@ -91,7 +91,7 @@ Precision objective: 95% interval half-width 0.1 on the win ratio, per faction, 
 - same-target void groups: 1307 (1307 verifiable, 0 incomplete, 107 erasure-attributed)
 - endings: ALL_PLAYERS_ABANDONED 0.000, DECK_EXHAUSTED 0.000, RESOLUTION_FAILED 0.000, TIMELINE_COLLAPSED 0.096, TIMELINE_STABILIZED 0.904, WIN_CONDITION_MET 0.000; mean eras 4.987
 ### greedy (1000/1000 succeeded)
-- win ratios: ERASERS 0.220 [0.194, 0.248]; PROPHETS 0.096 [0.076, 0.117]; REVISIONISTS 0.253 [0.225, 0.281]; WEAVERS 0.000 [0.000, 0.000] inconclusive; ACTIVISTS 0.459 [0.426, 0.492]
+- win ratios: ERASERS 0.220 [0.194, 0.248]; PROPHETS 0.096 [0.076, 0.117]; REVISIONISTS 0.253 [0.225, 0.281]; WEAVERS 0.000 no interval inconclusive; ACTIVISTS 0.459 [0.426, 0.492]
 - Annihilate credit: 0.172/seat-era kept (859 occurrences), 0.084/seat-era wasted (418); 2 attempt/accept rows
 - resolved-link misses (WEAVERS CHAIN_LINK_MISSED): 0.786/seat-era (3930 occurrences); 3 placed/scored/voided rows
 - confirmed Corrupt credit (CORRUPTED_OPPONENT_CARD): 0.417/seat-era (2086 occurrences)

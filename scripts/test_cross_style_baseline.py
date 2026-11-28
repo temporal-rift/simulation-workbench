@@ -321,7 +321,8 @@ class CrossStyleReportTest(unittest.TestCase):
                                      "PROPHETS": "imprecise", "REVISIONISTS": "imprecise"})
             md = (root / "out" / "campaign-report.md").read_text(encoding="utf-8")
             self.assertIn("inconclusive", md)
-            self.assertIn("no interval", md)
+            self.assertIn("WEAVERS 0.000 no interval inconclusive", md)
+            self.assertIn("REVISIONISTS 0.200 no interval imprecise", md)
             self.assertIn("exposure:", md)
             self.assertIn("truncations:", md)
             measures = data["measures"]["3"]["spread"]

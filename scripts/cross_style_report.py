@@ -177,7 +177,10 @@ def build(reports, voids_files, events_files):
 def _ratio_cell(metric):
     interval = metric.get("interval") or {}
     low, high = interval.get("lower"), interval.get("upper")
-    band = "no interval" if low is None else f"[{low:.3f}, {high:.3f}]"
+    if metric["precision"] == "inconclusive" or low is None:
+        band = "no interval"
+    else:
+        band = f"[{low:.3f}, {high:.3f}]"
     flag = "" if metric["precision"] == "ok" else " " + metric["precision"]
     return f"{metric['dimensions']['faction']} {metric['value']:.3f} {band}{flag}"
 
