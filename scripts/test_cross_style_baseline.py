@@ -322,6 +322,8 @@ class CrossStyleReportTest(unittest.TestCase):
             md = (root / "out" / "campaign-report.md").read_text(encoding="utf-8")
             self.assertIn("inconclusive", md)
             self.assertIn("no interval", md)
+            self.assertIn("exposure:", md)
+            self.assertIn("truncations:", md)
             measures = data["measures"]["3"]["spread"]
             self.assertEqual([m["value"] for m in measures["annihilateCredit"]["kept"]], [3])
             self.assertEqual([m["value"] for m in measures["resolvedLinkMisses"]["missed"]], [5])
