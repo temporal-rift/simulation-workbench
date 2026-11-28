@@ -332,6 +332,14 @@ class CrossStyleReportTest(unittest.TestCase):
             self.assertEqual(measures["sameTargetVoids"]["groups"], 2)
             self.assertTrue(any("unverified" in gap for gap in data["gaps"]))
 
+    def test_parse_sized_rejects_missing_or_malformed_sizes(self):
+        with self.assertRaisesRegex(ValueError, "exactly one file per player count"):
+            report.parse_sized(["3:a", "3:b", "4:c"])
+        with self.assertRaisesRegex(ValueError, "N:path"):
+            report.parse_sized(["3", "4:c", "5:d"])
+        self.assertEqual(report.parse_sized(["5:e", "3:a", "4:c"]),
+                         {3: "a", 4: "c", 5: "e"})
+
     def test_chain_timing_counts_completions_per_era(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
