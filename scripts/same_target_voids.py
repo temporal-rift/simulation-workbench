@@ -34,13 +34,14 @@ def _index_cases(cases):
     for case in cases:
         if case["state"] != "SUCCEEDED" or not case.get("gameId"):
             continue
-        indexed[case["caseId"]] = {"game": case["gameId"],
+        indexed[case["caseId"]] = {"game": case["gameId"], "table": case["tableId"],
                                    "seats": {seat["faction"]: seat["seatIndex"] for seat in case["seats"]}}
     return indexed
 
 
 def _collect(rows):
     factions, commitments, settlements = {}, [], defaultdict(set)
+    eraser_targets = defaultdict(set)
     for row in rows:
         payload = row["payload"]
         if row["type"] == "FactionAssigned":
@@ -51,10 +52,15 @@ def _collect(rows):
                                 "action": payload.get("specialAction", payload.get("mode")),
                                 "target": (payload.get("targetEventId"), payload.get("targetOutcomeId"),
                                            payload.get("targetPlayerId"))})
+            if payload.get("specialAction") == "ANNIHILATE":
+                eraser_targets[(row["gameId"], payload["eraNumber"], payload["playerId"])].add(
+                    (payload.get("targetEventId"), payload.get("targetOutcomeId"),
+                     payload.get("targetPlayerId")))
         elif row["type"] == "ScoresUpdated":
             for update in payload["updates"]:
-                settlements[(row["gameId"], update["playerId"], payload["eraNumber"])].add(update["reason"])
-    return factions, commitments, settlements
+                for reason in update["reason"].split(","):
+                    settlements[(row["gameId"], update["playerId"], payload["eraNumber"])].add(reason)
+    return factions, commitments, settlements, eraser_targets
 
 
 def _voided(commitments, factions, settlements):
@@ -70,9 +76,17 @@ def _voided(commitments, factions, settlements):
     return voided
 
 
+def _erasure_targets(eraser_targets, settlements, game, era):
+    matched = set()
+    for (settled_game, player, settled_era), reasons in settlements.items():
+        if settled_game == game and settled_era == era and "ANNIHILATED_OUTCOME" in reasons:
+            matched.update(eraser_targets.get((game, era, player), ()))
+    return matched
+
+
 def find_groups(cases, rows):
     seats_of = _index_cases(cases)
-    factions, commitments, settlements = _collect(rows)
+    factions, commitments, settlements, eraser_targets = _collect(rows)
     buckets = defaultdict(list)
     for commitment in _voided(commitments, factions, settlements):
         if commitment["case"] not in seats_of or all(part is None for part in commitment["target"]):
@@ -92,11 +106,10 @@ def find_groups(cases, rows):
         if any(faction not in seat_of for faction in game_factions.values()):
             continue
         verifiable = all(settlements.get((game, player, era)) for player in players)
-        erasure = any("ANNIHILATED_OUTCOME" in reasons
-                      for (settled_game, _, settled_era), reasons in settlements.items()
-                      if settled_game == game and settled_era == era)
-        groups.append({"game": game, "era": era, "targetEvent": event, "targetOutcome": outcome,
-                       "targetPlayer": player,
+        table = seats_of[members[0]["case"]]["table"]
+        erasure = (event, outcome, player) in _erasure_targets(eraser_targets, settlements, game, era)
+        groups.append({"game": game, "table": table, "era": era, "targetEvent": event,
+                       "targetOutcome": outcome, "targetPlayer": player,
                        "seats": sorted(seat_of[faction] for faction in game_factions.values()),
                        "players": players, "verifiable": verifiable,
                        "erasureAttributed": erasure and verifiable})
@@ -105,9 +118,18 @@ def find_groups(cases, rows):
 
 def summarize(groups, cases):
     verifiable = [group for group in groups if group["verifiable"]]
+    by_table = {}
+    for group in groups:
+        cell = by_table.setdefault(group["table"], {"groups": 0, "verifiableGroups": 0,
+                                                    "incompleteGroups": 0, "erasureAttributedGroups": 0})
+        cell["groups"] += 1
+        cell["verifiableGroups"] += group["verifiable"]
+        cell["incompleteGroups"] += not group["verifiable"]
+        cell["erasureAttributedGroups"] += group["verifiable"] and group["erasureAttributed"]
     return {"games": len(_index_cases(cases)), "groups": len(groups),
             "verifiableGroups": len(verifiable), "incompleteGroups": len(groups) - len(verifiable),
-            "erasureAttributedGroups": sum(1 for group in verifiable if group["erasureAttributed"])}
+            "erasureAttributedGroups": sum(1 for group in verifiable if group["erasureAttributed"]),
+            "byTable": dict(sorted(by_table.items()))}
 
 
 def analyze(cases, rows):

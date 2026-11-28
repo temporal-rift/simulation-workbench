@@ -30,12 +30,12 @@ def presets(*names):
         for name in names]}
 
 
-def case_row(name, game, seats, state="SUCCEEDED"):
+def case_row(name, game, seats, state="SUCCEEDED", table="greedy"):
     return {"runId": "run", "caseId": name, "seed": "1", "playerCount": len(seats), "state": state,
-            "tableId": "greedy", "seats": [{"seatIndex": seat, "faction": faction,
-                                            "policyId": "faction-greedy", "policyVersion": "2.0.0",
-                                            "policyDigest": "greedy-digest"}
-                                           for seat, faction in enumerate(seats)], "result": {},
+            "tableId": table, "seats": [{"seatIndex": seat, "faction": faction,
+                                          "policyId": "faction-greedy", "policyVersion": "2.0.0",
+                                          "policyDigest": "greedy-digest"}
+                                         for seat, faction in enumerate(seats)], "result": {},
             "gameId": game}
 
 
@@ -80,9 +80,12 @@ class SameTargetVoidsTest(unittest.TestCase):
         result = voids.analyze(cases, rows)
         self.assertEqual(result["summary"],
                          {"games": 1, "groups": 1, "verifiableGroups": 1,
-                          "incompleteGroups": 0, "erasureAttributedGroups": 0})
+                          "incompleteGroups": 0, "erasureAttributedGroups": 0,
+                          "byTable": {"greedy": {"groups": 1, "verifiableGroups": 1,
+                                                 "incompleteGroups": 0, "erasureAttributedGroups": 0}}})
         group, = result["groups"]
-        self.assertEqual((group["game"], group["era"], group["seats"]), ("g1", 1, [0, 1]))
+        self.assertEqual((group["game"], group["table"], group["era"], group["seats"]),
+                         ("g1", "greedy", 1, [0, 1]))
         self.assertTrue(group["verifiable"])
         self.assertFalse(group["erasureAttributed"])
 
@@ -113,6 +116,8 @@ class SameTargetVoidsTest(unittest.TestCase):
                 event_row("c1", "g1", "FactionAssigned", assigned("g1", "p2", "ERASERS")),
                 event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p0", "THREAD", ("e", "o", None))),
                 event_row("c1", "g1", "ActivistDeclarationRecorded", declared("g1", 1, "p1", ("e", "o"))),
+                event_row("c1", "g1", "SpecialActionPlayed",
+                          played("g1", 1, "p2", "ANNIHILATE", ("e", "o", None))),
                 event_row("c1", "g1", "ScoresUpdated",
                           scored("g1", 1, [("p0", "WEAVERS", "OTHER"), ("p1", "PROPHETS", "OTHER"),
                                            ("p2", "ERASERS", "ANNIHILATED_OUTCOME")]))]
@@ -120,6 +125,33 @@ class SameTargetVoidsTest(unittest.TestCase):
         self.assertEqual(group["seats"], [0, 1])
         self.assertTrue(group["verifiable"])
         self.assertTrue(group["erasureAttributed"])
+
+    def test_erasure_not_attributed_when_targets_differ(self):
+        cases = [case_row("c1", "g1", ["WEAVERS", "PROPHETS", "ERASERS"])]
+        rows = [event_row("c1", "g1", "FactionAssigned", assigned("g1", "p0", "WEAVERS")),
+                event_row("c1", "g1", "FactionAssigned", assigned("g1", "p1", "PROPHETS")),
+                event_row("c1", "g1", "FactionAssigned", assigned("g1", "p2", "ERASERS")),
+                event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p0", "THREAD", ("e", "o", None))),
+                event_row("c1", "g1", "ActivistDeclarationRecorded", declared("g1", 1, "p1", ("e", "o"))),
+                event_row("c1", "g1", "SpecialActionPlayed",
+                          played("g1", 1, "p2", "ANNIHILATE", ("other", "o", None))),
+                event_row("c1", "g1", "ScoresUpdated",
+                          scored("g1", 1, [("p0", "WEAVERS", "OTHER"), ("p1", "PROPHETS", "OTHER"),
+                                           ("p2", "ERASERS", "ANNIHILATED_OUTCOME")]))]
+        group, = voids.analyze(cases, rows)["groups"]
+        self.assertTrue(group["verifiable"])
+        self.assertFalse(group["erasureAttributed"])
+
+    def test_compound_settlement_reasons_settle_the_bet(self):
+        cases = [case_row("c1", "g1", ["WEAVERS", "PROPHETS"])]
+        rows = [event_row("c1", "g1", "FactionAssigned", assigned("g1", "p0", "WEAVERS")),
+                event_row("c1", "g1", "FactionAssigned", assigned("g1", "p1", "PROPHETS")),
+                event_row("c1", "g1", "SpecialActionPlayed", played("g1", 1, "p0", "THREAD", ("e", "o", None))),
+                event_row("c1", "g1", "ActivistDeclarationRecorded", declared("g1", 1, "p1", ("e", "o"))),
+                event_row("c1", "g1", "ScoresUpdated",
+                          scored("g1", 1, [("p0", "WEAVERS", "CHAIN_LINK_ADDED,PARADOX_STABILIZED"),
+                                           ("p1", "PROPHETS", "EVENT_RESOLVED_AS_WRITTEN,OTHER")]))]
+        self.assertEqual(voids.analyze(cases, rows)["groups"], [])
 
     def test_settled_targetless_and_single_commitments_form_no_group(self):
         cases = [case_row("c1", "g1", ["WEAVERS", "PROPHETS"])]
@@ -247,14 +279,28 @@ def win_metric(faction, value, low, high):
             "upper": high, "method": "BLOCK_BOOTSTRAP"}, "unknownCount": 0}
 
 
+def reason_metric(faction, reason, value):
+    return {"name": "reason_occurrences_per_era", "statistic": "MEAN",
+            "dimensions": {"faction": faction, "scoreReason": reason},
+            "value": value, "numerator": value, "denominator": 1, "unit": "occurrences per seat-era",
+            "status": "AVAILABLE", "interval": {"level": 0.95, "lower": value, "upper": value,
+            "method": "BLOCK_BOOTSTRAP"}, "unknownCount": 0}
+
+
 class CrossStyleReportTest(unittest.TestCase):
     def test_precision_flags_and_measures(self):
         rep = {"cohorts": [cohort("spread", 3, [win_metric("ERASERS", 0.4, 0.35, 0.45),
                                                 win_metric("WEAVERS", 0.0, 0.0, 0.0),
                                                 win_metric("PROPHETS", 0.5, 0.3, 0.7),
-                                                win_metric("REVISIONISTS", 0.2, None, None)])]}
+                                                win_metric("REVISIONISTS", 0.2, None, None),
+                                                reason_metric("ERASERS", "ANNIHILATED_OUTCOME", 3),
+                                                reason_metric("WEAVERS", "CHAIN_LINK_MISSED", 5),
+                                                reason_metric("PROPHETS", "CORRUPTED_OPPONENT_CARD", 2)])]}
         voids = {"groups": [], "summary": {"games": 10, "groups": 2, "verifiableGroups": 1,
-                                           "incompleteGroups": 1, "erasureAttributedGroups": 0}}
+                                           "incompleteGroups": 1, "erasureAttributedGroups": 0,
+                                           "byTable": {"spread": {"groups": 2, "verifiableGroups": 1,
+                                                                  "incompleteGroups": 1,
+                                                                  "erasureAttributedGroups": 0}}}}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for size in (3, 4, 5):
@@ -269,10 +315,18 @@ class CrossStyleReportTest(unittest.TestCase):
             self.assertEqual(report.main(args + [str(root / "out")]), 0)
             data = json.loads((root / "out" / "campaign-report.json").read_text(encoding="utf-8"))
             flags = {m["dimensions"]["faction"]: m["precision"]
-                     for m in data["tables"]["3"]["spread"]["metrics"]}
+                     for m in data["tables"]["3"]["spread"]["metrics"]
+                     if m["name"] == "faction_win_rate"}
             self.assertEqual(flags, {"ERASERS": "ok", "WEAVERS": "inconclusive",
                                      "PROPHETS": "imprecise", "REVISIONISTS": "imprecise"})
-            self.assertIn("inconclusive", (root / "out" / "campaign-report.md").read_text(encoding="utf-8"))
+            md = (root / "out" / "campaign-report.md").read_text(encoding="utf-8")
+            self.assertIn("inconclusive", md)
+            self.assertIn("no interval", md)
+            measures = data["measures"]["3"]["spread"]
+            self.assertEqual([m["value"] for m in measures["annihilateCredit"]["kept"]], [3])
+            self.assertEqual([m["value"] for m in measures["resolvedLinkMisses"]["missed"]], [5])
+            self.assertEqual([m["value"] for m in measures["confirmedCorruptCredit"]["occurrences"]], [2])
+            self.assertEqual(measures["sameTargetVoids"]["groups"], 2)
             self.assertTrue(any("unverified" in gap for gap in data["gaps"]))
 
     def test_chain_timing_counts_completions_per_era(self):
