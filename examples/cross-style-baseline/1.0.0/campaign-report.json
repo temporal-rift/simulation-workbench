@@ -46169,6 +46169,457 @@
       ]
     }
   },
+  "truncations": {
+    "3": {
+      "spread": {
+        "games": 600,
+        "shortGames": 0,
+        "collapsedShort": 0,
+        "truncated": 0
+      },
+      "greedy": {
+        "games": 600,
+        "shortGames": 0,
+        "collapsedShort": 0,
+        "truncated": 0
+      },
+      "mixed-1": {
+        "games": 600,
+        "shortGames": 0,
+        "collapsedShort": 0,
+        "truncated": 0
+      },
+      "mixed-2": {
+        "games": 600,
+        "shortGames": 0,
+        "collapsedShort": 0,
+        "truncated": 0
+      },
+      "mixed-3": {
+        "games": 600,
+        "shortGames": 0,
+        "collapsedShort": 0,
+        "truncated": 0
+      }
+    },
+    "4": {
+      "spread": {
+        "games": 800,
+        "shortGames": 8,
+        "collapsedShort": 8,
+        "truncated": 0
+      },
+      "greedy": {
+        "games": 800,
+        "shortGames": 0,
+        "collapsedShort": 0,
+        "truncated": 0
+      },
+      "mixed-1": {
+        "games": 800,
+        "shortGames": 0,
+        "collapsedShort": 0,
+        "truncated": 0
+      },
+      "mixed-2": {
+        "games": 800,
+        "shortGames": 0,
+        "collapsedShort": 0,
+        "truncated": 0
+      },
+      "mixed-3": {
+        "games": 800,
+        "shortGames": 0,
+        "collapsedShort": 0,
+        "truncated": 0
+      }
+    },
+    "5": {
+      "spread": {
+        "games": 1000,
+        "shortGames": 11,
+        "collapsedShort": 11,
+        "truncated": 0
+      },
+      "greedy": {
+        "games": 1000,
+        "shortGames": 0,
+        "collapsedShort": 0,
+        "truncated": 0
+      },
+      "mixed-1": {
+        "games": 1000,
+        "shortGames": 3,
+        "collapsedShort": 3,
+        "truncated": 0
+      },
+      "mixed-2": {
+        "games": 1000,
+        "shortGames": 2,
+        "collapsedShort": 2,
+        "truncated": 0
+      },
+      "mixed-3": {
+        "games": 1000,
+        "shortGames": 2,
+        "collapsedShort": 2,
+        "truncated": 0
+      }
+    }
+  },
+  "exposure": {
+    "3": {
+      "greedy": {
+        "ACTIVISTS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 360
+        },
+        "ERASERS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 360
+        },
+        "PROPHETS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 360
+        },
+        "REVISIONISTS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 360
+        },
+        "WEAVERS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 360
+        }
+      },
+      "mixed-1": {
+        "ACTIVISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        },
+        "ERASERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        },
+        "PROPHETS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        },
+        "REVISIONISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        },
+        "WEAVERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        }
+      },
+      "mixed-2": {
+        "ACTIVISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        },
+        "ERASERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        },
+        "PROPHETS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        },
+        "REVISIONISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        },
+        "WEAVERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        }
+      },
+      "mixed-3": {
+        "ACTIVISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        },
+        "ERASERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        },
+        "PROPHETS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        },
+        "REVISIONISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        },
+        "WEAVERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 120,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 120,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 120
+        }
+      },
+      "spread": {
+        "ACTIVISTS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 360
+        },
+        "ERASERS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 360
+        },
+        "PROPHETS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 360
+        },
+        "REVISIONISTS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 360
+        },
+        "WEAVERS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 360
+        }
+      }
+    },
+    "4": {
+      "greedy": {
+        "ACTIVISTS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 640
+        },
+        "ERASERS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 640
+        },
+        "PROPHETS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 640
+        },
+        "REVISIONISTS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 640
+        },
+        "WEAVERS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 640
+        }
+      },
+      "mixed-1": {
+        "ACTIVISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 160,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 160,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 320
+        },
+        "ERASERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 160,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 160,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 320
+        },
+        "PROPHETS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 160,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 160,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 320
+        },
+        "REVISIONISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 160,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 160,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 320
+        },
+        "WEAVERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 160,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 160,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 320
+        }
+      },
+      "mixed-2": {
+        "ACTIVISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 160,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 320,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 160
+        },
+        "ERASERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 160,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 320,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 160
+        },
+        "PROPHETS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 160,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 320,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 160
+        },
+        "REVISIONISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 160,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 320,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 160
+        },
+        "WEAVERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 160,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 320,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 160
+        }
+      },
+      "mixed-3": {
+        "ACTIVISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 320,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 160,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 160
+        },
+        "ERASERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 320,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 160,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 160
+        },
+        "PROPHETS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 320,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 160,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 160
+        },
+        "REVISIONISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 320,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 160,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 160
+        },
+        "WEAVERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 320,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 160,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 160
+        }
+      },
+      "spread": {
+        "ACTIVISTS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 640
+        },
+        "ERASERS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 640
+        },
+        "PROPHETS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 640
+        },
+        "REVISIONISTS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 640
+        },
+        "WEAVERS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 640
+        }
+      }
+    },
+    "5": {
+      "greedy": {
+        "ACTIVISTS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 1000
+        },
+        "ERASERS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 1000
+        },
+        "PROPHETS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 1000
+        },
+        "REVISIONISTS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 1000
+        },
+        "WEAVERS": {
+          "073ac540254491bd63afe60fc05c64d7da63e1a9ffc9ab9ae670f0166d549ccc": 1000
+        }
+      },
+      "mixed-1": {
+        "ACTIVISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 200,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 400,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 400
+        },
+        "ERASERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 200,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 400,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 400
+        },
+        "PROPHETS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 200,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 400,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 400
+        },
+        "REVISIONISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 200,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 400,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 400
+        },
+        "WEAVERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 200,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 400,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 400
+        }
+      },
+      "mixed-2": {
+        "ACTIVISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 400,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 400,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 200
+        },
+        "ERASERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 400,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 400,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 200
+        },
+        "PROPHETS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 400,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 400,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 200
+        },
+        "REVISIONISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 400,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 400,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 200
+        },
+        "WEAVERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 400,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 400,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 200
+        }
+      },
+      "mixed-3": {
+        "ACTIVISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 400,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 200,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 400
+        },
+        "ERASERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 400,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 200,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 400
+        },
+        "PROPHETS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 400,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 200,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 400
+        },
+        "REVISIONISTS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 400,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 200,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 400
+        },
+        "WEAVERS": {
+          "00d51dd877d91d498f7d79d3a2fe6146919fb335b53f6384f22ebd826f31ab1b": 400,
+          "370cd0b07e2186f6ae042349751f669076177df98222afb58aae385767b9e9da": 200,
+          "cf6b013b6992046547ebfc1c847d8ddd98bcd339d8abd43722c4c8d4676c5e16": 400
+        }
+      },
+      "spread": {
+        "ACTIVISTS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 1000
+        },
+        "ERASERS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 1000
+        },
+        "PROPHETS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 1000
+        },
+        "REVISIONISTS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 1000
+        },
+        "WEAVERS": {
+          "57db4e22cef06ca74db4104bb926b49b0975c978adbba7b1aca06a982c4504e5": 1000
+        }
+      }
+    }
+  },
   "gaps": [
     "read-service source revision in the pinned manifests is the value served by the lane bundle, not a verified full commit SHA; the pinned image digests (sha256 of the jars) were verified instead, and the manifests are kept byte-identical to preserve the manifestDigest linkage with the reports",
     "5p greedy WEAVERS: win ratio [0, 0], inconclusive"

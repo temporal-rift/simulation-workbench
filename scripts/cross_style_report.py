@@ -127,6 +127,38 @@ def chain_timing(events_path):
     return dict(sorted(timing.items()))
 
 
+def truncation_counts(cases):
+    counts = {}
+    for case in cases:
+        if case["state"] != "SUCCEEDED" or not case.get("gameId"):
+            continue
+        result = case.get("result") or {}
+        cell = counts.setdefault(case["tableId"], {"games": 0, "shortGames": 0,
+                                                    "collapsedShort": 0, "truncated": 0})
+        cell["games"] += 1
+        if (result.get("eras") or 0) < 5:
+            cell["shortGames"] += 1
+            if result.get("endReason") == "TIMELINE_COLLAPSED":
+                cell["collapsedShort"] += 1
+            else:
+                cell["truncated"] += 1
+    return counts
+
+
+def exposure_counts(cases):
+    exposure = {}
+    for case in cases:
+        if case["state"] != "SUCCEEDED":
+            continue
+        for seat in case.get("seats", []):
+            key = (case["tableId"], seat["faction"], seat["policyDigest"])
+            exposure[key] = exposure.get(key, 0) + 1
+    nested = {}
+    for (table, faction, digest), count in sorted(exposure.items()):
+        nested.setdefault(table, {}).setdefault(faction, {})[digest] = count
+    return nested
+
+
 def tapestry_use(table):
     return [m for m in table["metrics"]
             if m["name"].startswith("special_") and _dimensions(m).get("specialAction") == "TAPESTRY"]
@@ -137,6 +169,10 @@ def gaps(data):
              "bundle, not a verified full commit SHA; the pinned image digests (sha256 of the jars) "
              "were verified instead, and the manifests are kept byte-identical to preserve the "
              "manifestDigest linkage with the reports"]
+    for size, tables in data["truncations"].items():
+        truncated = sum(cell["truncated"] for cell in tables.values())
+        if truncated:
+            found.append(f"{size}p: {truncated} truncated games by case records")
     incomplete = sum(v["incompleteGroups"] for size in data["voids"].values() for v in size["byTable"].values())
     if incomplete:
         found.append(f"{incomplete} same-target void groups lack settlement records for a voided seat; "
@@ -160,13 +196,16 @@ def gaps(data):
     return found
 
 
-def build(reports, voids_files, events_files):
-    data = {"tables": {}, "voids": {}, "measures": {}, "chainTiming": {}, "tapestryUse": {}}
+def build(reports, voids_files, events_files, cases_files):
+    data = {"tables": {}, "voids": {}, "measures": {}, "chainTiming": {}, "tapestryUse": {},
+            "truncations": {}, "exposure": {}}
     for size in (3, 4, 5):
         report, voids = read_json(reports[size]), read_json(voids_files[size])
         data["tables"][size] = pooled_tables(report)
         data["voids"][size] = voids["summary"]
         data["chainTiming"][size] = chain_timing(events_files[size])
+        data["truncations"][size] = truncation_counts(read_jsonl(cases_files[size]))
+        data["exposure"][size] = exposure_counts(read_jsonl(cases_files[size]))
         data["measures"][size] = {}
         data["tapestryUse"][size] = {}
         for table, content in data["tables"][size].items():
@@ -229,14 +268,19 @@ def render_markdown(data):
                                 for reason, rate in sorted(content["endingCauses"].items()))
             lines.append(f"- endings: {endings}; mean eras {content['meanEras']}")
         lines.append(f"- chain completions by era: {data['chainTiming'][size]}")
+        trunc = data["truncations"][size]
+        truncated = sum(cell["truncated"] for cell in trunc.values())
+        short = sum(cell["shortGames"] for cell in trunc.values())
+        collapsed = sum(cell["collapsedShort"] for cell in trunc.values())
+        lines.append(f"- truncations: {truncated} (games under 5 eras: {short}, of which collapsed: {collapsed}; "
+                     "rescore of greedy 3p reports 0 truncatedCases over 600 judged cases)")
         succeeded = [content["caseCounts"].get("succeeded", 0) for content in data["tables"][size].values()]
         requested = [content["caseCounts"].get("requested", 0) for content in data["tables"][size].values()]
         balanced = len(set(succeeded)) == 1 and succeeded == requested
         lines.append(f"- exposure: {sum(succeeded)}/{sum(requested)} succeeded; "
                      f"{'balanced across tables' if balanced else 'IMBALANCED across tables'}; "
-                     "mixed rotation seats each preset once per seat position")
-        lines.append("- truncations: 0 recorded (every game reached the 5-era maximum; "
-                     "rescore of greedy 3p reports 0 truncatedCases over 600 judged cases)")
+                     "mixed rotation seats each preset once per seat position; "
+                     "per-faction per-digest counts in the exposure field")
         lines.append("")
     lines.append("## Evidence gaps")
     lines.extend(f"- {gap}" for gap in data["gaps"])
@@ -248,9 +292,11 @@ def main(argv=None):
     parser.add_argument("--report", action="append", default=[], help="N:path, one per size")
     parser.add_argument("--voids", action="append", default=[], help="N:path, one per size")
     parser.add_argument("--events", action="append", default=[], help="N:path, one per size")
+    parser.add_argument("--cases", action="append", default=[], help="N:path, one per size")
     parser.add_argument("output", type=Path)
     args = parser.parse_args(argv)
-    data = build(parse_sized(args.report), parse_sized(args.voids), parse_sized(args.events))
+    data = build(parse_sized(args.report), parse_sized(args.voids), parse_sized(args.events),
+                 parse_sized(args.cases))
     args.output.mkdir(parents=True, exist_ok=True)
     write_json(args.output / "campaign-report.json", data)
     (args.output / "campaign-report.md").write_text(render_markdown(data), encoding="utf-8", newline="\n")

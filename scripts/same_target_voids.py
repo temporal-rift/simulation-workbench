@@ -60,7 +60,11 @@ def _collect(rows):
             for update in payload["updates"]:
                 for reason in update["reason"].split(","):
                     settlements[(row["gameId"], update["playerId"], payload["eraNumber"])].add(reason)
-    return factions, commitments, settlements, eraser_targets
+    erasures = {(game, era, target)
+                for (game, player, era), reasons in settlements.items()
+                if "ANNIHILATED_OUTCOME" in reasons
+                for target in eraser_targets.get((game, era, player), (konst for konst in ()))}
+    return factions, commitments, settlements, erasures
 
 
 def _voided(commitments, factions, settlements):
@@ -76,17 +80,9 @@ def _voided(commitments, factions, settlements):
     return voided
 
 
-def _erasure_targets(eraser_targets, settlements, game, era):
-    matched = set()
-    for (settled_game, player, settled_era), reasons in settlements.items():
-        if settled_game == game and settled_era == era and "ANNIHILATED_OUTCOME" in reasons:
-            matched.update(eraser_targets.get((game, era, player), ()))
-    return matched
-
-
 def find_groups(cases, rows):
     seats_of = _index_cases(cases)
-    factions, commitments, settlements, eraser_targets = _collect(rows)
+    factions, commitments, settlements, erasures = _collect(rows)
     buckets = defaultdict(list)
     for commitment in _voided(commitments, factions, settlements):
         if commitment["case"] not in seats_of or all(part is None for part in commitment["target"]):
@@ -107,7 +103,7 @@ def find_groups(cases, rows):
             continue
         verifiable = all(settlements.get((game, player, era)) for player in players)
         table = seats_of[members[0]["case"]]["table"]
-        erasure = (event, outcome, player) in _erasure_targets(eraser_targets, settlements, game, era)
+        erasure = (game, era, (event, outcome, player)) in erasures
         groups.append({"game": game, "table": table, "era": era, "targetEvent": event,
                        "targetOutcome": outcome, "targetPlayer": player,
                        "seats": sorted(seat_of[faction] for faction in game_factions.values()),

@@ -303,14 +303,24 @@ class CrossStyleReportTest(unittest.TestCase):
                                                                   "erasureAttributedGroups": 0}}}}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            case_rows = [case_row("c1", "g1", ["WEAVERS"], table="spread"),
+                         case_row("c2", "g2", ["WEAVERS"], table="spread"),
+                         case_row("c3", "g3", ["WEAVERS"], table="spread")]
+            for case in case_rows:
+                case["result"] = {"eras": 5, "endReason": "TIMELINE_STABILIZED"}
+            case_rows[1]["result"] = {"eras": 3, "endReason": "TIMELINE_COLLAPSED"}
+            case_rows[2]["result"] = {"eras": 3, "endReason": "TIMELINE_STABILIZED"}
             for size in (3, 4, 5):
                 (root / f"report-{size}.json").write_text(json.dumps(rep), encoding="utf-8")
                 (root / f"voids-{size}.json").write_text(json.dumps(voids), encoding="utf-8")
                 (root / f"events-{size}.jsonl").write_text("", encoding="utf-8")
+                (root / f"cases-{size}.jsonl").write_text("\n".join(map(json.dumps, case_rows)) + "\n",
+                                                         encoding="utf-8")
             args = []
-            for flag, stem in (("--report", "report"), ("--voids", "voids"), ("--events", "events")):
+            for flag, stem in (("--report", "report"), ("--voids", "voids"), ("--events", "events"),
+                               ("--cases", "cases")):
                 for size in (3, 4, 5):
-                    ext = "jsonl" if stem == "events" else "json"
+                    ext = "jsonl" if stem in ("events", "cases") else "json"
                     args += [flag, f"{size}:{root / f'{stem}-{size}.{ext}'}"]
             self.assertEqual(report.main(args + [str(root / "out")]), 0)
             data = json.loads((root / "out" / "campaign-report.json").read_text(encoding="utf-8"))
@@ -331,6 +341,9 @@ class CrossStyleReportTest(unittest.TestCase):
             self.assertEqual([m["value"] for m in measures["confirmedCorruptCredit"]["occurrences"]], [2])
             self.assertEqual(measures["sameTargetVoids"]["groups"], 2)
             self.assertTrue(any("unverified" in gap for gap in data["gaps"]))
+            trunc = data["truncations"]["3"]["spread"]
+            self.assertEqual(trunc, {"games": 3, "shortGames": 2, "collapsedShort": 1, "truncated": 1})
+            self.assertIn("truncations: 1 ", (root / "out" / "campaign-report.md").read_text(encoding="utf-8"))
 
     def test_parse_sized_rejects_missing_or_malformed_sizes(self):
         with self.assertRaisesRegex(ValueError, "exactly one file per player count"):
@@ -339,6 +352,21 @@ class CrossStyleReportTest(unittest.TestCase):
             report.parse_sized(["3", "4:c", "5:d"])
         self.assertEqual(report.parse_sized(["5:e", "3:a", "4:c"]),
                          {3: "a", 4: "c", 5: "e"})
+
+    def test_truncation_and_exposure_counts_come_from_case_rows(self):
+        cases = [dict(case_row("c1", "g1", ["WEAVERS"], table="spread"),
+                      result={"eras": 5, "endReason": "TIMELINE_STABILIZED"}),
+                 dict(case_row("c2", "g2", ["WEAVERS"], table="spread"),
+                      result={"eras": 3, "endReason": "TIMELINE_COLLAPSED"}),
+                 dict(case_row("c3", "g3", ["WEAVERS"], table="spread"),
+                      result={"eras": 3, "endReason": "TIMELINE_STABILIZED"}),
+                 dict(case_row("c4", "g4", ["WEAVERS", "PROPHETS"], table="mixed-1"),
+                      result={"eras": 5, "endReason": "TIMELINE_STABILIZED"})]
+        self.assertEqual(report.truncation_counts(cases)["spread"],
+                         {"games": 3, "shortGames": 2, "collapsedShort": 1, "truncated": 1})
+        exposure = report.exposure_counts(cases)
+        self.assertEqual(exposure["spread"]["WEAVERS"], {"greedy-digest": 3})
+        self.assertEqual(exposure["mixed-1"]["PROPHETS"], {"greedy-digest": 1})
 
     def test_chain_timing_counts_completions_per_era(self):
         with tempfile.TemporaryDirectory() as directory:
