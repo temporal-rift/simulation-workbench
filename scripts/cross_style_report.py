@@ -7,9 +7,11 @@ Usage: python scripts/cross_style_report.py --report 3:REPORT.json --voids 3:VOI
        --report 5:REPORT.json --voids 5:VOIDS.json --events 5:EVENTS.jsonl --cases 5:CASES.jsonl OUTPUT_DIR
 Reads pooled per-table cohorts (score-reason occurrences, voided-bet
 rates, specials, paradox metrics, ending causes), same-target void groups with
-per-table summaries, and chain-completion timing from event payloads. Marks
+per-table summaries, chain-completion timing from event payloads, and per-table
+truncation counts plus per-faction per-digest exposure from case rows. Marks
 win-ratio cells wider than the 0.10 half-width objective as imprecise and
-[0, 0] bootstraps as inconclusive.
+[0, 0] bootstraps as inconclusive. The precision target applies to the reported
+win ratio as is; no normalized shares are computed.
 """
 
 import argparse
