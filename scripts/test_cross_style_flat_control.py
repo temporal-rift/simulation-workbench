@@ -51,6 +51,12 @@ class FlatControlTest(unittest.TestCase):
         self.assertEqual(["OTHER"], report["unpricedReasons"])
         self.assertEqual(1, report["winnerDifferencesUnexplained"])
 
+    def test_a_case_without_a_recorded_winner_is_never_settled_by_a_tiebreak(self):
+        report = control.verify(ENGINE, [case([0, 0, 0], [])], iter(events()))
+        self.assertEqual(0, report["winnerDifferencesSettledByTie"])
+        self.assertEqual(1, report["winnerDifferencesUnexplained"])
+        self.assertFalse(report["flatControlHolds"])
+
 
 if __name__ == "__main__":
     unittest.main()

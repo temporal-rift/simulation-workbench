@@ -67,7 +67,7 @@ def check_case(case, events, prices, report):
     highest = {seat for seat, total in totals.items() if total == best}
     winners = {winner["seatIndex"] for winner in result["winners"]}
     if highest != winners:
-        if len(highest) > 1 and winners <= highest:
+        if winners and len(highest) > 1 and winners <= highest:
             report["winnerDifferencesSettledByTie"] += 1
         else:
             report["winnerDifferencesUnexplained"] += 1

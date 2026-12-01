@@ -173,4 +173,17 @@ class EraPlacementRescorerTest {
         assertThat(verdict.placement()).isNull();
         assertThat(verdict.shares()).containsExactly(UNITS / 2, UNITS / 2);
     }
+
+    @Test
+    void awardsNearTheIntegerLimitDoNotOverflowTheSharedPlaces() {
+        var huge = new Standings(Standings.Format.ERA_PLACEMENT, List.of(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        var engine = engine(1, huge, List.of(), null, new ReasonPoints("FIVE", 5), new ReasonPoints("ZERO", 0));
+        var game = game(List.of(List.of(List.of("FIVE")), List.of(List.of("FIVE")), List.of(List.of("ZERO"))));
+
+        var verdict = judge(engine, game);
+
+        assertThat(verdict.placement().matchUnits().get(0)).isPositive();
+        assertThat(verdict.placement().matchUnits().get(2)).isZero();
+        assertThat(verdict.shares()).containsExactly(UNITS / 2, UNITS / 2, 0);
+    }
 }

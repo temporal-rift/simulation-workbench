@@ -86,7 +86,12 @@ public class RescoreRunQueryHandler implements RescoreRunUseCase {
         }
         var complete = cases.stream().allMatch(AnalyzedCase::finished);
         var key = query.runId() + "/" + query.variantLabel() + "/" + query.tableId();
-        var result = RescoringCalculator.calculate(complete, key, judgements, query.bootstrap());
+        var result = RescoringCalculator.calculate(
+                complete,
+                key,
+                judgements,
+                query.bootstrap(),
+                query.engine().standings().placement());
         if (query.sweep() == null) {
             return result;
         }

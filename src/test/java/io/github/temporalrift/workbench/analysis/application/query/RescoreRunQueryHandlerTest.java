@@ -477,7 +477,7 @@ class RescoreRunQueryHandlerTest {
         var result = handler.handle(
                 query(placement(5), RescoreRunUseCase.SeedSelection.ALL, new RescoringCalculator.Bootstrap(7, 1000)));
 
-        assertThat(result.cells()).allSatisfy(cell -> {
+        assertThat(result.cells()).isNotEmpty().allSatisfy(cell -> {
             assertThat(cell.bootstrapped()).isTrue();
             assertThat(cell.interval()).isNull();
             assertThat(cell.control().interval()).isNull();
@@ -543,5 +543,55 @@ class RescoreRunQueryHandlerTest {
 
         assertThat(result.sensitivity()).hasSize(2);
         assertThat(result.sensitivity().getFirst().status()).isEqualTo(RescoringResult.Status.EVALUATED);
+    }
+
+    @Test
+    void placementOfAPlayerCountWithNoJudgedCaseReportsZeroDiagnostics() {
+        add("1", CaseState.SUCCEEDED, 3, EndReason.TIMELINE_STABILIZED);
+
+        var placed = handler.handle(query(placement(5)));
+        var total = handler.handle(query(engine(5)));
+
+        assertThat(placed.playerCounts().getFirst().judgedCases()).isZero();
+        assertThat(placed.playerCounts().getFirst().winnerChangedCases()).isZero();
+        assertThat(placed.playerCounts().getFirst().sharedWinCases()).isZero();
+        assertThat(placed.playerCounts().getFirst().fractionalWinCases()).isZero();
+        assertThat(total.playerCounts().getFirst().winnerChangedCases()).isNull();
+    }
+
+    @Test
+    void theBootstrapIntervalOfADifferenceFollowsTheSeedBlocksWherePlacementAndControlDisagree() {
+        // Even seeds: the Weaver alone scores, so both formats give it the win. Odd seeds: four completions in the
+        // last era give the Erasers the highest total (40 against 30) while the Weaver wins more eras for placement.
+        for (var seed = 1; seed <= 8; seed++) {
+            var id = UUID.randomUUID();
+            var outcome = new CaseOutcome(EndReason.TIMELINE_STABILIZED, Set.of(0), List.of(0, 0, 0), 5, 0, 0);
+            cases.add(new AnalyzedCase(id, "v", "t", "" + seed, 3, List.of(), TABLE, CaseState.SUCCEEDED, outcome));
+            var events = new ArrayList<GameEvent>();
+            for (var era = 1; era <= 5; era++) {
+                events.add(new GameEvent.SpecialPlayed(0, era, SpecialAction.THREAD));
+                events.add(new GameEvent.ScoreRecorded(0, era, "CHAIN_LINK_ADDED", 3));
+            }
+            if (seed % 2 == 1) {
+                for (var completion = 0; completion < 4; completion++) {
+                    events.add(new GameEvent.ScoreRecorded(1, 5, "CHAIN_COMPLETED", 10));
+                }
+            }
+            games.put(id, new GameRecord(events, List.of(), List.of()));
+        }
+        var bootstrap = new RescoringCalculator.Bootstrap(11, 2000);
+
+        var result = handler.handle(query(placement(5), RescoreRunUseCase.SeedSelection.ALL, bootstrap));
+        var again = handler.handle(query(placement(5), RescoreRunUseCase.SeedSelection.ALL, bootstrap));
+
+        var erasers = result.cells().stream()
+                .filter(cell -> cell.faction() == Faction.ERASERS)
+                .findFirst()
+                .orElseThrow();
+        assertThat(erasers.difference().value()).isNotZero();
+        assertThat(erasers.difference().interval().lower())
+                .isLessThan(erasers.difference().interval().upper());
+        assertThat(result).isEqualTo(again);
+        assertThat(result.playerCounts().getFirst().winnerChangedCases()).isPositive();
     }
 }

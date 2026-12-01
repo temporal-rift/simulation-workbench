@@ -45,12 +45,22 @@ public final class RescoringCalculator {
     /** @param bootstrap the requested block-bootstrap intervals, or {@code null} for none */
     public static RescoringResult calculate(
             boolean complete, String resamplingKey, List<Judgement> judgements, Bootstrap bootstrap) {
-        return calculate(complete, resamplingKey, judgements, true, bootstrap);
+        return calculate(complete, resamplingKey, judgements, true, bootstrap, false);
+    }
+
+    /** @param placement whether the race is era placement, whose diagnostics are counts even when no case is judged */
+    public static RescoringResult calculate(
+            boolean complete,
+            String resamplingKey,
+            List<Judgement> judgements,
+            Bootstrap bootstrap,
+            boolean placement) {
+        return calculate(complete, resamplingKey, judgements, true, bootstrap, placement);
     }
 
     /** Calculates neighbor ratios without spending work on intervals that are not returned. */
     public static List<Ratio> ratios(List<Judgement> judgements) {
-        return calculate(true, "", judgements, false, null).cells().stream()
+        return calculate(true, "", judgements, false, null, false).cells().stream()
                 .map(cell -> new Ratio(cell.playerCount(), cell.faction(), cell.ratio()))
                 .toList();
     }
@@ -60,7 +70,8 @@ public final class RescoringCalculator {
             String resamplingKey,
             List<Judgement> judgements,
             boolean intervals,
-            Bootstrap requested) {
+            Bootstrap requested,
+            boolean placement) {
         var byCount = new TreeMap<Integer, List<Judgement>>();
         judgements.forEach(item -> byCount.computeIfAbsent(item.playerCount(), count -> new ArrayList<>())
                 .add(item));
@@ -73,20 +84,23 @@ public final class RescoringCalculator {
             var eras = judged.stream()
                     .mapToInt(item -> ((Rescorer.Verdict.Judged) item.verdict()).era())
                     .sum();
-            counts.add(counts(playerCount, items.size(), judged, eras));
+            counts.add(counts(playerCount, items.size(), judged, eras, placement));
             cells.addAll(cells(playerCount, resamplingKey, judged, intervals, intervals ? requested : null));
         });
         return new RescoringResult(complete, cells, counts);
     }
 
-    private static RescoringResult.Counts counts(int playerCount, int cases, List<Judgement> judged, int eras) {
+    private static RescoringResult.Counts counts(
+            int playerCount, int cases, List<Judgement> judged, int eras, boolean placement) {
         var mean = judged.isEmpty() ? null : (double) eras / judged.size();
         var placed = judged.stream()
                 .map(item -> ((Rescorer.Verdict.Judged) item.verdict()))
                 .filter(verdict -> verdict.placement() != null)
                 .toList();
-        if (judged.isEmpty() || placed.isEmpty()) {
-            return new RescoringResult.Counts(playerCount, judged.size(), cases - judged.size(), mean);
+        if (placed.isEmpty()) {
+            return placement
+                    ? new RescoringResult.Counts(playerCount, judged.size(), cases - judged.size(), mean, 0, 0, 0)
+                    : new RescoringResult.Counts(playerCount, judged.size(), cases - judged.size(), mean);
         }
         return new RescoringResult.Counts(
                 playerCount,

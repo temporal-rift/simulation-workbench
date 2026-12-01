@@ -163,11 +163,11 @@ public final class Rescorer {
             while (end < ranked.size() && eraScores[ranked.get(end)] == eraScores[ranked.get(place)]) {
                 end++;
             }
-            var sum = 0;
+            var sum = 0L;
             for (var occupied = place; occupied < end; occupied++) {
                 sum += occupied < awards.size() ? awards.get(occupied) : 0;
             }
-            var each = (long) sum * (SHARE_UNITS / (end - place));
+            var each = sum * (SHARE_UNITS / (end - place));
             for (var tied = place; tied < end; tied++) {
                 match[ranked.get(tied)] += each;
             }

@@ -83,7 +83,7 @@ roundtrip() {
 }
 
 for n in 3 4 5; do
-  run="$(tr -d '[:space:]' < "$dir/full-runid-$n.txt")"
+  run="$(sed -n 's/.*"runId" *: *"\([^"]*\)".*/\1/p' "$dir/recording-$n-final.json" | head -n 1)"
   load "$n"
   sql < "$root/cross-style-restore.sql"
   sql -c "DROP TABLE restore_cases, restore_events, restore_final, restore_experiment, restore_baseline"
