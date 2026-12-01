@@ -1,9 +1,10 @@
 package io.github.temporalrift.workbench.analysis.domain.scoring;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
@@ -20,6 +21,7 @@ import io.github.temporalrift.workbench.shared.random.SplitMix64;
 public final class RescoringCalculator {
 
     private static final String STREAM = "rescoring";
+    private static final String REQUESTED_STREAM = "rescoring-block-bootstrap";
 
     private RescoringCalculator() {}
 
@@ -28,24 +30,41 @@ public final class RescoringCalculator {
 
     public record Ratio(int playerCount, Faction faction, double ratio) {}
 
+    /**
+     * Block-bootstrap intervals of a request.
+     *
+     * @param seed the request's fixed seed for resampling seed blocks
+     */
+    public record Bootstrap(long seed, int resamples) {}
+
     /** @param resamplingKey what the intervals' resampling derives from, so equal requests give equal intervals */
     public static RescoringResult calculate(boolean complete, String resamplingKey, List<Judgement> judgements) {
-        return calculate(complete, resamplingKey, judgements, true);
+        return calculate(complete, resamplingKey, judgements, null);
+    }
+
+    /** @param bootstrap the requested block-bootstrap intervals, or {@code null} for none */
+    public static RescoringResult calculate(
+            boolean complete, String resamplingKey, List<Judgement> judgements, Bootstrap bootstrap) {
+        return calculate(complete, resamplingKey, judgements, true, bootstrap);
     }
 
     /** Calculates neighbor ratios without spending work on intervals that are not returned. */
     public static List<Ratio> ratios(List<Judgement> judgements) {
-        return calculate(true, "", judgements, false).cells().stream()
+        return calculate(true, "", judgements, false, null).cells().stream()
                 .map(cell -> new Ratio(cell.playerCount(), cell.faction(), cell.ratio()))
                 .toList();
     }
 
     private static RescoringResult calculate(
-            boolean complete, String resamplingKey, List<Judgement> judgements, boolean intervals) {
+            boolean complete,
+            String resamplingKey,
+            List<Judgement> judgements,
+            boolean intervals,
+            Bootstrap requested) {
         var byCount = new TreeMap<Integer, List<Judgement>>();
         judgements.forEach(item -> byCount.computeIfAbsent(item.playerCount(), count -> new ArrayList<>())
                 .add(item));
-        var cells = new ArrayList<ScoringEvaluation.Cell>();
+        var cells = new ArrayList<RescoringResult.Cell>();
         var counts = new ArrayList<RescoringResult.Counts>();
         byCount.forEach((playerCount, items) -> {
             var judged = items.stream()
@@ -54,49 +73,174 @@ public final class RescoringCalculator {
             var eras = judged.stream()
                     .mapToInt(item -> ((Rescorer.Verdict.Judged) item.verdict()).era())
                     .sum();
-            counts.add(new RescoringResult.Counts(
-                    playerCount,
-                    judged.size(),
-                    items.size() - judged.size(),
-                    judged.isEmpty() ? null : (double) eras / judged.size()));
-            cells.addAll(cells(playerCount, resamplingKey, judged, intervals));
+            counts.add(counts(playerCount, items.size(), judged, eras));
+            cells.addAll(cells(playerCount, resamplingKey, judged, intervals, intervals ? requested : null));
         });
         return new RescoringResult(complete, cells, counts);
     }
 
-    private static List<ScoringEvaluation.Cell> cells(
-            int playerCount, String resamplingKey, List<Judgement> judged, boolean intervals) {
+    private static RescoringResult.Counts counts(int playerCount, int cases, List<Judgement> judged, int eras) {
+        var mean = judged.isEmpty() ? null : (double) eras / judged.size();
+        var placed = judged.stream()
+                .map(item -> ((Rescorer.Verdict.Judged) item.verdict()))
+                .filter(verdict -> verdict.placement() != null)
+                .toList();
+        if (judged.isEmpty() || placed.isEmpty()) {
+            return new RescoringResult.Counts(playerCount, judged.size(), cases - judged.size(), mean);
+        }
+        return new RescoringResult.Counts(
+                playerCount,
+                judged.size(),
+                cases - judged.size(),
+                mean,
+                (int) placed.stream()
+                        .filter(verdict -> !winners(verdict.shares())
+                                .equals(winners(verdict.placement().controlShares())))
+                        .count(),
+                (int) placed.stream()
+                        .filter(verdict -> winners(verdict.shares()).cardinality() > 1)
+                        .count(),
+                (int) placed.stream()
+                        .filter(verdict -> verdict.placement().fractional())
+                        .count());
+    }
+
+    private static BitSet winners(List<Integer> shares) {
+        var seats = new BitSet();
+        for (var seat = 0; seat < shares.size(); seat++) {
+            seats.set(seat, shares.get(seat) > 0);
+        }
+        return seats;
+    }
+
+    /** What one faction accumulates over its seated cases, per seed block. */
+    private static final class Standing {
+        private final BlockSeries placement;
+        private final BlockSeries control;
+        private final BitSet supporting = new BitSet();
+
+        private Standing(int blocks, boolean placed) {
+            this.placement = new BlockSeries(blocks);
+            this.control = placed ? new BlockSeries(blocks) : null;
+        }
+    }
+
+    private static List<RescoringResult.Cell> cells(
+            int playerCount, String resamplingKey, List<Judgement> judged, boolean intervals, Bootstrap requested) {
         var seeds = new TreeSet<>(BlockTallies.SEED_ORDER);
         judged.forEach(item -> seeds.add(item.seed()));
         var blockOf = new TreeMap<String, Integer>(BlockTallies.SEED_ORDER);
         seeds.forEach(seed -> blockOf.put(seed, blockOf.size()));
-        var series = new EnumMap<Faction, BlockSeries>(Faction.class);
+        var standings = new EnumMap<Faction, Standing>(Faction.class);
         for (var item : judged) {
             var block = blockOf.get(item.seed());
             var verdict = (Rescorer.Verdict.Judged) item.verdict();
             for (var seat = 0; seat < item.factions().size(); seat++) {
-                series.computeIfAbsent(item.factions().get(seat), faction -> new BlockSeries(blockOf.size()))
-                        .addRatio(block, verdict.shares().get(seat), 1, 0);
+                var standing = standings.computeIfAbsent(
+                        item.factions().get(seat),
+                        faction -> new Standing(blockOf.size(), verdict.placement() != null));
+                standing.placement.addRatio(block, verdict.shares().get(seat), 1, 0);
+                if (standing.control != null) {
+                    standing.control.addRatio(
+                            block, verdict.placement().controlShares().get(seat), 1, 0);
+                }
+                standing.supporting.set(block);
             }
         }
         var bootstrap = !intervals || blockOf.size() < 2
                 ? null
                 : BlockBootstrap.of(blockOf.size(), SplitMix64.seededBy(STREAM, resamplingKey, "" + playerCount));
-        var cells = new ArrayList<ScoringEvaluation.Cell>();
-        for (Map.Entry<Faction, BlockSeries> entry : series.entrySet()) {
-            var ratios = entry.getValue();
-            var ratio = scale(ratios.totalNumerator(), ratios.totalDenominator(), playerCount);
-            var interval = bootstrap == null
-                    ? java.util.Optional.<double[]>empty()
-                    : bootstrap.interval(plan -> scale(ratios.numerator(plan), ratios.denominator(plan), playerCount));
-            cells.add(new ScoringEvaluation.Cell(
-                    playerCount,
-                    entry.getKey(),
-                    ratio,
-                    interval.map(bounds -> bounds[0]).orElse(ratio),
-                    interval.map(bounds -> bounds[1]).orElse(ratio)));
-        }
+        var requestedPlans = requested == null || blockOf.size() < 2
+                ? null
+                : BlockBootstrap.of(
+                        blockOf.size(),
+                        SplitMix64.seededBy(REQUESTED_STREAM, "" + requested.seed(), "" + playerCount),
+                        requested.resamples());
+        var cells = new ArrayList<RescoringResult.Cell>();
+        standings.forEach((faction, standing) -> cells.add(cell(
+                playerCount, faction, standing, bootstrap, requested != null, supported(standing, requestedPlans))));
         return cells;
+    }
+
+    private static BlockBootstrap supported(Standing standing, BlockBootstrap plans) {
+        return standing.supporting.cardinality() < 2 ? null : plans;
+    }
+
+    private static RescoringResult.Cell cell(
+            int playerCount,
+            Faction faction,
+            Standing standing,
+            BlockBootstrap bootstrap,
+            boolean bootstrapped,
+            BlockBootstrap plans) {
+        var ratios = standing.placement;
+        var ratio = scale(ratios.totalNumerator(), ratios.totalDenominator(), playerCount);
+        var interval = bootstrap == null
+                ? Optional.<double[]>empty()
+                : bootstrap.interval(plan -> scale(ratios.numerator(plan), ratios.denominator(plan), playerCount));
+        var lower = interval.map(bounds -> bounds[0]).orElse(ratio);
+        var upper = interval.map(bounds -> bounds[1]).orElse(ratio);
+        if (standing.control == null) {
+            return new RescoringResult.Cell(
+                    playerCount,
+                    faction,
+                    ratio,
+                    lower,
+                    upper,
+                    bootstrapped,
+                    percentile(plans, ratios, playerCount),
+                    null,
+                    null);
+        }
+        var controls = standing.control;
+        var controlRatio = scale(controls.totalNumerator(), controls.totalDenominator(), playerCount);
+        var controlInterval = bootstrap == null
+                ? Optional.<double[]>empty()
+                : bootstrap.interval(plan -> scale(controls.numerator(plan), controls.denominator(plan), playerCount));
+        var control = new RescoringResult.Control(
+                controlRatio,
+                controlInterval.map(bounds -> bounds[0]).orElse(controlRatio),
+                controlInterval.map(bounds -> bounds[1]).orElse(controlRatio),
+                percentile(plans, controls, playerCount));
+        var difference =
+                new RescoringResult.Difference(ratio - controlRatio, difference(plans, ratios, controls, playerCount));
+        return new RescoringResult.Cell(
+                playerCount,
+                faction,
+                ratio,
+                lower,
+                upper,
+                bootstrapped,
+                percentile(plans, ratios, playerCount),
+                control,
+                difference);
+    }
+
+    private static RescoringResult.Interval percentile(BlockBootstrap plans, BlockSeries series, int playerCount) {
+        if (plans == null) {
+            return null;
+        }
+        return plans.interval(plan -> scale(series.numerator(plan), series.denominator(plan), playerCount))
+                .map(bounds -> new RescoringResult.Interval(bounds[0], bounds[1]))
+                .orElse(null);
+    }
+
+    /** The interval of the paired difference: computed within each resample, then taken over the resamples. */
+    private static RescoringResult.Interval difference(
+            BlockBootstrap plans, BlockSeries placement, BlockSeries control, int playerCount) {
+        if (plans == null) {
+            return null;
+        }
+        var placed =
+                plans.replicates(plan -> scale(placement.numerator(plan), placement.denominator(plan), playerCount));
+        var controlled =
+                plans.replicates(plan -> scale(control.numerator(plan), control.denominator(plan), playerCount));
+        for (var index = 0; index < placed.length; index++) {
+            placed[index] -= controlled[index];
+        }
+        return BlockBootstrap.interval(placed)
+                .map(bounds -> new RescoringResult.Interval(bounds[0], bounds[1]))
+                .orElse(null);
     }
 
     /** Win shares in sixtieths over the cases a faction was seated in, as a ratio to an even share; NaN without any. */

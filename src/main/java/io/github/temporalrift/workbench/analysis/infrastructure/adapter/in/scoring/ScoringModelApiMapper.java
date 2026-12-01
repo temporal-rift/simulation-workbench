@@ -6,18 +6,27 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import org.springframework.lang.Nullable;
+
 import io.github.temporalrift.workbench.analysis.application.port.in.EvaluateScoringModelUseCase;
 import io.github.temporalrift.workbench.analysis.application.port.in.RescoreRunUseCase;
 import io.github.temporalrift.workbench.analysis.domain.scoring.BetOutcome;
 import io.github.temporalrift.workbench.analysis.domain.scoring.Escalation;
+import io.github.temporalrift.workbench.analysis.domain.scoring.ExclusiveGroup;
 import io.github.temporalrift.workbench.analysis.domain.scoring.ReasonPoints;
+import io.github.temporalrift.workbench.analysis.domain.scoring.RescoringCalculator;
 import io.github.temporalrift.workbench.analysis.domain.scoring.RescoringResult;
 import io.github.temporalrift.workbench.analysis.domain.scoring.ScoringEngine;
 import io.github.temporalrift.workbench.analysis.domain.scoring.ScoringModelResult;
 import io.github.temporalrift.workbench.analysis.domain.scoring.SeatEraRates;
+import io.github.temporalrift.workbench.analysis.domain.scoring.Standings;
+import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.ConfidenceInterval;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.Faction;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.RescoreRequest;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.Rescoring;
+import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.RescoringControl;
+import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.RescoringDifference;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.RescoringPlayerCount;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.RescoringSensitivity;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.RescoringSensitivityCell;
@@ -43,7 +52,32 @@ final class ScoringModelApiMapper {
                 : engine.getEscalations().stream()
                         .map(ScoringModelApiMapper::escalation)
                         .toList();
-        return new ScoringEngine(engine.getMaxEras(), points, escalations);
+        return new ScoringEngine(
+                engine.getMaxEras(),
+                points,
+                escalations,
+                standings(engine.getStandings()),
+                groups(engine.getExclusiveGroups()),
+                engine.getMinimumEraScore());
+    }
+
+    private static Standings standings(
+            io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.ScoringStandings
+                    standings) {
+        return standings == null
+                ? Standings.TOTAL
+                : new Standings(
+                        Standings.Format.valueOf(standings.getFormat().getValue()), List.copyOf(standings.getAwards()));
+    }
+
+    private static List<ExclusiveGroup> groups(
+            List<io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.ExclusiveCreditGroup>
+                    groups) {
+        return groups == null
+                ? List.of()
+                : groups.stream()
+                        .map(group -> new ExclusiveGroup(group.getName(), List.copyOf(group.getReasons())))
+                        .toList();
     }
 
     /** The reasons arrive as an insertion-ordered set, so an item keeps the index the client submitted it at. */
@@ -65,19 +99,30 @@ final class ScoringModelApiMapper {
                 engine(request.getEngine()),
                 request.getVariantLabel(),
                 request.getTableId(),
-                request.getSweep() == null ? null : List.copyOf(request.getSweep()));
+                request.getSweep() == null ? null : List.copyOf(request.getSweep()),
+                RescoreRunUseCase.SeedSelection.valueOf(request.getSeeds().getValue()),
+                request.getBlockBootstrap() == null
+                        ? null
+                        : new RescoringCalculator.Bootstrap(
+                                request.getBlockBootstrap().getSeed(),
+                                request.getBlockBootstrap().getResamples()));
     }
 
     static Rescoring rescoring(RescoringResult result) {
         var response = new Rescoring()
                 .complete(result.complete())
-                .cells(result.cells().stream().map(ScoringModelApiMapper::cell).toList())
+                .cells(result.cells().stream()
+                        .map(ScoringModelApiMapper::rescoringCell)
+                        .toList())
                 .playerCounts(result.playerCounts().stream()
                         .map(counts -> new RescoringPlayerCount()
                                 .playerCount(counts.playerCount())
                                 .judgedCases(counts.judgedCases())
                                 .truncatedCases(counts.truncatedCases())
-                                .meanEras(counts.meanEras() == null ? null : decimal(counts.meanEras())))
+                                .meanEras(counts.meanEras() == null ? null : decimal(counts.meanEras()))
+                                .winnerChangedCases(counts.winnerChangedCases())
+                                .sharedWinCases(counts.sharedWinCases())
+                                .fractionalWinCases(counts.fractionalWinCases()))
                         .toList());
         if (result.sensitivity() != null) {
             response.sensitivity(result.sensitivity().stream()
@@ -96,6 +141,66 @@ final class ScoringModelApiMapper {
                     .toList());
         }
         return response;
+    }
+
+    /** A cell that always carries its {@code interval} once block bootstrap is requested, even when it is null. */
+    private static final class BootstrapCell extends ScoringCell {
+        @Override
+        @JsonInclude(JsonInclude.Include.ALWAYS)
+        public @Nullable ConfidenceInterval getInterval() {
+            return super.getInterval();
+        }
+    }
+
+    /** The control's {@code interval} is required and nullable, so it is written even when null. */
+    private static final class ControlWithInterval extends RescoringControl {
+        @Override
+        @JsonInclude(JsonInclude.Include.ALWAYS)
+        public ConfidenceInterval getInterval() {
+            return super.getInterval();
+        }
+    }
+
+    /** The difference's {@code interval} is required and nullable, so it is written even when null. */
+    private static final class DifferenceWithInterval extends RescoringDifference {
+        @Override
+        @JsonInclude(JsonInclude.Include.ALWAYS)
+        public ConfidenceInterval getInterval() {
+            return super.getInterval();
+        }
+    }
+
+    private static ScoringCell rescoringCell(RescoringResult.Cell cell) {
+        var response = cell.bootstrapped() ? new BootstrapCell() : new ScoringCell();
+        response.playerCount(cell.playerCount())
+                .faction(faction(cell.faction()))
+                .ratio(decimal(cell.ratio()))
+                .lower(decimal(cell.lower()))
+                .upper(decimal(cell.upper()));
+        if (cell.bootstrapped()) {
+            response.interval(interval(cell.interval()));
+        }
+        if (cell.control() != null) {
+            response.control(new ControlWithInterval()
+                    .ratio(decimal(cell.control().ratio()))
+                    .lower(decimal(cell.control().lower()))
+                    .upper(decimal(cell.control().upper()))
+                    .interval(interval(cell.control().interval())));
+            response.difference(new DifferenceWithInterval()
+                    .value(decimal(cell.difference().value()))
+                    .interval(interval(cell.difference().interval())));
+        }
+        return response;
+    }
+
+    private static ConfidenceInterval interval(RescoringResult.Interval interval) {
+        return interval == null
+                ? null
+                : new ConfidenceInterval()
+                        .level(ConfidenceInterval.LevelEnum.NUMBER_0_DOT_95)
+                        .lower(decimal(interval.lower()))
+                        .upper(decimal(interval.upper()))
+                        .method(ConfidenceInterval.MethodEnum.BLOCK_BOOTSTRAP);
     }
 
     static EvaluateScoringModelUseCase.Query query(ScoringModelRequest request) {

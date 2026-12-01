@@ -69,7 +69,7 @@ final class RescoreSweep {
                                 ? new ReasonPoints(p.scoreReason(), p.points() + direction)
                                 : p)
                         .toList();
-                neighbor = new ScoringEngine(engine.maxEras(), points, engine.escalations());
+                neighbor = engine.withPrices(points, engine.escalations());
             }
             moves.add(new Move(path, direction, neighbor));
         }
@@ -86,7 +86,7 @@ final class RescoreSweep {
                 var escalations = engine.escalations().stream()
                         .map(e -> e.name().equals(item.name()) ? movedEscalation(e, base, direction) : e)
                         .toList();
-                neighbor = new ScoringEngine(engine.maxEras(), engine.reasonPoints(), escalations);
+                neighbor = engine.withPrices(engine.reasonPoints(), escalations);
             }
             moves.add(new Move(path, direction, neighbor));
         }

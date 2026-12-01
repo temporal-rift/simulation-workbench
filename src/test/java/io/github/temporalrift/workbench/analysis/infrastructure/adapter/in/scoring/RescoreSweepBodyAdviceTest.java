@@ -31,6 +31,7 @@ import io.github.temporalrift.workbench.analysis.application.port.in.EvaluateSco
 import io.github.temporalrift.workbench.analysis.application.port.in.RescoreRunUseCase;
 import io.github.temporalrift.workbench.analysis.domain.scoring.InvalidScoringModelException;
 import io.github.temporalrift.workbench.analysis.domain.scoring.RescoringResult;
+import io.github.temporalrift.workbench.shared.game.Faction;
 
 class RescoreSweepBodyAdviceTest {
     private final RescoreSweepBodyAdvice advice = new RescoreSweepBodyAdvice(new ObjectMapper());
@@ -108,6 +109,76 @@ class RescoreSweepBodyAdviceTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.complete").value(true))
                 .andExpect(jsonPath("$.sensitivity").doesNotHaveJsonPath());
+    }
+
+    @Test
+    void aRepeatedReasonInAnExclusiveGroupIsRefusedAtItsSubmittedIndex() {
+        var body = "{\"engine\":{\"exclusiveGroups\":[{\"name\":\"a\",\"reasons\":[\"X\",\"Y\"]},"
+                + "{\"name\":\"b\",\"reasons\":[\"Z\",\"W\",\"Z\"]}]}}";
+
+        assertThatThrownBy(() -> advice.beforeBodyRead(input(body), null, null, null))
+                .isInstanceOfSatisfying(
+                        InvalidScoringModelException.class,
+                        ex -> assertThat(ex.field()).isEqualTo("engine.exclusiveGroups[1].reasons[2]"));
+    }
+
+    @Test
+    void aRequestWithoutTheNewFieldsKeepsTheResponseItHadBefore() {
+        var cell = new RescoringResult.Cell(3, Faction.WEAVERS, 1.5, 1.0, 2.0);
+        var counts = new RescoringResult.Counts(3, 10, 2, 5.0);
+
+        var json = placementMapper()
+                .writeValueAsString(
+                        ScoringModelApiMapper.rescoring(new RescoringResult(true, List.of(cell), List.of(counts))));
+
+        assertThat(json)
+                .isEqualTo("{\"complete\":true,\"cells\":[{\"playerCount\":3,\"faction\":\"WEAVERS\","
+                        + "\"ratio\":1.5,\"lower\":1.0,\"upper\":2.0}],\"playerCounts\":[{\"playerCount\":3,"
+                        + "\"judgedCases\":10,\"truncatedCases\":2,\"meanEras\":5.0}]}");
+    }
+
+    @Test
+    void placementWithBootstrapAlwaysReportsItsIntervalsEvenWhenTheyAreNull() {
+        var interval = new RescoringResult.Interval(0.5, 1.5);
+        var supported = new RescoringResult.Cell(
+                3,
+                Faction.WEAVERS,
+                1.0,
+                0.5,
+                1.5,
+                true,
+                interval,
+                new RescoringResult.Control(0.8, 0.4, 1.2, interval),
+                new RescoringResult.Difference(0.2, interval));
+        var unsupported = new RescoringResult.Cell(
+                3,
+                Faction.ERASERS,
+                1.0,
+                1.0,
+                1.0,
+                true,
+                null,
+                new RescoringResult.Control(0.8, 0.8, 0.8, null),
+                new RescoringResult.Difference(0.2, null));
+
+        var json = placementMapper()
+                .readTree(placementMapper()
+                        .writeValueAsString(ScoringModelApiMapper.rescoring(
+                                new RescoringResult(true, List.of(supported, unsupported), List.of()))));
+
+        assertThat(json.at("/cells/0/interval/method").asString()).isEqualTo("BLOCK_BOOTSTRAP");
+        assertThat(json.at("/cells/0/difference/interval/level").decimalValue()).isEqualByComparingTo("0.95");
+        assertThat(json.at("/cells/1").has("interval")).isTrue();
+        assertThat(json.at("/cells/1/interval").isNull()).isTrue();
+        assertThat(json.at("/cells/1/control").has("interval")).isTrue();
+        assertThat(json.at("/cells/1/control/interval").isNull()).isTrue();
+        assertThat(json.at("/cells/1/difference/interval").isNull()).isTrue();
+    }
+
+    private JsonMapper placementMapper() {
+        return JsonMapper.builder()
+                .changeDefaultPropertyInclusion(value -> value.withValueInclusion(JsonInclude.Include.NON_NULL))
+                .build();
     }
 
     private String request(String extra) {

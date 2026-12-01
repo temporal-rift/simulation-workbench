@@ -50,6 +50,7 @@ class RescoreSweepBodyAdvice extends RequestBodyAdviceAdapter {
         } catch (JacksonException _) {
             throw new InvalidScoringModelException("body", "The request body is malformed");
         }
+        checkGroupReasons(root);
         var sweep = root == null ? null : root.get("sweep");
         if (sweep != null) {
             if (!sweep.isArray() || sweep.isEmpty() || sweep.size() > 24) {
@@ -63,6 +64,33 @@ class RescoreSweepBodyAdvice extends RequestBodyAdviceAdapter {
                 }
             }
         }
+        return replay(input, bytes);
+    }
+
+    /** An exclusive group's reasons arrive as a set, so a repeated reason must be refused before it is dropped. */
+    private static void checkGroupReasons(tools.jackson.databind.JsonNode root) {
+        var groups = root == null ? null : root.path("engine").get("exclusiveGroups");
+        if (groups == null || !groups.isArray()) {
+            return;
+        }
+        for (int group = 0; group < groups.size(); group++) {
+            var reasons = groups.get(group).get("reasons");
+            if (reasons == null || !reasons.isArray()) {
+                continue;
+            }
+            var seen = new HashSet<String>();
+            for (int reason = 0; reason < reasons.size(); reason++) {
+                if (reasons.get(reason).isTextual()
+                        && !seen.add(reasons.get(reason).asString())) {
+                    throw new InvalidScoringModelException(
+                            "engine.exclusiveGroups[" + group + "].reasons[" + reason + "]",
+                            "a reason may be listed only once in an exclusive group");
+                }
+            }
+        }
+    }
+
+    private static HttpInputMessage replay(HttpInputMessage input, byte[] bytes) {
         return new HttpInputMessage() {
             @Override
             public InputStream getBody() {
