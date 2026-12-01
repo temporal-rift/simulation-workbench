@@ -176,7 +176,15 @@ public final class RescoringCalculator {
     }
 
     /** The statistics of a faction under every requested resample; placement and control share the plans. */
-    private record Replicates(double[] placement, double[] control) {}
+    private static final class Replicates {
+        private final double[] placement;
+        private final double[] control;
+
+        private Replicates(double[] placement, double[] control) {
+            this.placement = placement;
+            this.control = control;
+        }
+    }
 
     /**
      * Computes, in one pass over the requested resamples of whole seed blocks, the placement and control ratio of every

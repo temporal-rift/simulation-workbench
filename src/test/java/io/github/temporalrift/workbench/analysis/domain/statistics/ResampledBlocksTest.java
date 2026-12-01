@@ -25,8 +25,9 @@ class ResampledBlocksTest {
         var first = draw(plans);
         var again = draw(plans);
 
-        assertThat(first).hasSize(500).isEqualTo(again);
         assertThat(first)
+                .hasSize(500)
+                .isEqualTo(again)
                 .allSatisfy(plan -> assertThat(
                                 plan.stream().mapToInt(Integer::intValue).sum())
                         .isEqualTo(7));
