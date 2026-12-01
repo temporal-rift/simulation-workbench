@@ -196,3 +196,66 @@ an `engine`, storing nothing.
 
 A design that retires a score is re-scored by pricing it at 0 in `reasonPoints`: the reason is still recorded, so it is
 still listed, and it adds nothing.
+
+### Era placement, credit groups, a floor, seed selection and intervals
+
+The optional fields of `simulation-api` 9.2.0 change how the same recorded actions are judged; a request without them
+answers exactly as before.
+
+- **Standings.** `engine.standings.format` is `TOTAL` (default: the highest total of the era scores wins) or
+  `ERA_PLACEMENT`: each era ranks the seats with a positive era score, seats tied on a score share the sum of the awards
+  of the places they occupy equally (`awards` defaults to `[2, 1]`, non-increasing, unlisted places award 0), and the
+  highest accumulated match points win at the same endpoint. Match points are exact: scores 5, 5, 5 award 1, 1, 1 and
+  6, 3, 3, 0 award 2, 0.5, 0.5, 0. An era without a positive score awards nothing. Ties for the highest standing split
+  the win equally in both formats.
+- **Control and difference.** With placement every cell also reports the highest-total result on the exact same judged
+  cases and priced era scores (`control`) and the paired difference, placement ratio minus control ratio (`difference`).
+  A player count reports `winnerChangedCases` (the placement winners differ from the control's), `sharedWinCases` and
+  `fractionalWinCases`. The control's `lower` and `upper` are computed as the cell's own are.
+- **Exclusive groups.** `engine.exclusiveGroups` credits, per seat-era, only the first listed reason that occurred, once
+  at its flat price; every other occurrence of the group scores 0. A grouped reason needs a flat price, belongs to one
+  group and to no escalation, and a repeated reason is refused at `engine.exclusiveGroups[i].reasons[j]`. Bet outcomes
+  still come from the recorded reasons.
+- **Minimum era score.** `engine.minimumEraScore` raises a priced seat-era to that floor before the seats are ranked and
+  before the era is added to the total: a floor of 0 turns an era priced at -3 into 0.
+- **Seeds.** `seeds` is `ALL` (default), `EVEN` or `ODD`, by zero-based position in the run's ascending list of distinct
+  seeds, counted before any filter by case state, variant or table. For seeds 100 to 119 `ODD` selects 101, 103, to 119,
+  for the cells and the case counts alike.
+- **Block bootstrap.** `blockBootstrap` (`seed`, `resamples` 1,000 to 100,000, default 20,000) adds 95% percentile
+  `interval`s over resamples of whole seed blocks. Placement, control and difference of a player count use the same
+  resamples; the difference is computed within each resample before the percentiles are taken. A cell supported by
+  fewer than two distinct seeds reports null intervals. Equal requests give equal intervals.
+- **Sweeps** replay the same recording under the requested standings, groups, floor and seed selection.
+- An expected-count evaluation (`evaluateScoringModel`) replays no recorded era, so it refuses `standings`
+  `ERA_PLACEMENT`, `exclusiveGroups` and `minimumEraScore` with `INVALID_REQUEST`.
+
+## Restoring the recorded cross-style baseline
+
+The cross-style baseline's campaign server is gone; what remains is the output of the export scripts, one recording per
+player count: `recording-{3,4,5}-cases.jsonl` (`cross-style-cases.sql`), `recording-{3,4,5}-events.jsonl`
+(`cross-style-evidence.sql`, only `FactionAssigned`, `SpecialActionPlayed`, `ActivistDeclarationRecorded` and
+`ScoresUpdated` of the succeeded game of each case), the experiment, run final and manifest files and a `SHA256SUMS`
+over all of them. Those facts are everything `rescoreRun` reads: the bet outcome of a seat-era comes from the
+specials played, the declarations and the score records, and the seats of a game from the faction assignments. The
+variant's rules (maximum eras and the configured reasons) come from the baseline rules document the manifests pin; it is
+not part of the export, but its sha256 is the digest the manifests carry, so the restore checks it.
+
+```bash
+# 1. Start the workbench once against an empty database so that it migrates the schema, then stop it.
+# 2. Restore the three runs under their original run ids:
+scripts/restore-cross-style-baseline.sh RECORDING_DIR RULES_DOCUMENT POSTGRES_CONTAINER
+# 3. Verify the flat control of each recording against the handed-over rows:
+python scripts/verify_cross_style_flat_control.py examples/cross-style-baseline/1.0.0/rescore-engine.json     RECORDING_DIR/recording-3-cases.jsonl RECORDING_DIR/recording-3-events.jsonl flat-control-3.json
+```
+
+The restore script checks every file against `SHA256SUMS` first, loads each recording in one transaction and checks the
+case counts (3,000, 4,000 and 5,000 succeeded cases) and seeds (9,600,000 to 9,600,019, 9,700,000 to 9,700,039 and
+9,800,000 to 9,800,199). It then runs the two export scripts on the restored database: their output must equal the
+handed-over case and event files byte for byte, so nothing was lost. Columns the export never held are derived
+deterministically (see the header of `cross-style-restore.sql`). Restoring into a database that already holds one of the
+runs or experiments fails; use a fresh database.
+
+The flat control prices every recorded reason at the recorded rule values and compares the sums with the recorded final
+scores: no case may differ. The seats with the highest total may differ from the recorded winners only where the highest
+total is tied and the recorded winner is one of the tied seats, which can only be a game settled by the tiebreak after the
+total.
