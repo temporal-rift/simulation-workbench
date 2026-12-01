@@ -1,7 +1,10 @@
 package io.github.temporalrift.workbench.analysis.application.query;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 import io.github.temporalrift.workbench.analysis.application.port.in.RescoreRunUseCase;
 import io.github.temporalrift.workbench.analysis.domain.AnalysisResourceNotFoundException;
@@ -9,6 +12,7 @@ import io.github.temporalrift.workbench.analysis.domain.fact.RecordedGames;
 import io.github.temporalrift.workbench.analysis.domain.game.AnalyzedCase;
 import io.github.temporalrift.workbench.analysis.domain.port.out.RunSource;
 import io.github.temporalrift.workbench.analysis.domain.port.out.VariantScoring;
+import io.github.temporalrift.workbench.analysis.domain.report.BlockTallies;
 import io.github.temporalrift.workbench.analysis.domain.scoring.Rescorer;
 import io.github.temporalrift.workbench.analysis.domain.scoring.RescoringCalculator;
 import io.github.temporalrift.workbench.analysis.domain.scoring.RescoringResult;
@@ -43,10 +47,12 @@ public class RescoreRunQueryHandler implements RescoreRunUseCase {
         if (cases.stream().noneMatch(item -> query.tableId().equals(item.tableId()))) {
             throw new AnalysisResourceNotFoundException("Table", query.tableId());
         }
+        var selected = selectedSeeds(cases, query.seeds());
         var members = cases.stream()
                 .filter(AnalyzedCase::succeeded)
                 .filter(item -> query.variantLabel().equals(item.variantLabel()))
                 .filter(item -> query.tableId().equals(item.tableId()))
+                .filter(item -> selected.contains(item.seed()))
                 .toList();
         var rescorer = new Rescorer(query.engine());
         var judgements = new ArrayList<RescoringCalculator.Judgement>();
@@ -80,12 +86,36 @@ public class RescoreRunQueryHandler implements RescoreRunUseCase {
         }
         var complete = cases.stream().allMatch(AnalyzedCase::finished);
         var key = query.runId() + "/" + query.variantLabel() + "/" + query.tableId();
-        var result = RescoringCalculator.calculate(complete, key, judgements);
+        var result = RescoringCalculator.calculate(
+                complete,
+                key,
+                judgements,
+                query.bootstrap(),
+                query.engine().standings().placement());
         if (query.sweep() == null) {
             return result;
         }
         var sensitivity = sensitivity(moves, movedJudgements, result);
         return new RescoringResult(complete, result.cells(), result.playerCounts(), sensitivity);
+    }
+
+    /**
+     * The seeds the request uses: those at even or odd zero-based positions of the run's ascending distinct seeds,
+     * counted before any filter by case state, variant or table.
+     */
+    private static Set<String> selectedSeeds(List<AnalyzedCase> cases, RescoreRunUseCase.SeedSelection selection) {
+        var ascending = new TreeSet<>(BlockTallies.SEED_ORDER);
+        cases.forEach(item -> ascending.add(item.seed()));
+        var selected = new HashSet<String>();
+        var position = 0;
+        for (var seed : ascending) {
+            var parity = position++ % 2;
+            if (selection == RescoreRunUseCase.SeedSelection.ALL
+                    || parity == (selection == RescoreRunUseCase.SeedSelection.EVEN ? 0 : 1)) {
+                selected.add(seed);
+            }
+        }
+        return selected;
     }
 
     private static List<RescoringResult.Sensitivity> sensitivity(

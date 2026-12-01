@@ -22,9 +22,13 @@ import io.github.temporalrift.workbench.analysis.domain.port.out.RunSource;
 import io.github.temporalrift.workbench.analysis.domain.port.out.VariantScoring;
 import io.github.temporalrift.workbench.analysis.domain.scoring.BetOutcome;
 import io.github.temporalrift.workbench.analysis.domain.scoring.Escalation;
+import io.github.temporalrift.workbench.analysis.domain.scoring.ExclusiveGroup;
 import io.github.temporalrift.workbench.analysis.domain.scoring.InvalidScoringModelException;
 import io.github.temporalrift.workbench.analysis.domain.scoring.ReasonPoints;
+import io.github.temporalrift.workbench.analysis.domain.scoring.RescoringCalculator;
+import io.github.temporalrift.workbench.analysis.domain.scoring.RescoringResult;
 import io.github.temporalrift.workbench.analysis.domain.scoring.ScoringEngine;
+import io.github.temporalrift.workbench.analysis.domain.scoring.Standings;
 import io.github.temporalrift.workbench.shared.execution.CaseState;
 import io.github.temporalrift.workbench.shared.game.EndReason;
 import io.github.temporalrift.workbench.shared.game.Faction;
@@ -378,5 +382,216 @@ class RescoreRunQueryHandlerTest {
                 .filteredOn(cell -> cell.faction() == Faction.ERASERS)
                 .singleElement()
                 .satisfies(cell -> assertThat(cell.ratio()).isEqualTo(3.0));
+    }
+
+    private static ScoringEngine placement(int maxEras) {
+        var base = engine(maxEras);
+        return new ScoringEngine(
+                maxEras,
+                base.reasonPoints(),
+                base.escalations(),
+                new Standings(Standings.Format.ERA_PLACEMENT, List.of(2, 1)),
+                List.of(),
+                null);
+    }
+
+    private RescoreRunUseCase.Query query(
+            ScoringEngine engine, RescoreRunUseCase.SeedSelection seeds, RescoringCalculator.Bootstrap bootstrap) {
+        return new RescoreRunUseCase.Query(RUN, engine, "v", "t", null, seeds, bootstrap);
+    }
+
+    @Test
+    void seedSelectionCountsPositionsOverEveryCaseOfTheRunBeforeAnyFilter() {
+        // Seed 99 belongs to another table: it is still position 0, so ODD takes 100, 102 and 104.
+        cases.add(
+                new AnalyzedCase(UUID.randomUUID(), "v", "other", "99", 3, List.of(), TABLE, CaseState.PENDING, null));
+        for (var seed = 100; seed <= 105; seed++) {
+            add("" + seed, CaseState.SUCCEEDED, 5, EndReason.TIMELINE_STABILIZED);
+        }
+
+        var odd = handler.handle(query(engine(5), RescoreRunUseCase.SeedSelection.ODD, null));
+        var even = handler.handle(query(engine(5), RescoreRunUseCase.SeedSelection.EVEN, null));
+        var all = handler.handle(query(engine(5), RescoreRunUseCase.SeedSelection.ALL, null));
+
+        assertThat(odd.playerCounts().getFirst().judgedCases()).isEqualTo(3);
+        assertThat(even.playerCounts().getFirst().judgedCases()).isEqualTo(3);
+        assertThat(all.playerCounts().getFirst().judgedCases()).isEqualTo(6);
+        assertThat(all).isEqualTo(handler.handle(query(engine(5))));
+    }
+
+    @Test
+    void aRequestWithoutTheNewFieldsReportsNeitherIntervalsNorPlacementDiagnostics() {
+        for (var seed = 1; seed <= 4; seed++) {
+            add("" + seed, CaseState.SUCCEEDED, 5, EndReason.TIMELINE_STABILIZED);
+        }
+
+        var result = handler.handle(query(engine(5)));
+
+        assertThat(result.cells()).allSatisfy(cell -> {
+            assertThat(cell.bootstrapped()).isFalse();
+            assertThat(cell.interval()).isNull();
+            assertThat(cell.control()).isNull();
+            assertThat(cell.difference()).isNull();
+        });
+        assertThat(result.playerCounts()).allSatisfy(counts -> {
+            assertThat(counts.winnerChangedCases()).isNull();
+            assertThat(counts.sharedWinCases()).isNull();
+            assertThat(counts.fractionalWinCases()).isNull();
+        });
+    }
+
+    @Test
+    void placementReportsTheControlTheDifferenceAndIdenticalResamplesForARepeatedRequest() {
+        for (var seed = 1; seed <= 8; seed++) {
+            add("" + seed, CaseState.SUCCEEDED, 5, EndReason.TIMELINE_STABILIZED);
+        }
+        var bootstrap = new RescoringCalculator.Bootstrap(42, 1000);
+
+        var first = handler.handle(query(placement(5), RescoreRunUseCase.SeedSelection.ALL, bootstrap));
+        var again = handler.handle(query(placement(5), RescoreRunUseCase.SeedSelection.ALL, bootstrap));
+
+        assertThat(first).isEqualTo(again);
+        assertThat(first.cells()).allSatisfy(cell -> {
+            assertThat(cell.bootstrapped()).isTrue();
+            assertThat(cell.control()).isNotNull();
+            assertThat(cell.difference().value())
+                    .isEqualTo(cell.ratio() - cell.control().ratio());
+        });
+        var weavers = first.cells().stream()
+                .filter(cell -> cell.faction() == Faction.WEAVERS)
+                .findFirst()
+                .orElseThrow();
+        assertThat(weavers.ratio()).isEqualTo(3.0);
+        assertThat(weavers.interval()).isNotNull();
+        // Placement and control rank the same games alike, so on identical resamples the paired difference is 0.
+        assertThat(weavers.difference().interval().lower()).isZero();
+        assertThat(weavers.difference().interval().upper()).isZero();
+        assertThat(first.playerCounts().getFirst().winnerChangedCases()).isZero();
+        assertThat(first.playerCounts().getFirst().sharedWinCases()).isZero();
+    }
+
+    @Test
+    void aCellSupportedByFewerThanTwoSeedsReportsNullBootstrapIntervals() {
+        add("1", CaseState.SUCCEEDED, 5, EndReason.TIMELINE_STABILIZED);
+
+        var result = handler.handle(
+                query(placement(5), RescoreRunUseCase.SeedSelection.ALL, new RescoringCalculator.Bootstrap(7, 1000)));
+
+        assertThat(result.cells()).isNotEmpty().allSatisfy(cell -> {
+            assertThat(cell.bootstrapped()).isTrue();
+            assertThat(cell.interval()).isNull();
+            assertThat(cell.control().interval()).isNull();
+            assertThat(cell.difference().interval()).isNull();
+        });
+    }
+
+    @Test
+    void anInvalidGroupOrAwardListIsRefusedNamingItsPosition() {
+        add("1", CaseState.SUCCEEDED, 5, EndReason.TIMELINE_STABILIZED);
+        var base = engine(5);
+        var escalated = new ScoringEngine(
+                5,
+                base.reasonPoints(),
+                base.escalations(),
+                Standings.TOTAL,
+                List.of(new ExclusiveGroup("a", List.of("CHAIN_COMPLETED", "CHAIN_LINK_ADDED"))),
+                null);
+        var repeated = new ScoringEngine(
+                5,
+                base.reasonPoints(),
+                base.escalations(),
+                Standings.TOTAL,
+                List.of(
+                        new ExclusiveGroup("a", List.of("CHAIN_COMPLETED", "CHAIN_LINK_MISSED")),
+                        new ExclusiveGroup("b", List.of("CHAIN_COMPLETED", "CHAIN_LINK_MISSED"))),
+                null);
+        var increasing = new ScoringEngine(
+                5,
+                base.reasonPoints(),
+                base.escalations(),
+                new Standings(Standings.Format.ERA_PLACEMENT, List.of(1, 2)),
+                List.of(),
+                null);
+
+        assertThatThrownBy(() -> handler.handle(query(escalated)))
+                .isInstanceOfSatisfying(
+                        InvalidScoringModelException.class,
+                        e -> assertThat(e.field()).isEqualTo("engine.exclusiveGroups[0].reasons[1]"));
+        assertThatThrownBy(() -> handler.handle(query(repeated)))
+                .isInstanceOfSatisfying(
+                        InvalidScoringModelException.class,
+                        e -> assertThat(e.field()).isEqualTo("engine.exclusiveGroups[1].reasons[0]"));
+        assertThatThrownBy(() -> handler.handle(query(increasing)))
+                .isInstanceOfSatisfying(
+                        InvalidScoringModelException.class,
+                        e -> assertThat(e.field()).isEqualTo("engine.standings.awards"));
+    }
+
+    @Test
+    void aSweepKeepsTheStandingsOfTheRequest() {
+        for (var seed = 1; seed <= 3; seed++) {
+            add("" + seed, CaseState.SUCCEEDED, 5, EndReason.TIMELINE_STABILIZED);
+        }
+        var result = handler.handle(new RescoreRunUseCase.Query(
+                RUN,
+                placement(5),
+                "v",
+                "t",
+                List.of("reasonPoints.CHAIN_COMPLETED"),
+                RescoreRunUseCase.SeedSelection.ALL,
+                null));
+
+        assertThat(result.sensitivity()).hasSize(2);
+        assertThat(result.sensitivity().getFirst().status()).isEqualTo(RescoringResult.Status.EVALUATED);
+    }
+
+    @Test
+    void placementOfAPlayerCountWithNoJudgedCaseReportsZeroDiagnostics() {
+        add("1", CaseState.SUCCEEDED, 3, EndReason.TIMELINE_STABILIZED);
+
+        var placed = handler.handle(query(placement(5)));
+        var total = handler.handle(query(engine(5)));
+
+        assertThat(placed.playerCounts().getFirst().judgedCases()).isZero();
+        assertThat(placed.playerCounts().getFirst().winnerChangedCases()).isZero();
+        assertThat(placed.playerCounts().getFirst().sharedWinCases()).isZero();
+        assertThat(placed.playerCounts().getFirst().fractionalWinCases()).isZero();
+        assertThat(total.playerCounts().getFirst().winnerChangedCases()).isNull();
+    }
+
+    @Test
+    void theBootstrapIntervalOfADifferenceFollowsTheSeedBlocksWherePlacementAndControlDisagree() {
+        // Even seeds: the Weaver alone scores, so both formats give it the win. Odd seeds: four completions in the
+        // last era give the Erasers the highest total (40 against 30) while the Weaver wins more eras for placement.
+        for (var seed = 1; seed <= 8; seed++) {
+            var id = UUID.randomUUID();
+            var outcome = new CaseOutcome(EndReason.TIMELINE_STABILIZED, Set.of(0), List.of(0, 0, 0), 5, 0, 0);
+            cases.add(new AnalyzedCase(id, "v", "t", "" + seed, 3, List.of(), TABLE, CaseState.SUCCEEDED, outcome));
+            var events = new ArrayList<GameEvent>();
+            for (var era = 1; era <= 5; era++) {
+                events.add(new GameEvent.SpecialPlayed(0, era, SpecialAction.THREAD));
+                events.add(new GameEvent.ScoreRecorded(0, era, "CHAIN_LINK_ADDED", 3));
+            }
+            if (seed % 2 == 1) {
+                for (var completion = 0; completion < 4; completion++) {
+                    events.add(new GameEvent.ScoreRecorded(1, 5, "CHAIN_COMPLETED", 10));
+                }
+            }
+            games.put(id, new GameRecord(events, List.of(), List.of()));
+        }
+        var bootstrap = new RescoringCalculator.Bootstrap(11, 2000);
+
+        var result = handler.handle(query(placement(5), RescoreRunUseCase.SeedSelection.ALL, bootstrap));
+        var again = handler.handle(query(placement(5), RescoreRunUseCase.SeedSelection.ALL, bootstrap));
+
+        var erasers = result.cells().stream()
+                .filter(cell -> cell.faction() == Faction.ERASERS)
+                .findFirst()
+                .orElseThrow();
+        assertThat(erasers.difference().value()).isNotZero();
+        assertThat(erasers.difference().interval().lower())
+                .isLessThan(erasers.difference().interval().upper());
+        assertThat(result).isEqualTo(again);
+        assertThat(result.playerCounts().getFirst().winnerChangedCases()).isPositive();
     }
 }

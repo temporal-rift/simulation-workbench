@@ -50,6 +50,8 @@ class RescoreSweepBodyAdvice extends RequestBodyAdviceAdapter {
         } catch (JacksonException _) {
             throw new InvalidScoringModelException("body", "The request body is malformed");
         }
+        checkExplicitNulls(root);
+        checkGroupReasons(root);
         var sweep = root == null ? null : root.get("sweep");
         if (sweep != null) {
             if (!sweep.isArray() || sweep.isEmpty() || sweep.size() > 24) {
@@ -63,6 +65,62 @@ class RescoreSweepBodyAdvice extends RequestBodyAdviceAdapter {
                 }
             }
         }
+        return replay(input, bytes);
+    }
+
+    /**
+     * The fields with a default are omitted to take it; a field sent as null would reach the use case unresolved, so it
+     * is refused naming the field.
+     */
+    private static void checkExplicitNulls(tools.jackson.databind.JsonNode root) {
+        if (root == null) {
+            return;
+        }
+        refuseNull(root, "seeds", "seeds");
+        refuseNull(root.path("blockBootstrap"), "resamples", "blockBootstrap.resamples");
+        var standings = root.path("engine").path("standings");
+        refuseNull(standings, "format", "engine.standings.format");
+        refuseNull(standings, "awards", "engine.standings.awards");
+        var awards = standings.path("awards");
+        for (int index = 0; index < awards.size(); index++) {
+            if (awards.get(index).isNull()) {
+                throw new InvalidScoringModelException(
+                        "engine.standings.awards[" + index + "]", "an award must be a number");
+            }
+        }
+    }
+
+    private static void refuseNull(tools.jackson.databind.JsonNode parent, String name, String field) {
+        var value = parent.get(name);
+        if (value != null && value.isNull()) {
+            throw new InvalidScoringModelException(field, field + " must be omitted or have a value, not null");
+        }
+    }
+
+    /** An exclusive group's reasons arrive as a set, so a repeated reason must be refused before it is dropped. */
+    private static void checkGroupReasons(tools.jackson.databind.JsonNode root) {
+        var groups = root == null ? null : root.path("engine").get("exclusiveGroups");
+        if (groups == null || !groups.isArray()) {
+            return;
+        }
+        for (int group = 0; group < groups.size(); group++) {
+            var reasons = groups.get(group).get("reasons");
+            if (reasons == null || !reasons.isArray()) {
+                continue;
+            }
+            var seen = new HashSet<String>();
+            for (int reason = 0; reason < reasons.size(); reason++) {
+                if (reasons.get(reason).isTextual()
+                        && !seen.add(reasons.get(reason).asString())) {
+                    throw new InvalidScoringModelException(
+                            "engine.exclusiveGroups[" + group + "].reasons[" + reason + "]",
+                            "a reason may be listed only once in an exclusive group");
+                }
+            }
+        }
+    }
+
+    private static HttpInputMessage replay(HttpInputMessage input, byte[] bytes) {
         return new HttpInputMessage() {
             @Override
             public InputStream getBody() {

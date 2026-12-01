@@ -43,6 +43,7 @@ final class ScoringModelValidator {
     static void check(ScoringModel model) {
         checkGames(model.gamesPerPlayerCount());
         checkEngine(model.engine());
+        checkExpectedCountsEngine(model.engine());
         checkFactions(model);
         checkPlayerCounts(model);
         checkRates(model);
@@ -59,7 +60,56 @@ final class ScoringModelValidator {
             throw invalid("engine.maxEras", "maxEras must be between 1 and " + MAX_ERAS);
         }
         var flat = checkReasonPoints(engine);
-        checkEscalations(engine, flat);
+        var escalated = checkEscalations(engine, flat);
+        checkStandings(engine);
+        checkExclusiveGroups(engine, flat, escalated);
+    }
+
+    /** An expected-count evaluation replays no recorded era, so it has no standings, credit groups or floor. */
+    private static void checkExpectedCountsEngine(ScoringEngine engine) {
+        if (engine.standings().placement()) {
+            throw invalid("engine.standings", "standings apply only to the re-scoring of a recorded run");
+        }
+        if (!engine.exclusiveGroups().isEmpty()) {
+            throw invalid("engine.exclusiveGroups", "exclusive groups apply only to the re-scoring of a recorded run");
+        }
+        if (engine.minimumEraScore() != null) {
+            throw invalid("engine.minimumEraScore", "minimumEraScore applies only to the re-scoring of a recorded run");
+        }
+    }
+
+    private static void checkStandings(ScoringEngine engine) {
+        var awards = engine.standings().awards();
+        for (var index = 1; index < awards.size(); index++) {
+            if (awards.get(index) > awards.get(index - 1)) {
+                throw invalid("engine.standings.awards", "awards must not increase from one place to the next");
+            }
+        }
+    }
+
+    private static void checkExclusiveGroups(ScoringEngine engine, Set<String> flat, Set<String> escalated) {
+        var names = new HashSet<String>();
+        var grouped = new HashSet<String>();
+        for (var index = 0; index < engine.exclusiveGroups().size(); index++) {
+            var group = engine.exclusiveGroups().get(index);
+            var path = "engine.exclusiveGroups[" + index + "]";
+            if (!names.add(group.name())) {
+                throw invalid(path + ".name", "the exclusive group name " + group.name() + " is used twice");
+            }
+            for (var reasonIndex = 0; reasonIndex < group.reasons().size(); reasonIndex++) {
+                var reason = group.reasons().get(reasonIndex);
+                var reasonPath = path + ".reasons[" + reasonIndex + "]";
+                if (escalated.contains(reason)) {
+                    throw invalid(reasonPath, reason + " is escalated, so it cannot be in an exclusive group");
+                }
+                if (!flat.contains(reason)) {
+                    throw invalid(reasonPath, reason + " has no flat price, so it cannot be in an exclusive group");
+                }
+                if (!grouped.add(reason)) {
+                    throw invalid(reasonPath, reason + " is in more than one exclusive group");
+                }
+            }
+        }
     }
 
     private static Set<String> checkReasonPoints(ScoringEngine engine) {
@@ -81,7 +131,7 @@ final class ScoringModelValidator {
         return seen;
     }
 
-    private static void checkEscalations(ScoringEngine engine, Set<String> flat) {
+    private static Set<String> checkEscalations(ScoringEngine engine, Set<String> flat) {
         var escalations = engine.escalations();
         if (escalations.size() > MAX_ESCALATIONS) {
             throw invalid("engine.escalations", "escalations must hold at most " + MAX_ESCALATIONS + ITEMS);
@@ -97,6 +147,7 @@ final class ScoringModelValidator {
             checkEscalationValues(path, escalation);
             checkEscalatedReasons(path, escalation, flat, escalated);
         }
+        return escalated;
     }
 
     private static void checkEscalationValues(String path, Escalation escalation) {
