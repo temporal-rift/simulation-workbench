@@ -50,6 +50,7 @@ class RescoreSweepBodyAdvice extends RequestBodyAdviceAdapter {
         } catch (JacksonException _) {
             throw new InvalidScoringModelException("body", "The request body is malformed");
         }
+        checkExplicitNulls(root);
         checkGroupReasons(root);
         var sweep = root == null ? null : root.get("sweep");
         if (sweep != null) {
@@ -65,6 +66,35 @@ class RescoreSweepBodyAdvice extends RequestBodyAdviceAdapter {
             }
         }
         return replay(input, bytes);
+    }
+
+    /**
+     * The fields with a default are omitted to take it; a field sent as null would reach the use case unresolved, so it
+     * is refused naming the field.
+     */
+    private static void checkExplicitNulls(tools.jackson.databind.JsonNode root) {
+        if (root == null) {
+            return;
+        }
+        refuseNull(root, "seeds", "seeds");
+        refuseNull(root.path("blockBootstrap"), "resamples", "blockBootstrap.resamples");
+        var standings = root.path("engine").path("standings");
+        refuseNull(standings, "format", "engine.standings.format");
+        refuseNull(standings, "awards", "engine.standings.awards");
+        var awards = standings.path("awards");
+        for (int index = 0; index < awards.size(); index++) {
+            if (awards.get(index).isNull()) {
+                throw new InvalidScoringModelException(
+                        "engine.standings.awards[" + index + "]", "an award must be a number");
+            }
+        }
+    }
+
+    private static void refuseNull(tools.jackson.databind.JsonNode parent, String name, String field) {
+        var value = parent.get(name);
+        if (value != null && value.isNull()) {
+            throw new InvalidScoringModelException(field, field + " must be omitted or have a value, not null");
+        }
     }
 
     /** An exclusive group's reasons arrive as a set, so a repeated reason must be refused before it is dropped. */

@@ -181,6 +181,44 @@ class RescoreSweepBodyAdviceTest {
                 .build();
     }
 
+    @Test
+    void explicitNullsOfTheFieldsWithADefaultAreRefusedNamingTheField() {
+        var cases = List.of(
+                java.util.Map.entry("{\"seeds\":null}", "seeds"),
+                java.util.Map.entry("{\"blockBootstrap\":{\"seed\":1,\"resamples\":null}}", "blockBootstrap.resamples"),
+                java.util.Map.entry("{\"engine\":{\"standings\":{\"format\":null}}}", "engine.standings.format"),
+                java.util.Map.entry("{\"engine\":{\"standings\":{\"awards\":null}}}", "engine.standings.awards"),
+                java.util.Map.entry(
+                        "{\"engine\":{\"standings\":{\"awards\":[2,null]}}}", "engine.standings.awards[1]"));
+        for (var refused : cases) {
+            assertThatThrownBy(() -> advice.beforeBodyRead(input(refused.getKey()), null, null, null))
+                    .isInstanceOfSatisfying(
+                            InvalidScoringModelException.class,
+                            ex -> assertThat(ex.field()).isEqualTo(refused.getValue()));
+        }
+    }
+
+    @Test
+    void omittedFieldsWithADefaultAreAccepted() throws Exception {
+        var rescore = mock(RescoreRunUseCase.class);
+        when(rescore.handle(any())).thenAnswer(invocation -> {
+            RescoreRunUseCase.Query query = invocation.getArgument(0);
+            assertThat(query.seeds()).isEqualTo(RescoreRunUseCase.SeedSelection.ALL);
+            assertThat(query.bootstrap()).isNull();
+            return new RescoringResult(true, List.of(), List.of());
+        });
+        var mapper = projectMapper();
+        var mvc = MockMvcBuilders.standaloneSetup(
+                        new ScoringModelController(mock(EvaluateScoringModelUseCase.class), rescore))
+                .setMessageConverters(new JacksonJsonHttpMessageConverter(mapper))
+                .setControllerAdvice(new RescoreSweepBodyAdvice(mapper), new ScoringModelExceptionHandler())
+                .build();
+        mvc.perform(post("/api/v1/runs/00000000-0000-0000-0000-0000000000aa/rescorings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request("")))
+                .andExpect(status().isOk());
+    }
+
     private String request(String extra) {
         return "{\"engine\":{\"maxEras\":5,\"reasonPoints\":[{\"scoreReason\":\"A\",\"points\":1}]},"
                 + "\"variantLabel\":\"v\",\"tableId\":\"t\"" + extra + "}";

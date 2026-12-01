@@ -24,12 +24,7 @@ public final class BlockBootstrap {
     }
 
     public static BlockBootstrap of(int blocks, SplitMix64 stream) {
-        return of(blocks, stream, RESAMPLES);
-    }
-
-    /** Plans like {@link #of(int, SplitMix64)} with a requested number of resamples. */
-    public static BlockBootstrap of(int blocks, SplitMix64 stream, int resamples) {
-        var plans = new int[resamples][blocks];
+        var plans = new int[RESAMPLES][blocks];
         for (var plan : plans) {
             for (var draw = 0; draw < blocks; draw++) {
                 plan[stream.nextInt(blocks)]++;

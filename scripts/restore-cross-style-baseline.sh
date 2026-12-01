@@ -12,7 +12,10 @@
 #
 # Steps: verify every file against SHA256SUMS, load each recording into staging tables, restore it in one
 # transaction (cross-style-restore.sql), check the case and seed counts and re-run the two export scripts on the
-# restored database, which must write the handed-over case and event files again byte for byte.
+# restored database, which must write the handed-over case and event files again byte for byte. A recording that
+# fails those checks is removed again (cross-style-remove.sql) and the script stops, so a failed restore never
+# leaves an unchecked recording behind. A recording already in the database is only checked, so a run that stopped
+# half way can be started again.
 set -euo pipefail
 
 dir="$1"
@@ -82,11 +85,28 @@ roundtrip() {
   echo "recording $n: the exports of the restored database equal the handed-over files"
 }
 
+restored() {
+  [[ "$(sql -At -v "run_id=$1" <<'QUERY'
+SELECT count(*) FROM run WHERE run_id = :'run_id'::uuid;
+QUERY
+)" != 0 ]]
+}
+
+verify() { check "$1" "$2" && roundtrip "$1" "$2"; }
+
 for n in 3 4 5; do
   run="$(sed -n 's/.*"runId" *: *"\([^"]*\)".*/\1/p' "$dir/recording-$n-final.json" | head -n 1)"
+  if restored "$run"; then
+    echo "recording $n: already restored, checking it"
+    verify "$n" "$run"
+    continue
+  fi
   load "$n"
   sql < "$root/cross-style-restore.sql"
   sql -c "DROP TABLE restore_cases, restore_events, restore_final, restore_experiment, restore_baseline"
-  check "$n" "$run"
-  roundtrip "$n" "$run"
+  if ! verify "$n" "$run"; then
+    echo "recording $n: removing it again" >&2
+    sql -v "run_id=$run" < "$root/cross-style-remove.sql"
+    exit 1
+  fi
 done

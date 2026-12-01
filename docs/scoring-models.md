@@ -199,7 +199,7 @@ still listed, and it adds nothing.
 
 ### Era placement, credit groups, a floor, seed selection and intervals
 
-The optional fields of `simulation-api` 9.2.0 change how the same recorded actions are judged; a request without them
+The optional fields of `simulation-api` 9.2 change how the same recorded actions are judged; a request without them
 answers exactly as before.
 
 - **Standings.** `engine.standings.format` is `TOTAL` (default: the highest total of the era scores wins) or
