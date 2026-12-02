@@ -27,8 +27,9 @@ import io.github.temporalrift.workbench.shared.game.Faction;
  * The paradox layer of {@code faction-greedy}: the base recipe with two instrument fixes. In paradox resolution it
  * plays Stabilize or Detonate only when the table's costs make clearing or cascading better for it, judged by its own
  * commitment on the affected event; otherwise it plays the base recipe among the remaining cards, never Stabilize or
- * Detonate by habit. Under the current Tapestry rule it keeps a protected link pending after an Annihilate instead of
- * Threading again, and may Reweave it while Tapestry is armed.
+ * Detonate by habit. Its Thread and Reweave follow the table's Tapestry protection: while the Annihilate stands as a
+ * Chain Conflict it keeps a protected link pending instead of Threading again and may Reweave it while Tapestry is
+ * armed; while the Annihilate is blocked it keeps the link pending without that escape.
  */
 final class ParadoxAwarePolicy implements BotPolicy {
 
@@ -229,25 +230,36 @@ final class ParadoxAwarePolicy implements BotPolicy {
         return type == CardType.STABILIZE || type == CardType.DETONATE;
     }
 
-    /** The base recipe waste rule, with the Thread and Reweave cases following the current Tapestry rule. */
+    /** The base recipe waste rule, with the Thread and Reweave cases following the table's Tapestry protection. */
     static boolean wasted(Candidate candidate, BoardReading reading, TableRules rules) {
         return wasted(candidate, reading, rules, SearchParameters.DEFAULTS);
     }
 
     static boolean wasted(Candidate candidate, BoardReading reading, TableRules rules, SearchParameters params) {
-        if (rules.tapestryAbsorbsChainConflict()
-                || !(candidate instanceof Candidate.PlaySpecial(var action, var target))) {
+        if (!(candidate instanceof Candidate.PlaySpecial(var action, var target))) {
             return FactionRecipePolicy.wasted(candidate, reading, params);
         }
-        return switch (action) {
-            // The protected link stays pending after an Annihilate, so the service refuses a second Thread.
-            case THREAD -> reading.threaded();
-            // Reweave is the escape the current rule gives a protected link, so an armed Tapestry does not block it.
-            case REWEAVE ->
-                !reading.threaded()
-                        || !reading.isLow(reading.threadOutcome())
-                        || outcomeOf(target).equals(reading.threadOutcome());
-            default -> FactionRecipePolicy.wasted(candidate, reading, params);
+        return switch (rules.protection()) {
+            // Tapestry absorbs the Annihilate and clears the link: the base recipe's rule.
+            case ABSORBS -> FactionRecipePolicy.wasted(candidate, reading, params);
+            case CONFLICT_STANDS ->
+                switch (action) {
+                    // The protected link stays pending after an Annihilate, so the service refuses a second Thread.
+                    case THREAD -> reading.threaded();
+                    // Reweave is the escape this rule gives a protected link, so an armed Tapestry does not block it.
+                    case REWEAVE ->
+                        !reading.threaded()
+                                || !reading.isLow(reading.threadOutcome())
+                                || outcomeOf(target).equals(reading.threadOutcome());
+                    default -> FactionRecipePolicy.wasted(candidate, reading, params);
+                };
+            case BLOCKS_ERASURE ->
+                switch (action) {
+                    // The blocked Annihilate leaves the protected link pending, so a second Thread is refused.
+                    case THREAD -> reading.threaded();
+                    // Nothing was erased, so the base recipe's Reweave rule holds: no escape while Tapestry is armed.
+                    default -> FactionRecipePolicy.wasted(candidate, reading, params);
+                };
         };
     }
 

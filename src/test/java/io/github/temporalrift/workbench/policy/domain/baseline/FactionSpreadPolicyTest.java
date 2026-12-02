@@ -29,6 +29,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableCard;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
+import io.github.temporalrift.workbench.policy.domain.observation.TapestryProtection;
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
 import io.github.temporalrift.workbench.shared.game.CardGrade;
 import io.github.temporalrift.workbench.shared.game.CardType;
@@ -415,7 +416,7 @@ class FactionSpreadPolicyTest {
                 List.of(cascaded),
                 scores);
         var window = new DecisionWindow.ParadoxResolution(1, List.of(DETONATE));
-        var rules = new TableRules(true, 0, -1, -2, false, chainLength, 3);
+        var rules = new TableRules(true, 0, -1, -2, TapestryProtection.CONFLICT_STANDS, chainLength, 3);
         var affected = threeEvents().stream()
                 .filter(event -> event.eventId().equals(EVENT_2))
                 .toList();

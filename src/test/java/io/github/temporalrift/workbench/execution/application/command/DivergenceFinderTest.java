@@ -20,6 +20,7 @@ import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
 import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow;
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
+import io.github.temporalrift.workbench.policy.domain.observation.TapestryProtection;
 import io.github.temporalrift.workbench.shared.game.EndReason;
 import io.github.temporalrift.workbench.shared.game.Faction;
 import io.github.temporalrift.workbench.shared.window.WindowKind;
@@ -83,7 +84,7 @@ class DivergenceFinderTest {
     void aReproductionUnderOtherTableRulesIsAnObservationDivergence() {
         var saved = List.of(step(0, 0, 1, "x"));
         var attached = step(0, 0, 1, "x");
-        var other = new TableRules(false, 0, -1, -2, false);
+        var other = new TableRules(false, 0, -1, -2, TapestryProtection.CONFLICT_STANDS);
         var again = List.of(new StepRecord(
                 attached.step(),
                 attached.seatIndex(),
