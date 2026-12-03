@@ -101,6 +101,24 @@ public record TableRules(
         return standingsFormat == null ? StandingsFormat.TOTAL : standingsFormat;
     }
 
+    /**
+     * These rules as a policy reads them: the protection mode, the Chain Conflict switch and the standings format
+     * resolved, and no retired boolean. Two rules a policy cannot tell apart have equal effective rules.
+     */
+    public TableRules effective() {
+        return new TableRules(
+                detonateContestsStabilize,
+                stabilizeDelta,
+                detonateDelta,
+                cascadePenalty,
+                null,
+                weaverChainLength,
+                maxCascadedParadoxes,
+                protection(),
+                chainConflictOn(),
+                standings());
+    }
+
     /** These rules with the given Chain Conflict switch and standings format. */
     public TableRules with(boolean chainConflictOn, StandingsFormat format) {
         return new TableRules(

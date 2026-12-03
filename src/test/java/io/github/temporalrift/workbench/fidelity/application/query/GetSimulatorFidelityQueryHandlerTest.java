@@ -27,7 +27,7 @@ class GetSimulatorFidelityQueryHandlerTest {
     private final InMemoryFidelityRepository checks = new InMemoryFidelityRepository();
 
     /** The parameter space new checks use, which the gate answers for. */
-    private static final int SPACE_VERSION = 3;
+    private static final int SPACE_VERSION = 4;
 
     private final EdgeVariantCatalog catalog = ConfiguredEdgeVariants.load(new ObjectMapper());
 
@@ -85,7 +85,7 @@ class GetSimulatorFidelityQueryHandlerTest {
 
     @Test
     void aCheckThatPassedOnTheNewestSpaceEstablishesIt() {
-        var older = stored("1111111", true, 1, 3);
+        var older = stored("1111111", true, 1, SPACE_VERSION - 1);
         var newest = stored("1111111", true, 2, SPACE_VERSION);
 
         var answer = handlerFor("1111111").handle();

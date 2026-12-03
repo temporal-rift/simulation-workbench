@@ -81,6 +81,43 @@ class DivergenceFinderTest {
     }
 
     @Test
+    void anObservationRecordedWithTheRetiredTapestryBooleanMatchesTheModeItMeant() {
+        var attached = step(0, 0, 1, "x");
+        var recorded = new TableRules(true, 0, -1, -2, false, null, null, null, null, null);
+        var saved = List.of(withRules(attached, recorded));
+        var again = List.of(withRules(attached, TableRules.DEFAULTS));
+
+        assertThat(DivergenceFinder.first(saved, again, result(), result())).isEmpty();
+    }
+
+    @Test
+    void anObservationRecordedWithTheBooleanOnDivergesFromTheDefaultMode() {
+        var attached = step(0, 0, 1, "x");
+        var recorded = new TableRules(true, 0, -1, -2, true, null, null, null, null, null);
+
+        assertThat(DivergenceFinder.first(
+                                List.of(withRules(attached, recorded)),
+                                List.of(withRules(attached, TableRules.DEFAULTS)),
+                                result(),
+                                result())
+                        .orElseThrow())
+                .isInstanceOf(Divergence.Observation.class);
+    }
+
+    private static StepRecord withRules(StepRecord step, TableRules rules) {
+        return new StepRecord(
+                step.step(),
+                step.seatIndex(),
+                step.window(),
+                step.logicalTime(),
+                step.observation().withRules(rules),
+                step.decision(),
+                step.outcome(),
+                null,
+                null);
+    }
+
+    @Test
     void aReproductionUnderOtherTableRulesIsAnObservationDivergence() {
         var saved = List.of(step(0, 0, 1, "x"));
         var attached = step(0, 0, 1, "x");

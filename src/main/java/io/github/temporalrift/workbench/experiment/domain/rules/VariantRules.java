@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -63,8 +64,20 @@ public final class VariantRules {
                 .flatMap(space -> baselines.declared().stream()
                         .map(declared -> new BaselineGap(
                                 declared.scope(),
-                                VariantMaterializer.missing(declared.baseline().rules(), space).stream()
-                                        .map(entry -> entry.getValue() + " " + entry.getKey())
+                                Stream.concat(
+                                                VariantMaterializer.retiredCarried(
+                                                                declared.baseline()
+                                                                        .rules(),
+                                                                space)
+                                                        .stream()
+                                                        .map(retired -> "retired " + retired.key() + " (set "
+                                                                + retired.replacement() + " instead)"),
+                                                VariantMaterializer.missing(
+                                                                declared.baseline()
+                                                                        .rules(),
+                                                                space)
+                                                        .stream()
+                                                        .map(entry -> entry.getValue() + " " + entry.getKey()))
                                         .toList())))
                 .filter(gap -> !gap.missing().isEmpty())
                 .toList();

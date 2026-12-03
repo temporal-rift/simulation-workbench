@@ -1,7 +1,7 @@
 # Parameter space
 
 This is the one parameter space the workbench serves (`parameter-spaces/parameter-space.json`; its `version` is the
-revision of its content, now 3). It was reached through successive versions whose decision records are kept unchanged in
+revision of its content, now 4). It was reached through successive versions whose decision records are kept unchanged in
 [docs/history](../history) (`parameter-space-v1.md` to `parameter-space-v5.md`); version 1's record holds the rationale
 of every original parameter, range and constraint. The rebalance settings below are the newest additions, and "Revision 2" lists what the faction-bet window changed.
 
@@ -53,6 +53,24 @@ constraint is as in revision 2, and a campaign search treats the new key as one 
 document without the key is named by the baseline check at startup, as for any new key. As with revision 2, there is
 one served space: experiments and campaigns stored on revision 2 can no longer be replayed; their results stay as
 files.
+
+## Revision 4
+
+Revision 4 retires `game.rules.tapestry-absorbs-chain-conflict`, which timeline-service no longer reads, and adds
+`game.rules.paradox.chain-conflict` (BOOLEAN, timeline-service, baseline `true`): with `false`, an Annihilate on a
+pending link raises no Chain Conflict. The Tapestry rule is now `game.rules.tapestry.protection`, one of
+`CONFLICT_STANDS` (the served default, the old `false`), `ABSORBS` (the old `true`) or `BLOCKS_ERASURE` (the Annihilate
+is blocked and the link stays pending). Every baseline rules document carries it; it is not yet a parameter a variant
+can override, because the parameter types are numbers and booleans only.
+
+The space lists the retired key with its replacement. An override of the retired key is refused with
+`UNKNOWN_PARAMETER`, and a variant on a baseline document that still carries it is refused with `UNKNOWN_BASELINE`;
+both messages name `game.rules.tapestry.protection`, and the startup baseline check names such a baseline. A recorded
+case whose rules carry only the boolean is read as the mode it meant (`false` → `CONFLICT_STANDS`, `true` → `ABSORBS`),
+so replaying it plays and compares as it did. The play-style rules are re-issued as `examples/play-styles/1.1.0` with
+the mode and the switch; the 1.0.0 documents, and every result recorded under their digest, are unchanged. Every other
+parameter, range, step and constraint is as in revision 3. As with earlier revisions, experiments and campaigns stored
+on revision 3 can no longer be replayed; their results stay as files.
 
 ## The policy parameter space
 

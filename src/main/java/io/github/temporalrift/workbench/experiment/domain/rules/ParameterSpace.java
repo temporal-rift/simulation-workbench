@@ -12,14 +12,26 @@ import io.github.temporalrift.workbench.shared.rules.ParameterValue;
 
 /**
  * One immutable version of the rules a variant may override: the parameters with their ranges and steps, the values
- * derived from them, the constraints the whole rules must satisfy, and the properties held fixed.
+ * derived from them, the constraints the whole rules must satisfy, the properties held fixed, and the retired keys no
+ * rules on this version may carry.
  */
 public record ParameterSpace(
         int version,
         List<Parameter> parameters,
         List<Derived> derived,
         List<Constraint> constraints,
-        List<HeldFixed> heldFixed) {
+        List<HeldFixed> heldFixed,
+        List<Retired> retired) {
+
+    /** A space without retired keys. */
+    public ParameterSpace(
+            int version,
+            List<Parameter> parameters,
+            List<Derived> derived,
+            List<Constraint> constraints,
+            List<HeldFixed> heldFixed) {
+        this(version, parameters, derived, constraints, heldFixed, List.of());
+    }
 
     public ParameterSpace {
         if (version < 1) {
@@ -31,9 +43,13 @@ public record ParameterSpace(
                 .sorted(Comparator.comparing(Constraint::id))
                 .toList();
         heldFixed = List.copyOf(heldFixed);
+        retired = List.copyOf(retired);
         var keys = new HashSet<String>();
         for (var parameter : parameters) {
             requireUnique(keys, parameter.key());
+        }
+        for (var key : retired) {
+            requireUnique(keys, key.key());
         }
         var numberKeys = parameters.stream()
                 .filter(NumberParameter.class::isInstance)
@@ -159,4 +175,18 @@ public record ParameterSpace(
 
     /** A property no variant may change, and why. */
     public record HeldFixed(String key, String reason) {}
+
+    /** A key an earlier version had and this one replaced: rules on this version must set the replacement instead. */
+    public record Retired(String key, String replacement) {
+
+        public Retired {
+            Objects.requireNonNull(key, "key");
+            Objects.requireNonNull(replacement, "replacement");
+        }
+    }
+
+    /** The retirement of a key, when this space retired it. */
+    public Optional<Retired> retirement(String key) {
+        return retired.stream().filter(entry -> entry.key().equals(key)).findFirst();
+    }
 }

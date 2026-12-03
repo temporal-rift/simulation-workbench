@@ -19,6 +19,7 @@ import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.D
 import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.HeldFixed;
 import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.NumberParameter;
 import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.Parameter;
+import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.Retired;
 
 /**
  * The one parameter space, read from {@code parameter-spaces/parameter-space.json} on the classpath. Its integer
@@ -75,7 +76,14 @@ public class ConfiguredParameterSpaces implements ParameterSpaces {
                 list(document, "heldFixed").stream()
                         .map(node -> new HeldFixed(
                                 node.get("key").asString(), node.get("reason").asString()))
-                        .toList());
+                        .toList(),
+                document.has("retired")
+                        ? list(document, "retired").stream()
+                                .map(node -> new Retired(
+                                        node.get("key").asString(),
+                                        node.get("replacement").asString()))
+                                .toList()
+                        : List.of());
     }
 
     private static Parameter parameter(JsonNode node) {

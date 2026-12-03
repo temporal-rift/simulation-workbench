@@ -50,8 +50,10 @@ game:
       III: 10
     foresight:
       writings-per-era: 1
-    tapestry-absorbs-chain-conflict: false
+    tapestry:
+      protection: CONFLICT_STANDS
     paradox:
+      chain-conflict: true
       fate-contradiction: true
       detonate-contests-stabilize: true
     stabilization:

@@ -47,10 +47,10 @@ class ParameterSpaceTest {
     }
 
     @Test
-    void exactlyOneSpaceIsServedAtVersionThree() {
+    void exactlyOneSpaceIsServedAtVersionFour() {
         var spaces = VariantRulesFixtures.spaces();
 
-        assertThat(spaces.all()).extracting(ParameterSpace::version).containsExactly(3);
+        assertThat(spaces.all()).extracting(ParameterSpace::version).containsExactly(4);
         assertThat(spaces.find(1)).isEmpty();
         assertThat(spaces.find(space.version())).map(ParameterSpace::version).contains(space.version());
         assertThat(spaces.find(space.version() + 1)).isEmpty();

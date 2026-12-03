@@ -190,6 +190,10 @@ public final class ObservationJson {
         /** Derived from {@code standingsFormat}; never written. */
         @JsonIgnore
         StandingsFormat standings();
+
+        /** Derived from every rule; never written. */
+        @JsonIgnore
+        TableRules effective();
     }
 
     /** An outcome whose band is not published keeps its earlier text. */

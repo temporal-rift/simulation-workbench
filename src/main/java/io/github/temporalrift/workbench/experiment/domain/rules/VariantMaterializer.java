@@ -1,5 +1,6 @@
 package io.github.temporalrift.workbench.experiment.domain.rules;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
@@ -68,6 +69,14 @@ public final class VariantMaterializer {
     }
 
     private static void requireBaselineCarries(EffectiveRules baseline, ParameterSpace space) {
+        retiredCarried(baseline, space).stream().findFirst().ifPresent(retired -> {
+            throw new VariantRulesRefusal(
+                    VariantRulesReason.UNKNOWN_BASELINE,
+                    "the baseline rules carry " + retired.key() + ", which parameter space " + space.version()
+                            + " retired: they must set " + retired.replacement() + " instead",
+                    null,
+                    null);
+        });
         missing(baseline, space).stream().findFirst().ifPresent(entry -> {
             throw new VariantRulesRefusal(
                     VariantRulesReason.UNKNOWN_BASELINE,
@@ -92,6 +101,14 @@ public final class VariantMaterializer {
                 .toList();
     }
 
+    /** The keys the space retired that the baseline still carries, by key. */
+    static List<ParameterSpace.Retired> retiredCarried(EffectiveRules baseline, ParameterSpace space) {
+        return space.retired().stream()
+                .filter(retired -> baseline.properties().containsKey(retired.key()))
+                .sorted(Comparator.comparing(ParameterSpace.Retired::key))
+                .toList();
+    }
+
     private static boolean carries(EffectiveRules baseline, String key, String type) {
         return BOOLEAN.equals(type)
                 ? baseline.flag(key).isPresent()
@@ -99,6 +116,14 @@ public final class VariantMaterializer {
     }
 
     private static void requireAllowed(ParameterSpace space, String key, ParameterValue value) {
+        space.retirement(key).ifPresent(retired -> {
+            throw new VariantRulesRefusal(
+                    VariantRulesReason.UNKNOWN_PARAMETER,
+                    key + " is retired in parameter space " + space.version() + ": set " + retired.replacement()
+                            + " instead",
+                    key,
+                    null);
+        });
         var parameter = space.parameter(key)
                 .orElseThrow(() -> new VariantRulesRefusal(
                         VariantRulesReason.UNKNOWN_PARAMETER,
