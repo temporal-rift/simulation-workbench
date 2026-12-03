@@ -137,7 +137,7 @@ public final class VariantRules {
     private VariantMaterializer.Materialized materialize(
             Baseline baseline, JsonNode version, Map<String, ParameterValue> overrides, String path) {
         try {
-            if (overrides.isEmpty()) {
+            if (overrides.isEmpty() && (version.isMissingNode() || version.isNull())) {
                 return new VariantMaterializer.Materialized(baseline.rules(), new TreeMap<>());
             }
             return VariantMaterializer.materialize(baseline.rules(), space(version.asInt()), overrides);

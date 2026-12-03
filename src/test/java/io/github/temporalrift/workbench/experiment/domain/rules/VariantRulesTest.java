@@ -392,6 +392,59 @@ class VariantRulesTest {
                                 + "game.rules.tapestry.protection instead)"));
     }
 
+    private static EffectiveRules retiredBaseline() {
+        return VariantRulesFixtures.baseline()
+                .with(new TreeMap<>(Map.of(
+                        "game.rules.tapestry-absorbs-chain-conflict", JsonNodeFactory.instance.booleanNode(true))));
+    }
+
+    private static VariantRules withRetiredBaseline() {
+        var retired = retiredBaseline();
+        return new VariantRules(
+                VariantRulesFixtures.spaces(),
+                VariantRulesFixtures.catalogOf(
+                        new BaselineRulesCatalog.Baseline(retired.document().toString(), retired)));
+    }
+
+    @Test
+    void aPreviewWithoutOverridesStillRefusesABaselineCarryingTheTapestryBoolean() {
+        var withRetired = withRetiredBaseline();
+        Map<String, ParameterValue> none = Map.of();
+
+        assertThatThrownBy(() -> withRetired.preview(
+                        VariantRulesFixtures.ARTIFACT_DIGEST, VariantRulesFixtures.SPACE_VERSION, none))
+                .isInstanceOfSatisfying(ExperimentValidationException.class, e -> {
+                    assertThat(e.reason()).contains(VariantRulesReason.UNKNOWN_BASELINE);
+                    assertThat(e.getMessage()).contains("game.rules.tapestry.protection");
+                });
+    }
+
+    @Test
+    void aVariantThatNamesTheSpaceWithoutOverridesIsCheckedAgainstIt() {
+        var withRetired = withRetiredBaseline();
+        var variant = VariantRulesFixtures.variant("baseline", "c".repeat(64), "{}");
+        variant.put("parameterSpaceVersion", VariantRulesFixtures.SPACE_VERSION);
+        var manifest = VariantRulesFixtures.manifest(variant);
+
+        assertThatThrownBy(() -> withRetired.freeze(manifest))
+                .isInstanceOfSatisfying(ExperimentValidationException.class, e -> {
+                    assertThat(e.reason()).contains(VariantRulesReason.UNKNOWN_BASELINE);
+                    assertThat(e.field()).contains("variants[0].rulesArtifact.digest");
+                });
+    }
+
+    @Test
+    void aVariantWithoutASpaceOrOverridesKeepsItsBaselineEvenWithTheTapestryBoolean() {
+        var withRetired = withRetiredBaseline();
+        var digest = retiredBaseline().digest();
+        var manifest = VariantRulesFixtures.manifest(VariantRulesFixtures.variant("baseline", digest, "{}"));
+
+        var frozen = withRetired.freeze(manifest);
+
+        assertThat(variantAt(frozen, 0).path("effectiveRulesDigest").asString()).isEqualTo(digest);
+        assertThat(variantAt(frozen, 0).has("parameterSpaceVersion")).isFalse();
+    }
+
     @Test
     void aThreadShiftBelowZeroIsRefusedOnTheNewestSpace() {
         var overrides = Map.of("game.rules.probability.thread-shift", ParameterValue.of(new BigDecimal("-1")));

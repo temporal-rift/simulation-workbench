@@ -43,10 +43,10 @@ public final class VariantMaterializer {
      */
     public static Materialized materialize(
             EffectiveRules baseline, ParameterSpace space, Map<String, ParameterValue> overrides) {
+        requireBaselineCarries(baseline, space);
         if (overrides.isEmpty()) {
             return new Materialized(baseline, new TreeMap<>());
         }
-        requireBaselineCarries(baseline, space);
         var sorted = new TreeMap<>(overrides);
         sorted.forEach((key, value) -> requireAllowed(space, key, value));
         var changed = new TreeMap<String, ParameterValue>();
