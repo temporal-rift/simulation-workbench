@@ -1,6 +1,7 @@
 package io.github.temporalrift.workbench.execution.infrastructure.adapter.out.experiment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -10,8 +11,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 import io.github.temporalrift.workbench.execution.domain.port.out.ExperimentSource;
+import io.github.temporalrift.workbench.execution.domain.reproduction.ManifestMismatchException;
 import io.github.temporalrift.workbench.execution.domain.run.BundleDigests;
 import io.github.temporalrift.workbench.execution.support.Provenances;
 import io.github.temporalrift.workbench.experiment.ExperimentCatalog;
@@ -92,6 +95,20 @@ class ExperimentSourceAdapterTest {
                 .containsEntry("game.rules.annihilate-earliest-round", BigDecimal.ONE)
                 .containsEntry("game.rules.probability.erased-weight-to-written-outcome", false)
                 .containsEntry("game.rules.scoring.written-outcome-shields-annihilation", true);
+    }
+
+    @Test
+    void invalidTableRulesAreRefusedBeforeExecution() {
+        var key = "game.rules.paradox.chain-conflict";
+        var changes = new java.util.TreeMap<String, tools.jackson.databind.JsonNode>();
+        changes.put(key, JsonNodeFactory.instance.stringNode("yes"));
+        var rules = VariantRulesFixtures.baseline().with(changes);
+        when(catalog.variantRules(EXPERIMENT, "candidate")).thenReturn(Optional.of(rules));
+
+        assertThatThrownBy(() -> source.rules(EXPERIMENT, "candidate"))
+                .isInstanceOf(ManifestMismatchException.class)
+                .hasMessageContaining("candidate")
+                .hasMessageContaining(key);
     }
 
     @Test

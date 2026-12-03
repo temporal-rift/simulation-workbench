@@ -1,6 +1,7 @@
 package io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.Map;
@@ -53,14 +54,50 @@ class TableRulesMapperTest {
     }
 
     @Test
-    void theProtectionModeWinsOverTheRetiredBoolean() {
-        var rules = TableRulesMapper.of(rules(Map.of(
-                "game.rules.tapestry-absorbs-chain-conflict",
-                true,
-                "game.rules.tapestry.protection",
-                "CONFLICT_STANDS")));
+    void conflictingTapestryRulesAreRefused() {
+        var conflicting =
+                rules(Map.of(TableRulesMapper.RETIRED_TAPESTRY, true, TableRulesMapper.PROTECTION, "CONFLICT_STANDS"));
 
-        assertThat(rules.protection()).isEqualTo(TapestryProtection.CONFLICT_STANDS);
+        assertThatThrownBy(() -> TableRulesMapper.of(conflicting))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(TableRulesMapper.RETIRED_TAPESTRY)
+                .hasMessageContaining(TableRulesMapper.PROTECTION);
+    }
+
+    @Test
+    void invalidRuleValuesNameTheirKeys() {
+        var invalid = Map.<String, Object>of(
+                TableRulesMapper.PROTECTION,
+                1,
+                TableRulesMapper.STANDINGS,
+                "total",
+                TableRulesMapper.CONTEST,
+                "yes",
+                TableRulesMapper.CHAIN_CONFLICT,
+                1,
+                TableRulesMapper.RETIRED_TAPESTRY,
+                "yes",
+                TableRulesMapper.STABILIZED,
+                "NaN",
+                TableRulesMapper.DETONATED,
+                Double.POSITIVE_INFINITY,
+                TableRulesMapper.CHAIN_LENGTH,
+                2.5,
+                TableRulesMapper.MAX_CASCADED,
+                2147483648L);
+
+        invalid.forEach((key, value) -> assertThatThrownBy(() -> TableRulesMapper.of(rules(Map.of(key, value))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(key));
+    }
+
+    @Test
+    void validTextFlagsDoNotFallBackToFalse() {
+        var rules = TableRulesMapper.of(
+                rules(Map.of(TableRulesMapper.CHAIN_CONFLICT, " True ", TableRulesMapper.CONTEST, " false ")));
+
+        assertThat(rules.chainConflictOn()).isTrue();
+        assertThat(rules.detonateContestsStabilize()).isFalse();
     }
 
     @Test

@@ -60,8 +60,19 @@ final class BoardReading {
         if (observation.faction() == Faction.REVISIONISTS && rewriteOutcome != null) {
             commitment.add(rewriteOutcome);
         }
-        if (observation.faction() == Faction.WEAVERS && threadOutcome != null) {
-            commitment.add(threadOutcome);
+        if (observation.faction() == Faction.WEAVERS) {
+            // With Chain Conflict off, an erasure can clear a link while its Thread is still in the submissions.
+            var chain = board.chain();
+            if (!observation.tableRules().chainConflictOn()
+                    && chain != null
+                    && chain.status() == Board.ChainStatus.ACTIVE) {
+                var pending = chain.pendingLink();
+                threadOutcome = pending == null ? null : pending.outcomeId();
+                threaded = pending != null;
+            }
+            if (threadOutcome != null) {
+                commitment.add(threadOutcome);
+            }
         }
         var others = Set.copyOf(observation.otherPlayerIds());
         // The public declarations of the era are the only place the seat's own declared outcome appears: its own

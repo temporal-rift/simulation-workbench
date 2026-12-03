@@ -240,6 +240,16 @@ class FactionSpreadPolicyTest {
     }
 
     @Test
+    void chainConflictOffDisablesChainBreakDetonation() {
+        var observation = paradox(Faction.ACTIVISTS, chain(2), null, Board.ParadoxKind.CHAIN_CONFLICT, 4);
+        var rules = observation.tableRules();
+        var conflictOff = observation.withRules(rules.with(false, rules.standings()));
+
+        assertThat(choose(spread, conflictOff, 1)).isNotEqualTo(detonate(EVENT_2));
+        assertThat(choose(spread, conflictOff, 1)).isEqualTo(choose(greedy, conflictOff, 1));
+    }
+
+    @Test
     void aShorterChainFollowsTheExistingLayer() {
         var observation = paradox(Faction.ACTIVISTS, chain(1), null, Board.ParadoxKind.CHAIN_CONFLICT, 4);
 

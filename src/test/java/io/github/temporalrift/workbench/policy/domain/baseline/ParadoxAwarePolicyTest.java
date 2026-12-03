@@ -156,6 +156,27 @@ class ParadoxAwarePolicyTest {
         assertThat(ParadoxAwarePolicy.wasted(reweave, reading, stands)).isFalse();
     }
 
+    @Test
+    void withChainConflictOffAWeaverCanThreadAfterThePublicLinkClears() {
+        var board = threadOnA();
+        var specials = List.of(
+                new PlayableSpecial(SpecialAction.THREAD, TargetShape.EVENT_OUTCOME),
+                new PlayableSpecial(SpecialAction.REWEAVE, TargetShape.EVENT_OUTCOME));
+        var window = new DecisionWindow.ActionRound(1, 3, List.of(), List.of(), specials);
+        var observation = new EntitledObservation(
+                        0,
+                        Faction.WEAVERS,
+                        events(Map.of(A3, Band.LOW, B3, Band.HIGH)),
+                        PolicyFixtures.players(),
+                        window,
+                        board)
+                .withRules(CONTESTED.with(false, CONTESTED.standings()));
+
+        assertThat(choose(observation))
+                .isEqualTo(new Candidate.PlaySpecial(
+                        SpecialAction.THREAD, new Target.EventOutcome(PolicyFixtures.EVENT_B, B3)));
+    }
+
     private Candidate choose(EntitledObservation observation) {
         var decision = policy.decide(
                 observation,

@@ -30,6 +30,15 @@ public record TableRules(
         Boolean chainConflict,
         StandingsFormat standingsFormat) {
 
+    public TableRules {
+        if (tapestryAbsorbsChainConflict != null
+                && tapestryProtection != null
+                && TapestryProtection.ofRetired(tapestryAbsorbsChainConflict) != tapestryProtection) {
+            throw new IllegalArgumentException(
+                    TapestryProtection.RETIRED_KEY + " conflicts with " + TapestryProtection.KEY);
+        }
+    }
+
     /** Chain length the parameter space starts from, used when a case's rules leave it out. */
     public static final int DEFAULT_WEAVER_CHAIN_LENGTH = 4;
 
@@ -91,12 +100,12 @@ public record TableRules(
                 : TapestryProtection.ofRetired(tapestryAbsorbsChainConflict);
     }
 
-    /** Whether an Annihilate on a pending link raises a Chain Conflict; on unless the rules turn it off. */
+    /** Whether an Annihilate on a pending link raises a Chain Conflict. Recordings that omit it predate the switch. */
     public boolean chainConflictOn() {
         return chainConflict == null || chainConflict;
     }
 
-    /** How the game ranks its players; total standings unless the rules say otherwise. */
+    /** How the game ranks its players. Recordings that omit the format used total standings. */
     public StandingsFormat standings() {
         return standingsFormat == null ? StandingsFormat.TOTAL : standingsFormat;
     }
@@ -106,6 +115,12 @@ public record TableRules(
      * resolved, and no retired boolean. Two rules a policy cannot tell apart have equal effective rules.
      */
     public TableRules effective() {
+        if (tapestryAbsorbsChainConflict == null
+                && tapestryProtection != null
+                && chainConflict != null
+                && standingsFormat != null) {
+            return this;
+        }
         return new TableRules(
                 detonateContestsStabilize,
                 stabilizeDelta,

@@ -128,7 +128,8 @@ final class ParadoxAwarePolicy implements BotPolicy {
             SearchParameters params) {
         var board = observation.board();
         var chain = board.chain();
-        var leading = observation.faction() != Faction.WEAVERS
+        var leading = observation.tableRules().chainConflictOn()
+                && observation.faction() != Faction.WEAVERS
                 && chain != null
                 && chain.status() == Board.ChainStatus.ACTIVE
                 && chain.confirmedLinks()
@@ -247,20 +248,23 @@ final class ParadoxAwarePolicy implements BotPolicy {
                     // The protected link stays pending after an Annihilate, so the service refuses a second Thread.
                     case THREAD -> reading.threaded();
                     // Reweave is the escape this rule gives a protected link, so an armed Tapestry does not block it.
-                    case REWEAVE ->
-                        !reading.threaded()
-                                || !reading.isLow(reading.threadOutcome())
-                                || outcomeOf(target).equals(reading.threadOutcome());
+                    case REWEAVE -> wastedReweave(reading, target);
                     default -> FactionRecipePolicy.wasted(candidate, reading, params);
                 };
             case BLOCKS_ERASURE ->
                 switch (action) {
                     // The blocked Annihilate leaves the protected link pending, so a second Thread is refused.
                     case THREAD -> reading.threaded();
-                    // Nothing was erased, so the base recipe's Reweave rule holds: no escape while Tapestry is armed.
+                    case REWEAVE -> reading.tapestryArmed() || wastedReweave(reading, target);
                     default -> FactionRecipePolicy.wasted(candidate, reading, params);
                 };
         };
+    }
+
+    private static boolean wastedReweave(BoardReading reading, Target target) {
+        return !reading.threaded()
+                || !reading.isLow(reading.threadOutcome())
+                || reading.threadOutcome().equals(outcomeOf(target));
     }
 
     private static UUID outcomeOf(Target target) {

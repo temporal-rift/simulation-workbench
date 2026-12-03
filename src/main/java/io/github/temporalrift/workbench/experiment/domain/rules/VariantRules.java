@@ -18,6 +18,7 @@ import io.github.temporalrift.workbench.experiment.BaselineRulesCatalog.Baseline
 import io.github.temporalrift.workbench.experiment.EffectiveRules;
 import io.github.temporalrift.workbench.experiment.domain.ExperimentErrorCode;
 import io.github.temporalrift.workbench.experiment.domain.ExperimentValidationException;
+import io.github.temporalrift.workbench.experiment.domain.ParameterSpaceNotFoundException;
 import io.github.temporalrift.workbench.experiment.domain.VariantRulesReason;
 import io.github.temporalrift.workbench.experiment.domain.port.out.ParameterSpaces;
 import io.github.temporalrift.workbench.shared.rules.ParameterValue;
@@ -219,8 +220,8 @@ public final class VariantRules {
         if (overrides.isEmpty()) {
             return baseline;
         }
-        var space = spaces.find(variant.path(PARAMETER_SPACE_VERSION).asInt())
-                .orElseThrow(() -> new IllegalStateException("A frozen variant names a parameter space that is gone"));
+        var version = variant.path(PARAMETER_SPACE_VERSION).asInt();
+        var space = spaces.find(version).orElseThrow(() -> new ParameterSpaceNotFoundException(version));
         return VariantMaterializer.materialize(baseline, space, overrides).rules();
     }
 

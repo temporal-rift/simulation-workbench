@@ -1,6 +1,7 @@
 package io.github.temporalrift.workbench.execution.infrastructure.serialization;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -125,6 +126,18 @@ class ObservationJsonTest {
         assertThat(parsed.tableRules().protection()).isEqualTo(TapestryProtection.ABSORBS);
         assertThat(parsed.tableRules().chainConflictOn()).isTrue();
         assertThat(parsed.tableRules().standings()).isEqualTo(StandingsFormat.TOTAL);
+    }
+
+    @Test
+    void conflictingRetainedTapestryRulesCannotBeNormalizedDuringReplay() {
+        var observation = PolicyFixtures.actionRound(Faction.WEAVERS).withRules(TableRules.DEFAULTS);
+        var text = ObservationJson.of(observation)
+                .replace("\"tapestryProtection\"", "\"tapestryAbsorbsChainConflict\":true,\"tapestryProtection\"");
+
+        assertThatThrownBy(() -> ObservationJson.parse(text))
+                .isInstanceOf(IllegalStateException.class)
+                .hasStackTraceContaining(
+                        "game.rules.tapestry-absorbs-chain-conflict conflicts with game.rules.tapestry.protection");
     }
 
     @Test

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import java.util.stream.StreamSupport;
 
 import org.springframework.core.io.ClassPathResource;
@@ -51,7 +52,8 @@ public class ConfiguredParameterSpaces implements ParameterSpaces {
         } catch (IOException e) {
             throw new UncheckedIOException("Parameter space " + resource.getFilename() + " could not be read", e);
         } catch (RuntimeException e) {
-            throw new IllegalStateException("Parameter space " + resource.getFilename() + " is invalid", e);
+            throw new IllegalStateException(
+                    "Parameter space " + resource.getFilename() + " is invalid: " + e.getMessage(), e);
         }
     }
 
@@ -77,13 +79,29 @@ public class ConfiguredParameterSpaces implements ParameterSpaces {
                         .map(node -> new HeldFixed(
                                 node.get("key").asString(), node.get("reason").asString()))
                         .toList(),
-                document.has("retired")
-                        ? list(document, "retired").stream()
-                                .map(node -> new Retired(
-                                        node.get("key").asString(),
-                                        node.get("replacement").asString()))
-                                .toList()
-                        : List.of());
+                retired(document.path("retired")));
+    }
+
+    private static List<Retired> retired(JsonNode entries) {
+        if (entries.isMissingNode()) {
+            return List.of();
+        }
+        if (!entries.isArray()) {
+            throw new IllegalArgumentException("retired must be an array");
+        }
+        return IntStream.range(0, entries.size())
+                .mapToObj(index -> new Retired(
+                        retirementField(entries.get(index), index, "key"),
+                        retirementField(entries.get(index), index, "replacement")))
+                .toList();
+    }
+
+    private static String retirementField(JsonNode entry, int index, String field) {
+        var value = entry.path(field);
+        if (!value.isTextual() || value.asString().isBlank()) {
+            throw new IllegalArgumentException("retired[" + index + "]." + field + " must be a nonblank string");
+        }
+        return value.asString();
     }
 
     private static Parameter parameter(JsonNode node) {

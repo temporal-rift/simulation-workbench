@@ -27,6 +27,24 @@ game:
     cards-per-hand: 5
     cards-per-deal: 7
     win-score-threshold: 20
+    seal-max-uses-per-game: 2
+    victory:
+      activist-consecutive-declarations: 3
+      activist-consecutive-eras-by-player-count:
+        5: true
+      eraser-annihilations: 4
+      eraser-annihilations-by-player-count:
+        5: 4
+      final-era-objective-discount: 0
+      normal-victory: true
+      prophet-written-resolutions: 4
+      prophet-written-resolutions-by-player-count:
+        5: 3
+      revisionist-successful-eras: 3
+      revisionist-successful-eras-by-player-count:
+        5: 3
+      score-tiebreak: true
+      weaver-chain-length: 3
     annihilate-earliest-round: 2
     faction-bet-latest-round: 2
     reconnect-grace-period-seconds: 30
@@ -75,6 +93,7 @@ game:
       erased-outcome-voids-bets: true
       score-deltas:
         ANNIHILATED_OUTCOME: 3
+        CHAIN_LINK_MISSED: -1
         CORRUPTED_OPPONENT_CARD: 2
         EVENT_RESOLVED_AS_WRITTEN: 4
         FULFILLMENT_SUCCEEDED: 8

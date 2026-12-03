@@ -21,6 +21,7 @@ import io.github.temporalrift.workbench.experiment.VariantRulesFixtures;
 import io.github.temporalrift.workbench.experiment.domain.ExperimentErrorCode;
 import io.github.temporalrift.workbench.experiment.domain.ExperimentValidationException;
 import io.github.temporalrift.workbench.experiment.domain.ManifestDigest;
+import io.github.temporalrift.workbench.experiment.domain.ParameterSpaceNotFoundException;
 import io.github.temporalrift.workbench.experiment.domain.VariantRulesReason;
 import io.github.temporalrift.workbench.shared.rules.ParameterValue;
 
@@ -95,6 +96,17 @@ class VariantRulesTest {
                 .isEqualTo(variantAt(frozen, 1).get("effectiveRulesDigest").asString())
                 .isNotEqualTo(baseline.digest());
         assertThat(overrides).containsOnlyKeys(PUSH_II);
+    }
+
+    @Test
+    void aFrozenVariantOnAnOldSpaceReportsTheUnavailableRevision() {
+        var frozen = rules.freeze(manifest("{\"" + PUSH_II + "\": 25}"));
+        var variant = (ObjectNode) variantAt(frozen, 1);
+        variant.put("parameterSpaceVersion", VariantRulesFixtures.SPACE_VERSION - 1);
+
+        assertThatThrownBy(() -> rules.frozenRules(baseline, variant))
+                .isInstanceOf(ParameterSpaceNotFoundException.class)
+                .hasMessageContaining(Integer.toString(VariantRulesFixtures.SPACE_VERSION - 1));
     }
 
     @Test
