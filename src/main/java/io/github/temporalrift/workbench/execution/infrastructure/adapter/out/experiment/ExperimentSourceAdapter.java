@@ -9,11 +9,13 @@ import java.util.UUID;
 import tools.jackson.databind.JsonNode;
 
 import io.github.temporalrift.workbench.execution.domain.port.out.ExperimentSource;
+import io.github.temporalrift.workbench.execution.domain.reproduction.ManifestMismatchException;
 import io.github.temporalrift.workbench.execution.domain.run.BundleDigests;
 import io.github.temporalrift.workbench.execution.domain.run.BundleProvenance;
 import io.github.temporalrift.workbench.execution.domain.run.CaseRules;
 import io.github.temporalrift.workbench.execution.domain.run.LaneFit;
 import io.github.temporalrift.workbench.execution.domain.run.SeatPlan;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.TableRulesMapper;
 import io.github.temporalrift.workbench.experiment.ExperimentBounds;
 import io.github.temporalrift.workbench.experiment.ExperimentCase;
 import io.github.temporalrift.workbench.experiment.ExperimentCatalog;
@@ -47,7 +49,14 @@ public class ExperimentSourceAdapter implements ExperimentSource {
         return catalog.variantRules(experimentId, variantLabel).map(rules -> {
             var properties = new TreeMap<String, Object>();
             rules.properties().forEach((key, value) -> properties.put(key, plain(value)));
-            return new CaseRules(properties, rules.digest());
+            var caseRules = new CaseRules(properties, rules.digest());
+            try {
+                TableRulesMapper.of(caseRules);
+            } catch (IllegalArgumentException e) {
+                throw new ManifestMismatchException(
+                        "Invalid rules for variant " + variantLabel + ": " + e.getMessage());
+            }
+            return caseRules;
         });
     }
 

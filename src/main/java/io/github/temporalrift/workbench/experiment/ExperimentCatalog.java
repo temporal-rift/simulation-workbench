@@ -17,7 +17,7 @@ public interface ExperimentCatalog {
 
     /**
      * The effective rules of a variant of the frozen experiment, rebuilt from the baseline document retained with it,
-     * or empty when the experiment or variant is unknown or retains no such document.
+     * or empty when the experiment or variant is unknown, retains no such document, or requires an unserved space.
      */
     Optional<EffectiveRules> variantRules(UUID experimentId, String variantLabel);
 }

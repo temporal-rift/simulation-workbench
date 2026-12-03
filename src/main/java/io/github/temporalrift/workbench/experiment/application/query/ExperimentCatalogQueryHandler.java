@@ -12,6 +12,7 @@ import io.github.temporalrift.workbench.experiment.ExperimentSnapshot;
 import io.github.temporalrift.workbench.experiment.application.port.in.GetVariantRulesUseCase;
 import io.github.temporalrift.workbench.experiment.domain.ExperimentNotFoundException;
 import io.github.temporalrift.workbench.experiment.domain.MatrixPreviewService;
+import io.github.temporalrift.workbench.experiment.domain.ParameterSpaceNotFoundException;
 import io.github.temporalrift.workbench.experiment.domain.StoredManifests;
 import io.github.temporalrift.workbench.experiment.domain.port.out.ExperimentRepository;
 
@@ -46,7 +47,7 @@ public class ExperimentCatalogQueryHandler implements ExperimentCatalog {
     public Optional<EffectiveRules> variantRules(UUID experimentId, String variantLabel) {
         try {
             return Optional.of(variantRules.handle(experimentId, variantLabel));
-        } catch (ExperimentNotFoundException _) {
+        } catch (ExperimentNotFoundException | ParameterSpaceNotFoundException _) {
             return Optional.empty();
         }
     }

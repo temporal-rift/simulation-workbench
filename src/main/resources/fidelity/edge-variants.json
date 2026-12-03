@@ -1,5 +1,5 @@
 {
-  "parameterSpaceVersion": 3,
+  "parameterSpaceVersion": 4,
   "variants": {
     "low": {
       "game.rules.win-score-threshold": 16,
@@ -57,7 +57,7 @@
       "game.rules.scoring.annihilation-requires-consequence": false,
       "game.rules.foresight.writings-per-era": 1,
       "game.rules.stabilization.faction-claims": false,
-      "game.rules.tapestry-absorbs-chain-conflict": false,
+      "game.rules.paradox.chain-conflict": false,
       "game.rules.paradox.fate-contradiction": false,
       "game.rules.scoring.score-deltas.DECLARED_OUTCOME_MISSED_WITH_RALLY": -4,
       "game.rules.scoring.score-deltas.DECLARED_OUTCOME_MISSED": -3,
@@ -134,7 +134,7 @@
       "game.rules.scoring.annihilation-requires-consequence": true,
       "game.rules.foresight.writings-per-era": 3,
       "game.rules.stabilization.faction-claims": true,
-      "game.rules.tapestry-absorbs-chain-conflict": true,
+      "game.rules.paradox.chain-conflict": true,
       "game.rules.paradox.fate-contradiction": true,
       "game.rules.scoring.score-deltas.DECLARED_OUTCOME_MISSED_WITH_RALLY": 0,
       "game.rules.scoring.score-deltas.DECLARED_OUTCOME_MISSED": 0,

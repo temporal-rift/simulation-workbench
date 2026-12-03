@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -17,6 +18,7 @@ import io.github.temporalrift.workbench.experiment.BaselineRulesCatalog.Baseline
 import io.github.temporalrift.workbench.experiment.EffectiveRules;
 import io.github.temporalrift.workbench.experiment.domain.ExperimentErrorCode;
 import io.github.temporalrift.workbench.experiment.domain.ExperimentValidationException;
+import io.github.temporalrift.workbench.experiment.domain.ParameterSpaceNotFoundException;
 import io.github.temporalrift.workbench.experiment.domain.VariantRulesReason;
 import io.github.temporalrift.workbench.experiment.domain.port.out.ParameterSpaces;
 import io.github.temporalrift.workbench.shared.rules.ParameterValue;
@@ -63,8 +65,20 @@ public final class VariantRules {
                 .flatMap(space -> baselines.declared().stream()
                         .map(declared -> new BaselineGap(
                                 declared.scope(),
-                                VariantMaterializer.missing(declared.baseline().rules(), space).stream()
-                                        .map(entry -> entry.getValue() + " " + entry.getKey())
+                                Stream.concat(
+                                                VariantMaterializer.retiredCarried(
+                                                                declared.baseline()
+                                                                        .rules(),
+                                                                space)
+                                                        .stream()
+                                                        .map(retired -> "retired " + retired.key() + " (set "
+                                                                + retired.replacement() + " instead)"),
+                                                VariantMaterializer.missing(
+                                                                declared.baseline()
+                                                                        .rules(),
+                                                                space)
+                                                        .stream()
+                                                        .map(entry -> entry.getValue() + " " + entry.getKey()))
                                         .toList())))
                 .filter(gap -> !gap.missing().isEmpty())
                 .toList();
@@ -124,7 +138,7 @@ public final class VariantRules {
     private VariantMaterializer.Materialized materialize(
             Baseline baseline, JsonNode version, Map<String, ParameterValue> overrides, String path) {
         try {
-            if (overrides.isEmpty()) {
+            if (overrides.isEmpty() && (version.isMissingNode() || version.isNull())) {
                 return new VariantMaterializer.Materialized(baseline.rules(), new TreeMap<>());
             }
             return VariantMaterializer.materialize(baseline.rules(), space(version.asInt()), overrides);
@@ -206,8 +220,8 @@ public final class VariantRules {
         if (overrides.isEmpty()) {
             return baseline;
         }
-        var space = spaces.find(variant.path(PARAMETER_SPACE_VERSION).asInt())
-                .orElseThrow(() -> new IllegalStateException("A frozen variant names a parameter space that is gone"));
+        var version = variant.path(PARAMETER_SPACE_VERSION).asInt();
+        var space = spaces.find(version).orElseThrow(() -> new ParameterSpaceNotFoundException(version));
         return VariantMaterializer.materialize(baseline, space, overrides).rules();
     }
 

@@ -25,6 +25,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial;
 import io.github.temporalrift.workbench.policy.domain.observation.PublicBand;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
+import io.github.temporalrift.workbench.policy.domain.observation.TapestryProtection;
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
 import io.github.temporalrift.workbench.shared.game.CardType;
 import io.github.temporalrift.workbench.shared.game.Faction;
@@ -41,7 +42,7 @@ class ParadoxAwarePolicyTest {
     private static final DealtCard DETONATE = PolicyFixtures.card(2, CardType.DETONATE);
     private static final DealtCard PUSH = PolicyFixtures.card(3, CardType.PUSH);
     private static final TableRules CONTESTED = TableRules.DEFAULTS;
-    private static final TableRules UNCONTESTED = new TableRules(false, -1, -1, -2, false);
+    private static final TableRules UNCONTESTED = new TableRules(false, -1, -1, -2, TapestryProtection.CONFLICT_STANDS);
 
     private final ParadoxAwarePolicy policy = new ParadoxAwarePolicy();
 
@@ -68,7 +69,7 @@ class ParadoxAwarePolicyTest {
 
     @Test
     void aStabilizeCostingMoreThanTheStakeIsNotPlayed() {
-        var costly = new TableRules(true, -5, -1, -2, false);
+        var costly = new TableRules(true, -5, -1, -2, TapestryProtection.CONFLICT_STANDS);
 
         var chosen = choose(paradox(Faction.WEAVERS, threadOnA(), costly));
 
@@ -99,6 +100,81 @@ class ParadoxAwarePolicyTest {
                 .isInstanceOfSatisfying(
                         Candidate.PlaySpecial.class,
                         special -> assertThat(special.action()).isEqualTo(SpecialAction.REWEAVE));
+    }
+
+    @Test
+    void whenTheErasureIsBlockedAWeaverNeitherThreadsAgainNorReweavesTheProtectedLink() {
+        var board = new Board(
+                List.of(),
+                null,
+                List.of(special(1, SpecialAction.THREAD, EVENT_A, A3), special(2, SpecialAction.TAPESTRY, EVENT_A, A3)),
+                new Board.ChainView(Board.ChainStatus.ACTIVE, 2),
+                List.of());
+        var specials = List.of(
+                new PlayableSpecial(SpecialAction.THREAD, TargetShape.EVENT_OUTCOME),
+                new PlayableSpecial(SpecialAction.TAPESTRY, TargetShape.EVENT_OUTCOME),
+                new PlayableSpecial(SpecialAction.REWEAVE, TargetShape.EVENT_OUTCOME));
+        var window = new DecisionWindow.ActionRound(1, 3, List.of(), List.of(), specials);
+        var bands = Map.of(A3, Band.LOW, B3, Band.HIGH, C3, Band.MEDIUM);
+        var observation = new EntitledObservation(
+                        0, Faction.WEAVERS, events(bands), PolicyFixtures.players(), window, board)
+                .withRules(new TableRules(true, 0, -1, -2, TapestryProtection.BLOCKS_ERASURE));
+
+        var chosen = choose(observation);
+
+        assertThat(chosen instanceof Candidate.PlaySpecial(var action, _)
+                        && (action == SpecialAction.THREAD || action == SpecialAction.REWEAVE))
+                .isFalse();
+    }
+
+    @Test
+    void underBlockedErasureASecondThreadAndAReweaveEscapeAreWasted() {
+        var observation = new EntitledObservation(
+                0,
+                Faction.WEAVERS,
+                events(Map.of(A3, Band.LOW, B3, Band.HIGH, C3, Band.MEDIUM)),
+                PolicyFixtures.players(),
+                new DecisionWindow.ActionRound(1, 3, List.of(), List.of(), List.of()),
+                new Board(
+                        List.of(),
+                        null,
+                        List.of(
+                                special(1, SpecialAction.THREAD, EVENT_A, A3),
+                                special(2, SpecialAction.TAPESTRY, EVENT_A, A3)),
+                        new Board.ChainView(Board.ChainStatus.ACTIVE, 2),
+                        List.of()));
+        var reading = BoardReading.of(observation);
+        var blocked = new TableRules(true, 0, -1, -2, TapestryProtection.BLOCKS_ERASURE);
+        var stands = new TableRules(true, 0, -1, -2, TapestryProtection.CONFLICT_STANDS);
+        var thread =
+                new Candidate.PlaySpecial(SpecialAction.THREAD, new Target.EventOutcome(PolicyFixtures.EVENT_B, B3));
+        var reweave =
+                new Candidate.PlaySpecial(SpecialAction.REWEAVE, new Target.EventOutcome(PolicyFixtures.EVENT_C, C3));
+
+        assertThat(ParadoxAwarePolicy.wasted(thread, reading, blocked)).isTrue();
+        assertThat(ParadoxAwarePolicy.wasted(reweave, reading, blocked)).isTrue();
+        assertThat(ParadoxAwarePolicy.wasted(reweave, reading, stands)).isFalse();
+    }
+
+    @Test
+    void withChainConflictOffAWeaverCanThreadAfterThePublicLinkClears() {
+        var board = threadOnA();
+        var specials = List.of(
+                new PlayableSpecial(SpecialAction.THREAD, TargetShape.EVENT_OUTCOME),
+                new PlayableSpecial(SpecialAction.REWEAVE, TargetShape.EVENT_OUTCOME));
+        var window = new DecisionWindow.ActionRound(1, 3, List.of(), List.of(), specials);
+        var observation = new EntitledObservation(
+                        0,
+                        Faction.WEAVERS,
+                        events(Map.of(A3, Band.LOW, B3, Band.HIGH)),
+                        PolicyFixtures.players(),
+                        window,
+                        board)
+                .withRules(CONTESTED.with(false, CONTESTED.standings()));
+
+        assertThat(choose(observation))
+                .isEqualTo(new Candidate.PlaySpecial(
+                        SpecialAction.THREAD, new Target.EventOutcome(PolicyFixtures.EVENT_B, B3)));
     }
 
     private Candidate choose(EntitledObservation observation) {

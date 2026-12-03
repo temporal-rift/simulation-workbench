@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "parameters": [
     {
       "key": "game.rules.win-score-threshold",
@@ -545,12 +545,12 @@
       "baseline": false
     },
     {
-      "key": "game.rules.tapestry-absorbs-chain-conflict",
+      "key": "game.rules.paradox.chain-conflict",
       "type": "BOOLEAN",
       "services": [
         "timeline-service"
       ],
-      "baseline": false
+      "baseline": true
     },
     {
       "key": "game.rules.paradox.fate-contradiction",
@@ -864,6 +864,12 @@
     {
       "key": "Event content (the future-event catalog)",
       "reason": "Content, not rules: it changes the content digest, and the search varies rules only"
+    }
+  ],
+  "retired": [
+    {
+      "key": "game.rules.tapestry-absorbs-chain-conflict",
+      "replacement": "game.rules.tapestry.protection"
     }
   ]
 }

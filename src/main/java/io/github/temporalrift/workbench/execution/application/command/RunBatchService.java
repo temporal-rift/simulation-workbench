@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -15,6 +16,7 @@ import io.github.temporalrift.workbench.execution.domain.port.out.CaseLedger;
 import io.github.temporalrift.workbench.execution.domain.port.out.ExperimentSource;
 import io.github.temporalrift.workbench.execution.domain.port.out.LaneProvider;
 import io.github.temporalrift.workbench.execution.domain.port.out.RunRepository;
+import io.github.temporalrift.workbench.execution.domain.reproduction.ManifestMismatchException;
 import io.github.temporalrift.workbench.execution.domain.run.Attempt;
 import io.github.temporalrift.workbench.execution.domain.run.AttemptFailedException;
 import io.github.temporalrift.workbench.execution.domain.run.AttemptState;
@@ -93,7 +95,13 @@ public class RunBatchService implements RunBatchUseCase {
             return true;
         }
         var logicalCase = claim.get().logicalCase();
-        var rules = experiments.rules(run.experimentId(), logicalCase.variantLabel());
+        Optional<CaseRules> rules;
+        try {
+            rules = experiments.rules(run.experimentId(), logicalCase.variantLabel());
+        } catch (ManifestMismatchException e) {
+            failRun(run, attempt, owner, now, e.getMessage());
+            return true;
+        }
         if (rules.isEmpty()) {
             failRun(
                     run,

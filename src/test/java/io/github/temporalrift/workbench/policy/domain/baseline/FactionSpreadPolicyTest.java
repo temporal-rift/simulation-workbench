@@ -29,6 +29,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableCard;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
+import io.github.temporalrift.workbench.policy.domain.observation.TapestryProtection;
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
 import io.github.temporalrift.workbench.shared.game.CardGrade;
 import io.github.temporalrift.workbench.shared.game.CardType;
@@ -239,6 +240,16 @@ class FactionSpreadPolicyTest {
     }
 
     @Test
+    void chainConflictOffDisablesChainBreakDetonation() {
+        var observation = paradox(Faction.ACTIVISTS, chain(2), null, Board.ParadoxKind.CHAIN_CONFLICT, 4);
+        var rules = observation.tableRules();
+        var conflictOff = observation.withRules(rules.with(false, rules.standings()));
+
+        assertThat(choose(spread, conflictOff, 1)).isNotEqualTo(detonate(EVENT_2));
+        assertThat(choose(spread, conflictOff, 1)).isEqualTo(choose(greedy, conflictOff, 1));
+    }
+
+    @Test
     void aShorterChainFollowsTheExistingLayer() {
         var observation = paradox(Faction.ACTIVISTS, chain(1), null, Board.ParadoxKind.CHAIN_CONFLICT, 4);
 
@@ -415,7 +426,7 @@ class FactionSpreadPolicyTest {
                 List.of(cascaded),
                 scores);
         var window = new DecisionWindow.ParadoxResolution(1, List.of(DETONATE));
-        var rules = new TableRules(true, 0, -1, -2, false, chainLength, 3);
+        var rules = new TableRules(true, 0, -1, -2, TapestryProtection.CONFLICT_STANDS, chainLength, 3);
         var affected = threeEvents().stream()
                 .filter(event -> event.eventId().equals(EVENT_2))
                 .toList();

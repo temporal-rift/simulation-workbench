@@ -53,10 +53,12 @@ final class DivergenceFinder {
 
     /**
      * Whether two observations are the same input to a policy. Table rules are compared by their effective value, so an
-     * observation recorded before table rules existed matches a reproduction that attaches the served defaults.
+     * observation recorded before table rules existed matches a reproduction that attaches the served defaults, and one
+     * recorded with the retired Tapestry boolean matches a reproduction that attaches the mode it meant.
      */
     private static boolean sameObservation(EntitledObservation saved, EntitledObservation again) {
-        return saved.withRules(saved.tableRules()).equals(again.withRules(again.tableRules()));
+        return saved.withRules(saved.tableRules().effective())
+                .equals(again.withRules(again.tableRules().effective()));
     }
 
     private static Optional<Divergence> ending(int step, CaseResult expected, CaseResult actual) {

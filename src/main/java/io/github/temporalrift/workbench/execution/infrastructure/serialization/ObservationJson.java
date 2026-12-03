@@ -20,7 +20,9 @@ import io.github.temporalrift.workbench.policy.domain.observation.EventView;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial;
 import io.github.temporalrift.workbench.policy.domain.observation.PublicBand;
+import io.github.temporalrift.workbench.policy.domain.observation.StandingsFormat;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
+import io.github.temporalrift.workbench.policy.domain.observation.TapestryProtection;
 
 /**
  * The canonical JSON text of what a seat observed. Keys are sorted, so equal observations have equal text
@@ -163,6 +165,35 @@ public final class ObservationJson {
         /** Derived from {@code maxCascadedParadoxes}; never written. */
         @JsonIgnore
         int collapseLimit();
+
+        /** Written only on an observation recorded before the protection mode, which keeps its earlier text. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Boolean tapestryAbsorbsChainConflict();
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        TapestryProtection tapestryProtection();
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Boolean chainConflict();
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        StandingsFormat standingsFormat();
+
+        /** Derived from {@code tapestryProtection} or the retired boolean; never written. */
+        @JsonIgnore
+        TapestryProtection protection();
+
+        /** Derived from {@code chainConflict}; never written. */
+        @JsonIgnore
+        boolean chainConflictOn();
+
+        /** Derived from {@code standingsFormat}; never written. */
+        @JsonIgnore
+        StandingsFormat standings();
+
+        /** Derived from every rule; never written. */
+        @JsonIgnore
+        TableRules effective();
     }
 
     /** An outcome whose band is not published keeps its earlier text. */

@@ -13,7 +13,7 @@ have cascaded in the game, the public scores of the seat and of every other part
 every board fact is settled before the window opens, and timers and revisions are never read. Each visible event
 also says whether it is stalled. The observation also carries the table's rules, the paradox rules every
 player knows before the game starts (whether Detonate contests Stabilize, what Stabilize, Detonate and a cascade
-cost, whether Tapestry absorbs a chain conflict, the chain length that completes a Weaver chain and the number of
+cost, the Tapestry protection mode, whether Chain Conflict is on, the standings format, the chain length that completes a Weaver chain and the number of
 distinct cascaded events that collapse the timeline), read from the case's effective rules. A lane that does not
 serve the confirmed link events or the cascaded events reads as having none. Observer evidence, opposing hands or credentials, and
 execution-control state have no field on the type, so they cannot influence a choice. An observation without
@@ -84,8 +84,11 @@ It has no rule aimed at a faction. A change to any of these rules is a new behav
   the size of the cascade penalty while it does not. It plays Stabilize when clearing is positive and better, Detonate
   when cascading is positive, and otherwise the recipe's choice with Stabilize and Detonate excluded. It does not weigh an
   imminent collapse; only `faction-spread` reads the cascaded events.
-- *Tapestry under the current rule.* While Tapestry does not absorb the Annihilate, a second Thread is always wasted
-  and Reweave stays allowed with Tapestry armed.
+- *Tapestry by protection mode.* Under `CONFLICT_STANDS` (the served default) a second Thread is always wasted and
+  Reweave stays allowed with Tapestry armed. Under `ABSORBS` the recipe's own rule holds. Under `BLOCKS_ERASURE` the
+  blocked Annihilate leaves the protected link pending, so a second Thread is wasted and Reweave is no escape while
+  Tapestry is armed. Rules recorded with the retired boolean read as the mode it meant (`false` → `CONFLICT_STANDS`,
+  `true` → `ABSORBS`), and a replay compares the rules by the mode they mean.
 
 See `docs/balance-criteria/current.md`.
 
