@@ -86,9 +86,12 @@ class TableRulesMapperTest {
                 TableRulesMapper.MAX_CASCADED,
                 2147483648L);
 
-        invalid.forEach((key, value) -> assertThatThrownBy(() -> TableRulesMapper.of(rules(Map.of(key, value))))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining(key));
+        invalid.forEach((key, value) -> {
+            var properties = rules(Map.of(key, value));
+            assertThatThrownBy(() -> TableRulesMapper.of(properties))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining(key);
+        });
     }
 
     @Test

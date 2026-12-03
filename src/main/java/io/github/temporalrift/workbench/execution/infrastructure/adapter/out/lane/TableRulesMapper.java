@@ -59,7 +59,7 @@ public final class TableRulesMapper {
         if (value instanceof String text) {
             try {
                 return Enum.valueOf(type, text.strip());
-            } catch (IllegalArgumentException ignored) {
+            } catch (IllegalArgumentException _) {
                 // Both an unknown name and a wrong type get the allow-list.
             }
         }
