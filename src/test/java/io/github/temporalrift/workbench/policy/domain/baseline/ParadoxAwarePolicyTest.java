@@ -122,7 +122,7 @@ class ParadoxAwarePolicyTest {
 
         var chosen = choose(observation);
 
-        assertThat(chosen instanceof Candidate.PlaySpecial(var action, var _)
+        assertThat(chosen instanceof Candidate.PlaySpecial(var action, _)
                         && (action == SpecialAction.THREAD || action == SpecialAction.REWEAVE))
                 .isFalse();
     }
