@@ -7,10 +7,13 @@ records the space revision it ran on. Both sets override every parameter of the 
 is the "low" edge, or a value a constraint of the space forbids at the edge). Boolean parameters take `false` for `low`
 and `true` for `high`.
 
-These sets are for revision 3 of the parameter space. Revision 2 added the faction-bet window and a Thread shift that
-may be zero, so the simulator's handling of both is compared with the real services; revision 3 adds
+These sets are for revision 4 of the parameter space. Revision 2 added the faction-bet window and a Thread shift that
+may be zero, so the simulator's handling of both is compared with the real services; revision 3 added
 `game.rules.victory.normal-victory`, which is `false` for `low` (a game never ends by normal victory) and `true` for
-`high`.
+`high`. Revision 4 retires `game.rules.tapestry-absorbs-chain-conflict` and adds `game.rules.paradox.chain-conflict`,
+which is `false` for `low` (an Annihilate on a pending link raises no Chain Conflict) and `true` for `high`. The
+Tapestry protection mode (`game.rules.tapestry.protection`) is not yet an overridable parameter, so both sets play the
+baseline mode, `CONFLICT_STANDS`.
 
 `game.rules.faction-bet-latest-round` replaces `game.rules.rewrite-latest-round`: `low` sets the window to round 1 and
 `high` to round 3. The Thread shift now spans 0 to 15 with baseline 0, so `low` is no push at all and `high` the
@@ -86,7 +89,7 @@ reason. The `suppress-shift` keys and `EXPOSE_CHANGED_PLAYER_BEHAVIOR` are deriv
 | `game.rules.scoring.annihilation-requires-consequence` | true | false | true |
 | `game.rules.foresight.writings-per-era` | 1 | 1 | 3 |
 | `game.rules.stabilization.faction-claims` | false | false | true |
-| `game.rules.tapestry-absorbs-chain-conflict` | false | false | true |
+| `game.rules.paradox.chain-conflict` | true | false | true |
 | `game.rules.paradox.fate-contradiction` | true | false | true |
 | `game.rules.scoring.score-deltas.DECLARED_OUTCOME_MISSED_WITH_RALLY` | -2 | -4 | 0 |
 | `game.rules.scoring.score-deltas.DECLARED_OUTCOME_MISSED` | -1 | -3 | 0 |

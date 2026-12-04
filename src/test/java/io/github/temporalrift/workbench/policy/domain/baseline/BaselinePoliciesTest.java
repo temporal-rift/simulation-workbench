@@ -100,7 +100,10 @@ class BaselinePoliciesTest {
                         "cascadePenalty",
                         "tapestryAbsorbsChainConflict",
                         "weaverChainLength",
-                        "maxCascadedParadoxes");
+                        "maxCascadedParadoxes",
+                        "tapestryProtection",
+                        "chainConflict",
+                        "standingsFormat");
         var boardFacts = Stream.of(Board.class.getRecordComponents())
                 .map(RecordComponent::getName)
                 .toList();

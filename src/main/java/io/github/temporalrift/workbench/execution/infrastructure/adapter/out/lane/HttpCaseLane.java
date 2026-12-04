@@ -36,6 +36,7 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.session.model.CreateLobbyRequest;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.session.model.JoinLobbyRequest;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.session.model.LobbyStatus;
+import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
 import io.github.temporalrift.workbench.shared.execution.FailureCode;
 
 /**
@@ -90,6 +91,7 @@ public class HttpCaseLane implements CaseLane {
                     "Lane " + lane.id() + " has " + lane.bots().size() + " bot identities for "
                             + context.seats().size() + " seats");
         }
+        var rules = TableRulesMapper.of(context.rules());
         tenancy.host(context);
         var gameControl = clients.create(SimulationExecutionApi.class, lane.gameServiceUrl(), lane.operatorToken());
         var timelineControl =
@@ -100,7 +102,7 @@ public class HttpCaseLane implements CaseLane {
         ledger.reset(context.caseId());
         var since = clock.instant().minus(CLOCK_SKEW);
         var gameId = startGame(context, gameControl, timelineControl, readControl);
-        return session(context, gameId, gameControl, timelineControl, participants, since);
+        return session(context, gameId, gameControl, timelineControl, participants, since, rules);
     }
 
     @Override
@@ -119,16 +121,13 @@ public class HttpCaseLane implements CaseLane {
             SimulationExecutionApi gameControl,
             SimulationExecutionApi timelineControl,
             List<HttpParticipantGateway.Participant> participants,
-            Instant since) {
+            Instant since,
+            TableRules rules) {
         var scoring = clients.create(
                 ScoringApi.class, lane.gameServiceUrl(), lane.bots().getFirst().token());
         var sessionRef = new AtomicReference<HttpGameSession>();
         var raw = new HttpParticipantGateway(
-                gameId,
-                participants,
-                () -> sessionRef.get().isSettled(),
-                pacing.waits(),
-                TableRulesMapper.of(context.rules()));
+                gameId, participants, () -> sessionRef.get().isSettled(), pacing.waits(), rules);
         var recorder = new StepRecorder(
                 evidence,
                 context.caseId(),

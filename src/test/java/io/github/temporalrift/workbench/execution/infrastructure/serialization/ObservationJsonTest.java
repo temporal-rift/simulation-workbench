@@ -1,6 +1,7 @@
 package io.github.temporalrift.workbench.execution.infrastructure.serialization;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -21,7 +22,9 @@ import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableCard;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial;
 import io.github.temporalrift.workbench.policy.domain.observation.PublicBand;
+import io.github.temporalrift.workbench.policy.domain.observation.StandingsFormat;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
+import io.github.temporalrift.workbench.policy.domain.observation.TapestryProtection;
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
 import io.github.temporalrift.workbench.shared.game.CardType;
 import io.github.temporalrift.workbench.shared.game.Faction;
@@ -96,13 +99,45 @@ class ObservationJsonTest {
 
     @Test
     void anObservationWithTableRulesReadsBackEqual() {
-        var rules = new TableRules(false, -1, -1, -2, true);
+        var rules = new TableRules(false, -1, -1, -2, TapestryProtection.BLOCKS_ERASURE)
+                .with(false, StandingsFormat.ERA_PLACEMENT);
         var observation = PolicyFixtures.actionRound(Faction.ERASERS).withRules(rules);
 
         var text = ObservationJson.of(observation);
 
         assertThat(ObservationJson.parse(text)).isEqualTo(observation);
         assertThat(text).contains("\"rules\"").doesNotContain("tableRules");
+    }
+
+    @Test
+    void rulesRecordedWithTheRetiredTapestryBooleanKeepTheirTextAndReadAsTheModeItMeant() {
+        var recorded = new TableRules(true, 0, -1, -2, true, null, null, null, null, null);
+        var observation = PolicyFixtures.actionRound(Faction.WEAVERS).withRules(recorded);
+
+        var text = ObservationJson.of(observation);
+        var parsed = ObservationJson.parse(text);
+
+        assertThat(text)
+                .contains("\"tapestryAbsorbsChainConflict\":true")
+                .doesNotContain("tapestryProtection")
+                .doesNotContain("chainConflict\"")
+                .doesNotContain("standingsFormat");
+        assertThat(ObservationJson.of(parsed)).isEqualTo(text);
+        assertThat(parsed.tableRules().protection()).isEqualTo(TapestryProtection.ABSORBS);
+        assertThat(parsed.tableRules().chainConflictOn()).isTrue();
+        assertThat(parsed.tableRules().standings()).isEqualTo(StandingsFormat.TOTAL);
+    }
+
+    @Test
+    void conflictingRetainedTapestryRulesCannotBeNormalizedDuringReplay() {
+        var observation = PolicyFixtures.actionRound(Faction.WEAVERS).withRules(TableRules.DEFAULTS);
+        var text = ObservationJson.of(observation)
+                .replace("\"tapestryProtection\"", "\"tapestryAbsorbsChainConflict\":true,\"tapestryProtection\"");
+
+        assertThatThrownBy(() -> ObservationJson.parse(text))
+                .isInstanceOf(IllegalStateException.class)
+                .hasStackTraceContaining(
+                        "game.rules.tapestry-absorbs-chain-conflict conflicts with game.rules.tapestry.protection");
     }
 
     @Test
@@ -127,7 +162,7 @@ class ObservationJsonTest {
                 new Board.Scores(7, List.of(3, 9)));
         var observation = new EntitledObservation(
                         0, Faction.ERASERS, List.of(stalled), plain.otherPlayerIds(), plain.window(), board)
-                .withRules(new TableRules(true, 0, -1, -2, false, 5, 4));
+                .withRules(new TableRules(true, 0, -1, -2, TapestryProtection.CONFLICT_STANDS, 5, 4));
 
         var text = ObservationJson.of(observation);
 

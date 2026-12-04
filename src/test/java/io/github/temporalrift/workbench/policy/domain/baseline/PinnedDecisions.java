@@ -23,6 +23,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableCard;
 import io.github.temporalrift.workbench.policy.domain.observation.PublicBand;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
+import io.github.temporalrift.workbench.policy.domain.observation.TapestryProtection;
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
 import io.github.temporalrift.workbench.shared.game.CardGrade;
 import io.github.temporalrift.workbench.shared.game.CardType;
@@ -195,6 +196,6 @@ final class PinnedDecisions {
         var window = new DecisionWindow.ParadoxResolution(1, List.of(DETONATE, STABILIZE));
         var affected = List.of(event(EVENT_2, false, 50, 30, 20));
         return new EntitledObservation(0, faction, affected, PolicyFixtures.players(), window, board)
-                .withRules(new TableRules(true, 0, -1, -2, false, 4, 3));
+                .withRules(new TableRules(true, 0, -1, -2, TapestryProtection.CONFLICT_STANDS, 4, 3));
     }
 }
