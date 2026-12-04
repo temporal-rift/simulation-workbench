@@ -23,7 +23,7 @@ class JacksonConfig {
         return builder -> builder.addModule(new SimpleModule().addAbstractTypeMapping(Set.class, LinkedHashSet.class));
     }
 
-    /** An override value is read as the JSON number or boolean it is; the generated union names neither type. */
+    /** An override value is read as the JSON it is; the generated union names none of its types. */
     @Bean
     JsonMapperBuilderCustomizer overrideValuesKeepTheirJson() {
         return builder -> builder.addModule(

@@ -164,9 +164,17 @@ public final class VariantRules {
     }
 
     /** One overridable parameter with the value the baseline rules carry. */
-    public sealed interface Axis permits NumberAxis, BooleanAxis {
+    public sealed interface Axis permits NumberAxis, BooleanAxis, ChoiceAxis {
 
         String key();
+    }
+
+    /** A choice parameter: its named values in their listed order. */
+    public record ChoiceAxis(String key, List<String> values, String baseline) implements Axis {
+
+        public ChoiceAxis {
+            values = List.copyOf(values);
+        }
     }
 
     /** A numeric parameter: the values {@code min}, {@code min + step}, ... up to {@code max}. */
@@ -176,7 +184,10 @@ public final class VariantRules {
     /** A boolean parameter: the values {@code false} and {@code true}. */
     public record BooleanAxis(String key, boolean baseline) implements Axis {}
 
-    /** The parameters of a space that overrides may set, by key, with the values a baseline publishes for them. */
+    /**
+     * The parameters of a space that a search may move along, by key, with the values a baseline publishes for them.
+     * A list parameter is no axis: its values have no order a search could step through, so it stays at the baseline.
+     */
     public List<Axis> axes(String rulesArtifactDigest, int parameterSpaceVersion) {
         try {
             var space = space(parameterSpaceVersion);
@@ -185,6 +196,7 @@ public final class VariantRules {
                     .orElseThrow(() -> new VariantRulesRefusal(
                             VariantRulesReason.UNKNOWN_BASELINE, NO_BASELINE + rulesArtifactDigest, null, null));
             return space.parameters().stream()
+                    .filter(parameter -> !(parameter instanceof ParameterSpace.ListParameter))
                     .sorted(Comparator.comparing(ParameterSpace.Parameter::key))
                     .map(parameter -> axis(parameter, baseline.rules()))
                     .toList();
@@ -206,6 +218,15 @@ public final class VariantRules {
                 new BooleanAxis(
                         flag.key(),
                         baseline.flag(flag.key()).orElseThrow(() -> noBaselineValue(flag.key(), "boolean")));
+            case ParameterSpace.ChoiceParameter choice -> {
+                if (!(baseline.value(choice.key()) instanceof ParameterValue.Choice(var name))
+                        || !choice.allows(name)) {
+                    throw noBaselineValue(choice.key(), "value of " + String.join(", ", choice.values()));
+                }
+                yield new ChoiceAxis(choice.key(), choice.values(), name);
+            }
+            case ParameterSpace.ListParameter list ->
+                throw new IllegalArgumentException(list.key() + " is a list, which is no search axis");
         };
     }
 
@@ -235,24 +256,27 @@ public final class VariantRules {
     }
 
     /**
-     * The overrides a variant node carries, by key; empty when it has none. A value that is neither a number nor a
-     * boolean is refused here; whether the type fits its parameter is decided against the parameter space.
+     * The overrides a variant node carries, by key; empty when it has none. A value no parameter kind can take (an
+     * object, or a list holding a boolean or a nested value) is refused here; whether the type fits its parameter is
+     * decided against the parameter space.
      *
-     * @throws VariantRulesRefusal with {@link VariantRulesReason#WRONG_TYPE} for a value that is neither
+     * @throws VariantRulesRefusal with {@link VariantRulesReason#WRONG_TYPE} for a value no parameter can take
      */
     public static SortedMap<String, ParameterValue> overridesOf(JsonNode variant) {
         var overrides = new TreeMap<String, ParameterValue>();
         var node = variant.get(OVERRIDES);
         if (node != null && node.isObject()) {
             node.properties().forEach(entry -> {
-                if (!entry.getValue().isNumber() && !entry.getValue().isBoolean()) {
+                try {
+                    overrides.put(entry.getKey(), ParameterValue.of(entry.getValue()));
+                } catch (IllegalArgumentException _) {
                     throw new VariantRulesRefusal(
                             VariantRulesReason.WRONG_TYPE,
-                            "override " + entry.getKey() + " must be a number or a boolean",
+                            "override " + entry.getKey()
+                                    + " must be a number, a boolean, a string, a list of numbers and strings, or null",
                             entry.getKey(),
                             null);
                 }
-                overrides.put(entry.getKey(), ParameterValue.of(entry.getValue()));
             });
         }
         return overrides;

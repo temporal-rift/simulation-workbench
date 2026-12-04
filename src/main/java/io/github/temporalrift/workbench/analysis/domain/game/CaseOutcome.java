@@ -22,7 +22,8 @@ public record CaseOutcome(
         int rounds,
         int decisions,
         Map<Integer, WinPath> winPaths,
-        Map<Integer, Set<WinPath>> winConditions) {
+        Map<Integer, Set<WinPath>> winConditions,
+        boolean eraPlacement) {
 
     public CaseOutcome {
         Objects.requireNonNull(endReason, "endReason");
@@ -30,6 +31,18 @@ public record CaseOutcome(
         scores = List.copyOf(scores);
         winPaths = winPaths == null ? Map.of() : Map.copyOf(winPaths);
         winConditions = winConditions == null ? Map.of() : Map.copyOf(winConditions);
+    }
+
+    public CaseOutcome(
+            EndReason endReason,
+            Set<Integer> winnerSeats,
+            List<Integer> scores,
+            int eras,
+            int rounds,
+            int decisions,
+            Map<Integer, WinPath> winPaths,
+            Map<Integer, Set<WinPath>> winConditions) {
+        this(endReason, winnerSeats, scores, eras, rounds, decisions, winPaths, winConditions, false);
     }
 
     /** An outcome whose winners' conditions are not known. */

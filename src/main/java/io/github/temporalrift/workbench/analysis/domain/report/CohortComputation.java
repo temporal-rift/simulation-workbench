@@ -18,6 +18,7 @@ import io.github.temporalrift.workbench.analysis.domain.game.AnalyzedCase;
 import io.github.temporalrift.workbench.analysis.domain.statistics.BlockBootstrap;
 import io.github.temporalrift.workbench.analysis.domain.statistics.BlockSeries;
 import io.github.temporalrift.workbench.shared.execution.FailureCode;
+import io.github.temporalrift.workbench.shared.game.Faction;
 import io.github.temporalrift.workbench.shared.random.SplitMix64;
 
 /**
@@ -116,7 +117,10 @@ public final class CohortComputation {
                 .forEach(member -> Optional.ofNullable(facts.get(member.caseId()))
                         .ifPresent(caseFacts -> games.computeIfAbsent(member.seed(), seed -> new ArrayList<>())
                                 .add(caseFacts)));
-        var definitions = MetricCatalog.definitions(key, vocabulary);
+        var definitions = new ArrayList<>(MetricCatalog.definitions(key, vocabulary));
+        if (analysis.reportsPlacementDiagnostics()) {
+            MetricCatalog.suppressionMetrics(definitions, vocabulary, key);
+        }
         var tallies = BlockTallies.collect(definitions, games, key.seatIndex());
         var stream = SplitMix64.seededBy("report", analysis.resamplingKey(), analysis.seedText(), key.text());
         var bootstrap = resamples(tallies.seeds().size(), stream);
@@ -150,6 +154,14 @@ public final class CohortComputation {
 
     /** The cohort as a report lists it. */
     public Cohort cohort() {
+        return cohort(List.of());
+    }
+
+    Cohort cohortWithPlacementControl(Set<Faction> factions, AnalysisVersion analysis) {
+        return cohort(PlacementControl.metrics(key, factions, games, tallies.seeds(), analysis));
+    }
+
+    private Cohort cohort(List<Metric> additionalMetrics) {
         var blocks = tallies.seeds().size();
         var metrics = new ArrayList<Metric>();
         for (var index = 0; index < definitions.size(); index++) {
@@ -169,6 +181,7 @@ public final class CohortComputation {
                             failure.blocks(),
                             failure.bootstrap())));
         }
+        metrics.addAll(additionalMetrics);
         return new Cohort(key, CaseCounts.of(members), eligibleGames, blocks, metrics);
     }
 

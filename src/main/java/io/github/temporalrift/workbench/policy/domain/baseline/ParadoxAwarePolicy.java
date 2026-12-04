@@ -19,6 +19,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
 import io.github.temporalrift.workbench.policy.domain.observation.EventView;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
+import io.github.temporalrift.workbench.policy.domain.observation.StandingsFormat;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
 import io.github.temporalrift.workbench.shared.game.CardType;
 import io.github.temporalrift.workbench.shared.game.Faction;
@@ -117,7 +118,7 @@ final class ParadoxAwarePolicy implements BotPolicy {
             Map<UUID, DealtCard> cards,
             SearchParameters params) {
         return breaksLeadingChain(observation, available, cards, params)
-                .or(() -> finishesCollapse(observation, available, cards));
+                .or(() -> finishesCollapse(observation, available, cards, params));
     }
 
     /** A seat other than the Weaver's tears a Chain Conflict once the public chain is within two links of done. */
@@ -145,13 +146,20 @@ final class ParadoxAwarePolicy implements BotPolicy {
                 cards);
     }
 
-    /** A seat that leads the public scores detonates an uncascaded paradox when one more cascade collapses it. */
+    /**
+     * A seat that leads the public scores detonates an uncascaded paradox when one more cascade collapses it. Under
+     * era placement the leader is the seat no other passes on match points, unless {@code spread.leaderByTotal} reads
+     * the totals instead; under total standings it is always by total.
+     */
     private static Optional<Candidate> finishesCollapse(
-            EntitledObservation observation, List<Candidate> available, Map<UUID, DealtCard> cards) {
+            EntitledObservation observation,
+            List<Candidate> available,
+            Map<UUID, DealtCard> cards,
+            SearchParameters params) {
         var board = observation.board();
         var scores = board.scores();
         var oneCascadeFromCollapse = scores != null
-                && scores.leads()
+                && scores.leads(leaderByTotal(observation, params))
                 && board.cascadedEventIds().size() == observation.tableRules().collapseLimit() - 1;
         if (!oneCascadeFromCollapse) {
             return Optional.empty();
@@ -162,6 +170,12 @@ final class ParadoxAwarePolicy implements BotPolicy {
                         .toList(),
                 available,
                 cards);
+    }
+
+    /** Whether the leader check reads totals: always under total standings, and under era placement by the switch. */
+    static boolean leaderByTotal(EntitledObservation observation, SearchParameters params) {
+        return observation.tableRules().standings() != StandingsFormat.ERA_PLACEMENT
+                || params.enabled(SearchParameters.LEADER_BY_TOTAL);
     }
 
     /** The first available Detonate against one of the paradoxes' events, in paradox order. */

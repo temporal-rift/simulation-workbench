@@ -51,7 +51,8 @@ public record SeatFacts(
         int betsWon,
         Set<WinPath> winConditions,
         Map<String, Integer> reasonOccurrences,
-        int betsVoided) {
+        int betsVoided,
+        Map<String, Integer> suppressedReasons) {
 
     public SeatFacts {
         Objects.requireNonNull(faction, "faction");
@@ -76,6 +77,7 @@ public record SeatFacts(
                 : Collections.unmodifiableSet(EnumSet.copyOf(winConditions));
         // Facts stored before the reason occurrences existed read them as empty.
         reasonOccurrences = reasonOccurrences == null ? Map.of() : sorted(reasonOccurrences);
+        suppressedReasons = suppressedReasons == null ? Map.of() : sorted(suppressedReasons);
     }
 
     /** Seat facts without the reason occurrences and voided bets of analysis version 6. */
@@ -138,7 +140,8 @@ public record SeatFacts(
                 betsWon,
                 winConditions,
                 Map.of(),
-                0);
+                0,
+                Map.of());
     }
 
     /** Seat facts without the balance diagnostics. */
@@ -192,7 +195,8 @@ public record SeatFacts(
                 0,
                 Set.of(),
                 Map.of(),
-                0);
+                0,
+                Map.of());
     }
 
     /** Signed points a seat recorded for a score reason in the game. */

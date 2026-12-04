@@ -8,6 +8,7 @@ import io.github.temporalrift.workbench.shared.execution.CaseState;
 import io.github.temporalrift.workbench.shared.execution.FailureCode;
 import io.github.temporalrift.workbench.shared.game.EndReason;
 import io.github.temporalrift.workbench.shared.game.Faction;
+import io.github.temporalrift.workbench.shared.game.MatchPoints;
 
 /**
  * One logical case of a run: its matrix coordinate, its state, and its single reconciled result once it
@@ -103,5 +104,10 @@ public record RunCase(
     }
 
     /** A seat's final score. */
-    public record Score(int seatIndex, int score) {}
+    public record Score(int seatIndex, int score, MatchPoints matchPoints) {
+
+        public Score(int seatIndex, int score) {
+            this(seatIndex, score, null);
+        }
+    }
 }

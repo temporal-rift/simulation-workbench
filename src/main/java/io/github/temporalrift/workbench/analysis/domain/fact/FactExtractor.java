@@ -148,14 +148,16 @@ public final class FactExtractor {
                 bets.won(),
                 won ? outcome.winConditions().getOrDefault(seat, Set.of()) : Set.of(),
                 seatEras.occurrences(outcome.eras()),
-                seatEras.voided(outcome.eras()));
+                seatEras.voided(outcome.eras()),
+                scores.suppressed());
     }
 
     /**
      * The points a seat recorded per score reason, and how many of its signature bets settled as kept or lost, counted
      * from the score reasons that settle each faction's bet.
      */
-    private record SeatScores(Map<String, Integer> byReason, int betWins, int betMisses) {
+    private record SeatScores(
+            Map<String, Integer> byReason, int betWins, int betMisses, Map<String, Integer> suppressed) {
 
         private static final Set<String> WINS = Set.of(
                 "ANNIHILATED_OUTCOME",
@@ -176,11 +178,15 @@ public final class FactExtractor {
 
         static SeatScores of(int seat, List<GameEvent> events) {
             var byReason = new TreeMap<String, Integer>();
+            var suppressed = new TreeMap<String, Integer>();
             var wins = 0;
             var misses = 0;
             for (var event : events) {
                 if (event instanceof GameEvent.ScoreRecorded score && score.seat() == seat) {
                     byReason.merge(score.reason(), score.delta(), Integer::sum);
+                    if (score.suppressedBy() != null) {
+                        add(suppressed, score.reason());
+                    }
                     // One era's reasons for a seat arrive joined by commas, so every listed reason settles a bet.
                     for (var reason : score.reason().split(",")) {
                         wins += WINS.contains(reason) ? 1 : 0;
@@ -188,7 +194,7 @@ public final class FactExtractor {
                     }
                 }
             }
-            return new SeatScores(byReason, wins, misses);
+            return new SeatScores(byReason, wins, misses, suppressed);
         }
     }
 

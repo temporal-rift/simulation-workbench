@@ -52,8 +52,18 @@ class GetRunReportQueryHandlerTest {
     };
     private final GetRunReportQueryHandler handler = new GetRunReportQueryHandler(
             source,
-            experimentId -> Optional.of(new ExperimentDefinitions.FrozenExperiment(
-                    "a".repeat(64), new ExperimentDefinition(new java.util.TreeMap<>(), Map.of()))),
+            new ExperimentDefinitions() {
+                @Override
+                public Optional<FrozenExperiment> find(UUID experimentId) {
+                    return Optional.of(new FrozenExperiment(
+                            "a".repeat(64), new ExperimentDefinition(new java.util.TreeMap<>(), Map.of())));
+                }
+
+                @Override
+                public Set<String> placementVariants(UUID experimentId, Set<String> variantLabels) {
+                    return Set.of();
+                }
+            },
             new CaseFactsProvider(source, new CaseFactsRepository() {
                 private final Map<UUID, CaseFacts> stored = new java.util.HashMap<>();
 

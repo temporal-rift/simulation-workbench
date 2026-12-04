@@ -63,7 +63,10 @@ export const policyCatalog: PolicyBundle[] = [
 ]
 
 /** The bundles the lanes serve: the fixture manifest's baseline and candidate variants, in digest order. */
-/** A small parameter space: two whole-number parameters, one in quarter steps, one switch, and a value derived from one of them. */
+/**
+ * A small parameter space: two whole-number parameters, one in quarter steps, one switch, a choice, a list and an
+ * optional list, and a value derived from one of them.
+ */
 export function parameterSpace(): ParameterSpace {
   return {
     version: 1,
@@ -72,6 +75,23 @@ export function parameterSpace(): ParameterSpace {
       { type: 'NUMBER', key: 'game.rules.probability.push-shift.II', services: ['timeline-service'], baseline: 20, min: 15, max: 25, step: 5 },
       { type: 'NUMBER', key: 'game.rules.probability.amplify-multiplier.II', services: ['timeline-service'], baseline: 2, min: 1.75, max: 2.5, step: 0.25 },
       { type: 'BOOLEAN', key: 'game.rules.scoring.expose-requires-declared-event', services: ['game-service'], baseline: true },
+      { type: 'CHOICE', key: 'game.rules.tapestry.protection', services: ['timeline-service'], baseline: 'CONFLICT_STANDS', values: ['CONFLICT_STANDS', 'ABSORBS', 'BLOCKS_ERASURE'] },
+      {
+        type: 'LIST',
+        key: 'game.rules.standings.awards',
+        services: ['game-service'],
+        baseline: [2, 1],
+        optional: false,
+        rule: { kind: 'NON_INCREASING_INTEGERS', minLength: 1, maxLength: 4, firstMin: 1, firstMax: 4, min: 0 },
+      },
+      {
+        type: 'LIST',
+        key: 'game.rules.scoring.exclusive-credit-groups.eraser-credit',
+        services: ['game-service'],
+        baseline: null,
+        optional: true,
+        rule: { kind: 'ALLOWED_LISTS', lists: [['ANNIHILATED_OUTCOME', 'CORRUPTED_OPPONENT_CARD', 'ANNIHILATION_WASTED']] },
+      },
     ],
     derived: [{ key: 'game.rules.probability.suppress-shift.II', from: 'game.rules.probability.push-shift.II', factor: -1 }],
     constraints: [{ id: 'C-10', expression: 'a < b', description: 'Grade II brackets the other grades' }],

@@ -42,7 +42,7 @@ public interface ExperimentFactory {
     UUID freeze(UUID idempotencyKey, JsonNode manifest);
 
     /** One overridable parameter. */
-    sealed interface ParameterAxis permits NumberAxis, BooleanAxis {
+    sealed interface ParameterAxis permits NumberAxis, BooleanAxis, ChoiceAxis {
 
         String key();
     }
@@ -53,6 +53,9 @@ public interface ExperimentFactory {
 
     /** A boolean parameter: the values {@code false} and {@code true}. */
     record BooleanAxis(String key, boolean baseline) implements ParameterAxis {}
+
+    /** A choice parameter: its named values in their listed order. */
+    record ChoiceAxis(String key, List<String> values, String baseline) implements ParameterAxis {}
 
     /** A variant's effective rules digest and its normalised overrides. */
     record VariantPreview(String effectiveRulesDigest, SortedMap<String, ParameterValue> overrides) {}

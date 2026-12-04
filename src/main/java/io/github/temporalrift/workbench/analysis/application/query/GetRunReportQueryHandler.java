@@ -71,7 +71,9 @@ public class GetRunReportQueryHandler implements GetRunReportUseCase {
                         experiment.manifestDigest(),
                         state.analysis(),
                         cases,
-                        facts.factsOf(runId, cases, state.analysis())));
+                        facts.factsOf(runId, cases, state.analysis()),
+                        experiments.placementVariants(
+                                experimentId, experiment.definition().variants().keySet())));
             } catch (RuntimeException e) {
                 cache.remove(runId, new Cached(state, report));
                 report.completeExceptionally(e);

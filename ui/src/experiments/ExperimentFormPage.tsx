@@ -78,13 +78,13 @@ export function ExperimentFormPage() {
   // The rules each variant with overrides makes are the service's to compute: its digest enters the manifest.
   const rules = useQueries({
     queries: draft.variants.map((variant) => {
-      const complete = variant.bundle !== null && variant.parameterSpaceVersion !== null && variant.overrides.every((override) => overrideValue(override.value) !== undefined)
+      const complete = variant.bundle !== null && variant.parameterSpaceVersion !== null && variant.overrides.every((override) => overrideValue(override) !== undefined)
       return variantRulesQuery(
         client,
         {
           rulesArtifact: { digest: variant.bundle?.rulesArtifact.digest ?? '' },
           parameterSpaceVersion: variant.parameterSpaceVersion ?? 1,
-          overrides: Object.fromEntries(variant.overrides.map((override) => [override.key, overrideValue(override.value) ?? 0])),
+          overrides: Object.fromEntries(variant.overrides.map((override) => [override.key, overrideValue(override) ?? null])),
         },
         complete && variant.overrides.length > 0,
       )

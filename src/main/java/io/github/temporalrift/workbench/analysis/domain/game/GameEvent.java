@@ -73,10 +73,17 @@ public sealed interface GameEvent {
     record DeclarationRecorded(int seat, int era, SpecialAction mode) implements GameEvent {}
 
     /** A score change the scoring contract published for a seat, with its reason and signed points. */
-    record ScoreRecorded(int seat, int era, String reason, int delta) implements GameEvent {
+    record ScoreRecorded(int seat, int era, String reason, int delta, String suppressedBy) implements GameEvent {
 
         public ScoreRecorded {
             Objects.requireNonNull(reason, "reason");
+            if (suppressedBy != null) {
+                delta = 0;
+            }
+        }
+
+        public ScoreRecorded(int seat, int era, String reason, int delta) {
+            this(seat, era, reason, delta, null);
         }
     }
 

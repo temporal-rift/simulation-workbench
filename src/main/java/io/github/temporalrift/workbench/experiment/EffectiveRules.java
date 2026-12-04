@@ -82,17 +82,22 @@ public record EffectiveRules(SortedMap<String, JsonNode> properties) {
                 .map(JsonNode::asBoolean);
     }
 
-    /** The number or boolean a property holds, or empty when it is absent or holds neither. */
-    public Optional<ParameterValue> value(String key) {
-        return Optional.ofNullable(properties.get(key))
-                .filter(node -> node.isNumber() || node.isBoolean())
-                .map(ParameterValue::of);
+    /** The value a property holds, or {@link ParameterValue.Absent} when the document does not carry it. */
+    public ParameterValue value(String key) {
+        var node = properties.get(key);
+        return node == null ? ParameterValue.Absent.INSTANCE : ParameterValue.of(node);
     }
 
-    /** This document with the given properties replaced or added. */
+    /** This document with the given properties replaced or added, and those set to JSON {@code null} removed. */
     public EffectiveRules with(SortedMap<String, JsonNode> changes) {
         var merged = new TreeMap<>(properties);
-        merged.putAll(changes);
+        changes.forEach((key, value) -> {
+            if (value.isNull()) {
+                merged.remove(key);
+            } else {
+                merged.put(key, value);
+            }
+        });
         return new EffectiveRules(merged);
     }
 

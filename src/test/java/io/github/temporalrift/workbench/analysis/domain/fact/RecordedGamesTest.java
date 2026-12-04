@@ -26,6 +26,7 @@ class RecordedGamesTest {
     private static final Set<String> CONFIGURED = Set.of(
             "CHAIN_LINK_ADDED",
             "CHAIN_LINK_MISSED",
+            "DECLARED_OUTCOME_VOIDED",
             "PARADOX_CASCADE_PENALTY",
             "ANNIHILATED_OUTCOME",
             "ANNIHILATION_WASTED",
@@ -78,6 +79,28 @@ class RecordedGamesTest {
         assertThat(game.seats().get(0).get(0).reasons()).containsExactly("CHAIN_LINK_ADDED", "PARADOX_CASCADE_PENALTY");
         assertThat(game.seats().get(0).get(1).reasons())
                 .containsExactly("PARADOX_CASCADE_PENALTY", "PARADOX_CASCADE_PENALTY");
+    }
+
+    @Test
+    void aPaidVoidedDeclarationIsVoidedInFactsAndRescoring() {
+        var factions = List.of(Faction.ACTIVISTS, Faction.WEAVERS, Faction.PROPHETS);
+        var declared = new GameEvent.DeclarationRecorded(0, 1, SpecialAction.RALLY);
+        var paidVoid = score(0, 1, "DECLARED_OUTCOME_VOIDED", 1);
+
+        var era = read(factions, 1, declared, paidVoid).seats().getFirst().getFirst();
+        assertThat(era.outcome()).isEqualTo(BetOutcome.VOIDED);
+        assertThat(era.reasons()).containsExactly("DECLARED_OUTCOME_VOIDED");
+
+        var outcome = new CaseOutcome(EndReason.TIMELINE_STABILIZED, Set.of(0), List.of(1, 0, 0), 1, 0, 0);
+        var events = new GameRecord(List.of(declared, paidVoid), List.of(), List.of());
+        var facts = FactExtractor.extract(UUID.randomUUID(), factions, outcome, events)
+                .seats()
+                .getFirst();
+        assertThat(facts.betsPlaced()).isOne();
+        assertThat(facts.betsVoided()).isOne();
+        assertThat(facts.betsScored()).isZero();
+        assertThat(facts.resolvedBets()).isZero();
+        assertThat(facts.points("DECLARED_OUTCOME_VOIDED")).isOne();
     }
 
     @Test

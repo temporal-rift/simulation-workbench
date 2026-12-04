@@ -3,7 +3,7 @@ import type { ParameterSpace } from '../api/generated'
 import { Field } from '../components/Field'
 import { errorAt, overridePath, type DraftOverride, type DraftVariant, type FieldErrors } from './draft'
 import type { EditDraft } from './ExperimentForm'
-import { describeParameter, gridValues, initialOverrideValue, isBooleanParameter } from './parameterSpace'
+import { describeParameter, gridValues, initialOverride, isBooleanParameter, isChoiceParameter, isListParameter, isNumericParameter, suggestedLists } from './parameterSpace'
 
 interface Props {
   readonly index: number
@@ -17,8 +17,9 @@ interface Props {
 }
 
 /**
- * The parameters a variant changes from its baseline. Each row names a parameter of the space and a value; the value
- * is typed, with the values on the step grid offered, or chosen as false or true for a switch, and the service says on the row why a value is refused.
+ * The parameters a variant changes from its baseline. Each row names a parameter of the space and a value: a number is
+ * typed with the values on its step grid offered, a list is typed as JSON with its allowed lists offered, and a switch
+ * or a choice is picked from its values. The service says on the row why a value is refused.
  */
 export function VariantOverrides({ index, variant, space, edit, errors, rulesDigest }: Props) {
   const used = new Set(variant.overrides.map((override) => override.key))
@@ -31,7 +32,7 @@ export function VariantOverrides({ index, variant, space, edit, errors, rulesDig
       edit((d) => {
         const target = d.variants[index]!
         target.parameterSpaceVersion = space.version
-        target.overrides.push({ key: parameter.key, value: initialOverrideValue(parameter) })
+        target.overrides.push(initialOverride(parameter))
       })
     }
   }
@@ -94,7 +95,7 @@ function OverrideRow({ index, row, override, space, unused, edit, error }: RowPr
               const chosen = space.parameters.find((candidate) => candidate.key === event.target.value)
               if (chosen) {
                 edit((d) => {
-                  d.variants[index]!.overrides[row] = { key: chosen.key, value: initialOverrideValue(chosen) }
+                  d.variants[index]!.overrides[row] = initialOverride(chosen)
                 })
               }
             }}
@@ -108,32 +109,48 @@ function OverrideRow({ index, row, override, space, unused, edit, error }: RowPr
         )}
       </Field>
       <Field label={`Value of parameter ${row + 1}`} error={error} hint={parameter ? describeParameter(parameter) : undefined}>
-        {(props) =>
-          parameter !== undefined && isBooleanParameter(parameter) ? (
-            <select
-              {...props}
-              value={String(override.value)}
-              onChange={(event) => edit((d) => void (d.variants[index]!.overrides[row]!.value = event.target.value === 'true'))}
-            >
-              <option value="false">false</option>
-              <option value="true">true</option>
-            </select>
-          ) : (
-          <>
-            <input
-              {...props}
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              spellCheck={false}
-              list={listId}
-              value={String(override.value)}
-              onChange={(event) => edit((d) => void (d.variants[index]!.overrides[row]!.value = event.target.value))}
-            />
-            <datalist id={listId}>{parameter && !isBooleanParameter(parameter) && gridValues(parameter).map((value) => <option key={value} value={value} />)}</datalist>
-          </>
+        {(props) => {
+          const setValue = (value: string | boolean) => edit((d) => void (d.variants[index]!.overrides[row]!.value = value))
+          if (parameter !== undefined && isBooleanParameter(parameter)) {
+            return (
+              <select {...props} value={String(override.value)} onChange={(event) => setValue(event.target.value === 'true')}>
+                <option value="false">false</option>
+                <option value="true">true</option>
+              </select>
+            )
+          }
+          if (parameter !== undefined && isChoiceParameter(parameter)) {
+            return (
+              <select {...props} value={String(override.value)} onChange={(event) => setValue(event.target.value)}>
+                {parameter.values.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            )
+          }
+          const suggestions = parameter === undefined ? [] : isListParameter(parameter) ? suggestedLists(parameter) : isNumericParameter(parameter) ? gridValues(parameter) : []
+          return (
+            <>
+              <input
+                {...props}
+                type="text"
+                inputMode={parameter !== undefined && isListParameter(parameter) ? 'text' : 'decimal'}
+                autoComplete="off"
+                spellCheck={false}
+                list={listId}
+                value={String(override.value)}
+                onChange={(event) => setValue(event.target.value)}
+              />
+              <datalist id={listId}>
+                {suggestions.map((value) => (
+                  <option key={value} value={value} />
+                ))}
+              </datalist>
+            </>
           )
-        }
+        }}
       </Field>
       <button
         type="button"

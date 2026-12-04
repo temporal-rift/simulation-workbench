@@ -94,7 +94,7 @@ public class RunCatalogQueryHandler implements RunCatalog {
                 result.endReason(),
                 result.winners().stream().map(Winner::seatIndex).toList(),
                 result.finalScores().stream()
-                        .map(score -> new RunCase.Score(score.seatIndex(), score.score()))
+                        .map(score -> new RunCase.Score(score.seatIndex(), score.score(), score.matchPoints()))
                         .toList(),
                 result.eras(),
                 result.rounds(),

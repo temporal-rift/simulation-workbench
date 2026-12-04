@@ -163,7 +163,7 @@ describe('variant overrides', () => {
   const withOverrides = () => {
     const draft = manifestToDraft(manifest())
     draft.variants[1]!.parameterSpaceVersion = 1
-    draft.variants[1]!.overrides = [{ key: threshold, value: '22' }]
+    draft.variants[1]!.overrides = [{ key: threshold, kind: 'number', value: '22' }]
     return draft
   }
 
@@ -184,7 +184,7 @@ describe('variant overrides', () => {
 
   it('reports a value that is not a number, and rules the service has not answered, on the rows they belong to', () => {
     const draft = withOverrides()
-    draft.variants[1]!.overrides.push({ key: 'game.rules.probability.push-shift.II', value: '' })
+    draft.variants[1]!.overrides.push({ key: 'game.rules.probability.push-shift.II', kind: 'number', value: '' })
 
     expect(localProblems(draft, laneBundles(), [undefined, undefined])).toEqual({
       'variants[1].overrides.game.rules.probability.push-shift.II': 'Enter a number.',
@@ -195,7 +195,7 @@ describe('variant overrides', () => {
 
   it('sends a switch as the boolean it is set to and finds nothing to correct in it', () => {
     const draft = withOverrides()
-    draft.variants[1]!.overrides = [{ key: switchKey, value: false }]
+    draft.variants[1]!.overrides = [{ key: switchKey, kind: 'switch', value: false }]
 
     expect(draftToManifest(draft, [undefined, 'f'.repeat(64)]).variants[1]!.overrides).toEqual({ [switchKey]: false })
     expect(localProblems(draft, laneBundles(), [undefined, 'f'.repeat(64)])).toEqual({})
@@ -208,13 +208,62 @@ describe('variant overrides', () => {
     const copied = manifestToDraft(frozen as StoredExperimentManifest)
 
     expect(copied.variants[1]!.overrides).toEqual([
-      { key: threshold, value: '22' },
-      { key: switchKey, value: true },
+      { key: threshold, kind: 'number', value: '22' },
+      { key: switchKey, kind: 'switch', value: true },
     ])
   })
 
   it('reads a typed value as a number and a switch as itself', () => {
-    expect([overrideValue('22'), overrideValue(' 1.5 '), overrideValue(''), overrideValue('2x'), overrideValue(true), overrideValue(false)]).toEqual([22, 1.5, undefined, undefined, true, false])
+    const number = (value: string) => overrideValue({ kind: 'number', value })
+    const flag = (value: boolean) => overrideValue({ kind: 'switch', value })
+    expect([number('22'), number(' 1.5 '), number(''), number('2x'), flag(true), flag(false)]).toEqual([22, 1.5, undefined, undefined, true, false])
+  })
+
+  it('reads a choice as its name and a typed list as JSON, with null for absent', () => {
+    const list = (value: string) => overrideValue({ kind: 'list', value })
+    expect(overrideValue({ kind: 'choice', value: 'BLOCKS_ERASURE' })).toBe('BLOCKS_ERASURE')
+    expect(overrideValue({ kind: 'choice', value: '' })).toBeUndefined()
+    expect([list('[3, 1, 0]'), list('["A","B"]'), list('null'), list('[2,'), list('[true]'), list('[[1]]'), list('2')]).toEqual([
+      [3, 1, 0],
+      ['A', 'B'],
+      null,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ])
+  })
+
+  it('sends a choice and a list as the values they are and reports a list that is not one', () => {
+    const draft = withOverrides()
+    draft.variants[1]!.overrides = [
+      { key: 'game.rules.tapestry.protection', kind: 'choice', value: 'BLOCKS_ERASURE' },
+      { key: 'game.rules.standings.awards', kind: 'list', value: '[3, 1, 0]' },
+      { key: 'game.rules.scoring.exclusive-credit-groups.eraser-credit', kind: 'list', value: 'null' },
+    ]
+
+    expect(draftToManifest(draft, [undefined, 'f'.repeat(64)]).variants[1]!.overrides).toEqual({
+      'game.rules.tapestry.protection': 'BLOCKS_ERASURE',
+      'game.rules.standings.awards': [3, 1, 0],
+      'game.rules.scoring.exclusive-credit-groups.eraser-credit': null,
+    })
+    draft.variants[1]!.overrides[1]!.value = '[3, 1'
+    expect(localProblems(draft, laneBundles(), [undefined, 'f'.repeat(64)])).toEqual({
+      'variants[1].overrides.game.rules.standings.awards': 'Enter a list such as [2, 1], or null.',
+    })
+  })
+
+  it('keeps the kind of every value of a frozen variant when the draft is copied from it', () => {
+    const frozen = draftToManifest(withOverrides(), [undefined, 'f'.repeat(64)])
+    frozen.variants[1]!.overrides = { mode: 'ABSORBS', awards: [2, 1], group: null }
+
+    const copied = manifestToDraft(frozen as StoredExperimentManifest)
+
+    expect(copied.variants[1]!.overrides).toEqual([
+      { key: 'mode', kind: 'choice', value: 'ABSORBS' },
+      { key: 'awards', kind: 'list', value: '[2,1]' },
+      { key: 'group', kind: 'list', value: 'null' },
+    ])
   })
 
   it('round-trips the overrides of a frozen variant', () => {

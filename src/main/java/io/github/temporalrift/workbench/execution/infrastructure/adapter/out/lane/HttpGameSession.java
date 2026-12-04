@@ -39,6 +39,7 @@ import io.github.temporalrift.workbench.policy.domain.port.out.ParticipantGatewa
 import io.github.temporalrift.workbench.shared.execution.FailureCode;
 import io.github.temporalrift.workbench.shared.game.EndReason;
 import io.github.temporalrift.workbench.shared.game.Faction;
+import io.github.temporalrift.workbench.shared.game.MatchPoints;
 
 /**
  * A real game observed and driven through participant operations and the services' execution barriers.
@@ -349,8 +350,15 @@ public class HttpGameSession implements GameSession {
 
     private List<FinalScore> finalScores(GameResult result) {
         return result.getFinalScores().stream()
-                .map(score ->
-                        new FinalScore(seatOf(score.getPlayerId()), factionOf(score.getPlayerId()), score.getScore()))
+                .map(score -> new FinalScore(
+                        seatOf(score.getPlayerId()),
+                        factionOf(score.getPlayerId()),
+                        score.getScore(),
+                        score.getMatchPoints() == null
+                                ? null
+                                : new MatchPoints(
+                                        score.getMatchPoints().getNumerator(),
+                                        score.getMatchPoints().getDenominator())))
                 .sorted(Comparator.comparingInt(FinalScore::seatIndex))
                 .toList();
     }

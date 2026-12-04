@@ -128,7 +128,8 @@ public class RunSourceAdapter implements RunSource {
                 result.rounds(),
                 result.decisions(),
                 paths,
-                conditions);
+                conditions,
+                result.finalScores().stream().anyMatch(score -> score.matchPoints() != null));
     }
 
     private GameRecord gameRecord(AnalyzedCase analyzedCase, CaseEvidence evidence) {
@@ -264,7 +265,11 @@ public class RunSourceAdapter implements RunSource {
                                 seats,
                                 update.playerId(),
                                 seat -> new GameEvent.ScoreRecorded(
-                                        seat, updated.eraNumber(), update.reason(), update.pointsDelta())));
+                                        seat,
+                                        updated.eraNumber(),
+                                        update.reason(),
+                                        update.pointsDelta(),
+                                        update.suppressedBy())));
             }
             case TimelineEvents.PARADOX_DETECTED_EVENT_TYPE -> {
                 var detected = read(event, ParadoxDetectedPayload.class);

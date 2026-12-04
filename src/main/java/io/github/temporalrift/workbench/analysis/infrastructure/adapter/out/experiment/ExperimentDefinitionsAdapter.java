@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import io.github.temporalrift.workbench.analysis.domain.comparison.ExperimentDefinition;
 import io.github.temporalrift.workbench.analysis.domain.port.out.ExperimentDefinitions;
@@ -30,6 +32,20 @@ public class ExperimentDefinitionsAdapter implements ExperimentDefinitions {
     public Optional<FrozenExperiment> find(UUID experimentId) {
         return catalog.bounds(experimentId)
                 .map(bounds -> new FrozenExperiment(bounds.manifestDigest(), definition(bounds.manifest())));
+    }
+
+    @Override
+    public Set<String> placementVariants(UUID experimentId, Set<String> variantLabels) {
+        return variantLabels.stream()
+                .filter(label -> placement(experimentId, label))
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    private boolean placement(UUID experimentId, String label) {
+        return catalog.variantRules(experimentId, label)
+                .map(rules -> rules.properties().get("game.rules.standings.format"))
+                .map(value -> "ERA_PLACEMENT".equals(value.asText()))
+                .orElse(false);
     }
 
     private static ExperimentDefinition definition(FrozenManifest manifest) {

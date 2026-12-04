@@ -108,6 +108,8 @@ public class CampaignExperimentsAdapter implements CampaignExperiments {
             case ExperimentFactory.NumberAxis(var key, var min, var max, var step, var baseline) ->
                 new ParameterGrid.NumberAxis(key, min, max, step, baseline);
             case ExperimentFactory.BooleanAxis(var key, var baseline) -> new ParameterGrid.FlagAxis(key, baseline);
+            case ExperimentFactory.ChoiceAxis(var key, var values, var baseline) ->
+                new ParameterGrid.ChoiceAxis(key, values, baseline);
         };
     }
 

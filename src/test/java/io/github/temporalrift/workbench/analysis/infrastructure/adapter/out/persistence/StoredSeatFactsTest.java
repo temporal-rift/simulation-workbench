@@ -53,7 +53,8 @@ class StoredSeatFactsTest {
                 2,
                 Set.of(WinPath.SCORE_THRESHOLD, WinPath.FACTION_OBJECTIVE),
                 Map.of("SECRET_OUTCOME_WON", 2, "PARADOX_CASCADE_PENALTY", 1),
-                1);
+                1,
+                Map.of("SECRET_OUTCOME_WON", 1));
 
         var read =
                 json.read(json.write(SeatDocument.of(seat)), SeatDocument.class).facts();

@@ -27,6 +27,7 @@ import io.github.temporalrift.workbench.shared.execution.CaseState;
 import io.github.temporalrift.workbench.shared.execution.FailureCode;
 import io.github.temporalrift.workbench.shared.game.EndReason;
 import io.github.temporalrift.workbench.shared.game.Faction;
+import io.github.temporalrift.workbench.shared.game.MatchPoints;
 
 class RunApiMapperTest {
 
@@ -78,11 +79,31 @@ class RunApiMapperTest {
         assertThat(api.getState().name()).isEqualTo("SUCCEEDED");
         assertThat(api.getResult().getEndReason().name()).isEqualTo("ALL_PLAYERS_ABANDONED");
         assertThat(api.getResult().getWinners()).isEmpty();
-        assertThat(api.getResult().getFinalScores()).hasSize(3);
+        assertThat(api.getResult().getFinalScores())
+                .hasSize(3)
+                .allSatisfy(score -> assertThat(score.getMatchPoints()).isNull());
         assertThat(api.getAttempts()).singleElement().satisfies(attempt -> {
             assertThat(attempt.getState().name()).isEqualTo("SUCCEEDED");
             assertThat(attempt.getFailure()).isNull();
         });
+    }
+
+    @Test
+    void placementResultsExposeTheExactMatchPointFraction() {
+        var result = new CaseResult(
+                EndReason.TIMELINE_STABILIZED,
+                List.of(new Winner(0, Faction.ERASERS, null)),
+                List.of(new FinalScore(0, Faction.ERASERS, 4, new MatchPoints(5, 2))),
+                2,
+                4,
+                9,
+                "a".repeat(64));
+
+        var api = RunApiMapper.toApi(caseView(CaseState.SUCCEEDED, result, successfulAttempt()));
+        var points = api.getResult().getFinalScores().getFirst().getMatchPoints();
+
+        assertThat(points.getNumerator()).isEqualTo(5);
+        assertThat(points.getDenominator()).isEqualTo(2);
     }
 
     @Test

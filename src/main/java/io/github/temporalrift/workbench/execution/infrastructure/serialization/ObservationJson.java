@@ -23,6 +23,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.PublicBand;
 import io.github.temporalrift.workbench.policy.domain.observation.StandingsFormat;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
 import io.github.temporalrift.workbench.policy.domain.observation.TapestryProtection;
+import io.github.temporalrift.workbench.shared.game.MatchPoints;
 
 /**
  * The canonical JSON text of what a seat observed. Keys are sorted, so equal observations have equal text
@@ -144,10 +145,19 @@ public final class ObservationJson {
         List<UUID> confirmedEventIds();
     }
 
-    /** Derived from {@code own} and {@code others}; never written. */
+    /**
+     * Scores under total standings keep the text they had before match points existed; {@code leads} is derived and
+     * never written.
+     */
     private interface DerivedScores {
         @JsonIgnore
         boolean leads();
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        MatchPoints ownMatchPoints();
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        List<MatchPoints> othersMatchPoints();
     }
 
     /** Rules that do not say the chain length or the collapse limit keep their earlier text. */

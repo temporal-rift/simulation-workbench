@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "parameters": [
     {
       "key": "game.rules.win-score-threshold",
@@ -319,7 +319,7 @@
       ],
       "baseline": 3,
       "min": 2,
-      "max": 4,
+      "max": 5,
       "step": 1
     },
     {
@@ -328,7 +328,7 @@
         "game-service"
       ],
       "baseline": 2,
-      "min": 1,
+      "min": 0,
       "max": 3,
       "step": 1
     },
@@ -388,8 +388,8 @@
         "game-service"
       ],
       "baseline": 1,
-      "min": 1,
-      "max": 3,
+      "min": 0,
+      "max": 4,
       "step": 1
     },
     {
@@ -730,6 +730,118 @@
         "game-service"
       ],
       "baseline": true
+    },
+    {
+      "key": "game.rules.standings.format",
+      "type": "CHOICE",
+      "services": [
+        "game-service"
+      ],
+      "baseline": "TOTAL",
+      "values": [
+        "TOTAL",
+        "ERA_PLACEMENT"
+      ]
+    },
+    {
+      "key": "game.rules.standings.awards",
+      "type": "LIST",
+      "services": [
+        "game-service"
+      ],
+      "baseline": [
+        2,
+        1
+      ],
+      "optional": false,
+      "rule": {
+        "kind": "NON_INCREASING_INTEGERS",
+        "minLength": 1,
+        "maxLength": 4,
+        "firstMin": 1,
+        "firstMax": 4,
+        "min": 0
+      }
+    },
+    {
+      "key": "game.rules.scoring.exclusive-credit-groups.eraser-credit",
+      "type": "LIST",
+      "services": [
+        "game-service"
+      ],
+      "baseline": null,
+      "optional": true,
+      "rule": {
+        "kind": "ALLOWED_LISTS",
+        "lists": [
+          [
+            "ANNIHILATED_OUTCOME",
+            "CORRUPTED_OPPONENT_CARD",
+            "ANNIHILATION_WASTED"
+          ]
+        ]
+      }
+    },
+    {
+      "key": "game.rules.scoring.mimic-requires-copied-transfer",
+      "type": "BOOLEAN",
+      "services": [
+        "game-service"
+      ],
+      "baseline": false
+    },
+    {
+      "key": "game.rules.scoring.score-deltas.DECLARED_OUTCOME_VOIDED",
+      "services": [
+        "game-service"
+      ],
+      "baseline": 0,
+      "min": 0,
+      "max": 3,
+      "step": 1
+    },
+    {
+      "key": "game.rules.scoring.score-deltas.SECRET_OUTCOME_VOIDED",
+      "services": [
+        "game-service"
+      ],
+      "baseline": 0,
+      "min": 0,
+      "max": 3,
+      "step": 1
+    },
+    {
+      "key": "game.rules.scoring.score-deltas.WRITTEN_OUTCOME_VOIDED",
+      "services": [
+        "game-service"
+      ],
+      "baseline": 0,
+      "min": 0,
+      "max": 3,
+      "step": 1
+    },
+    {
+      "key": "game.rules.scoring.score-deltas.CHAIN_LINK_VOIDED",
+      "services": [
+        "game-service"
+      ],
+      "baseline": 0,
+      "min": 0,
+      "max": 3,
+      "step": 1
+    },
+    {
+      "key": "game.rules.tapestry.protection",
+      "type": "CHOICE",
+      "services": [
+        "timeline-service"
+      ],
+      "baseline": "CONFLICT_STANDS",
+      "values": [
+        "CONFLICT_STANDS",
+        "ABSORBS",
+        "BLOCKS_ERASURE"
+      ]
     }
   ],
   "derived": [

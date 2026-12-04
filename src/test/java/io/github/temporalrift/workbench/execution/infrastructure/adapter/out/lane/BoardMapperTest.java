@@ -14,6 +14,7 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.CardGrade;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.CardType;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ChainState;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.MatchPoints;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerInGame;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PublicBandEvent;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PublicBandOutcome;
@@ -129,6 +130,32 @@ class BoardMapperTest {
         assertThat(scores.others()).isNotEmpty().containsOnly(9);
         assertThat(scores.leads()).isTrue();
         assertThat(state.getPlayers()).extracting(PlayerInGame::getScore).containsOnly(9);
+        assertThat(scores.ownMatchPoints()).isNull();
+        assertThat(scores.othersMatchPoints()).isNull();
+    }
+
+    @Test
+    void underEraPlacementEverySeatsMatchPointsReachTheBoardBesideItsTotal() {
+        var state = ProjectionStates.actionRound(2, 2, List.of());
+        state.setMyScore(12);
+        state.getPlayers().forEach(player -> {
+            player.setScore(ProjectionStates.ME.equals(player.getPlayerId()) ? 12 : 9);
+            player.setMatchPoints(
+                    ProjectionStates.ME.equals(player.getPlayerId()) ? new MatchPoints(2, 1) : new MatchPoints(5, 2));
+        });
+
+        var scores = ObservationMapper.owed(SEAT, ProjectionStates.ME, state)
+                .orElseThrow()
+                .observation()
+                .board()
+                .scores();
+
+        assertThat(scores.ownMatchPoints())
+                .isEqualTo(new io.github.temporalrift.workbench.shared.game.MatchPoints(2, 1));
+        assertThat(scores.othersMatchPoints())
+                .containsOnly(new io.github.temporalrift.workbench.shared.game.MatchPoints(5, 2));
+        assertThat(scores.leads(true)).isTrue();
+        assertThat(scores.leads(false)).isFalse();
     }
 
     @Test

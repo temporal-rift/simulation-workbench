@@ -22,12 +22,14 @@ import io.github.temporalrift.workbench.policy.domain.observation.HandCard;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableCard;
 import io.github.temporalrift.workbench.policy.domain.observation.PublicBand;
+import io.github.temporalrift.workbench.policy.domain.observation.StandingsFormat;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
 import io.github.temporalrift.workbench.policy.domain.observation.TapestryProtection;
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
 import io.github.temporalrift.workbench.shared.game.CardGrade;
 import io.github.temporalrift.workbench.shared.game.CardType;
 import io.github.temporalrift.workbench.shared.game.Faction;
+import io.github.temporalrift.workbench.shared.game.MatchPoints;
 import io.github.temporalrift.workbench.shared.game.SpecialAction;
 import io.github.temporalrift.workbench.shared.text.Sha256;
 import io.github.temporalrift.workbench.shared.window.WindowKind;
@@ -39,13 +41,14 @@ import io.github.temporalrift.workbench.shared.window.WindowKind;
  *
  * <p>The corpus covers every faction in every window kind, three action rounds, and the board situations the bots
  * react to: an empty board, a public chain with a pending link, a stalled event with another seat's declaration, and
- * open paradoxes with a Detonate offered for a leading and a trailing seat. Adding a situation changes the corpus size
+ * open paradoxes with a Detonate offered for a leading and a trailing seat, by total and, under era placement, by
+ * match points. Adding a situation changes the corpus size
  * and so every recorded hash: add situations only together with new behavior, and re-record all three.
  */
 final class PinnedDecisions {
 
     /** The number of observations in the corpus, so it cannot change without notice. */
-    static final int OBSERVATIONS = 110;
+    static final int OBSERVATIONS = 120;
 
     static final int SEEDS = 16;
 
@@ -63,8 +66,20 @@ final class PinnedDecisions {
 
     /** A short digest of the decisions the policy takes over the whole corpus. */
     static String hashOf(BotPolicy policy) {
+        return hashOf(policy, corpus());
+    }
+
+    /** The same digest over the corpus without the era-placement boards: what the bots decide under total standings. */
+    static String totalStandingsHashOf(BotPolicy policy) {
+        return hashOf(
+                policy,
+                corpus().stream()
+                        .filter(observation -> observation.tableRules().standings() != StandingsFormat.ERA_PLACEMENT)
+                        .toList());
+    }
+
+    private static String hashOf(BotPolicy policy, List<EntitledObservation> corpus) {
         var lines = new ArrayList<String>();
-        var corpus = corpus();
         for (var index = 0; index < corpus.size(); index++) {
             var observation = corpus.get(index);
             for (var seed = 0; seed < SEEDS; seed++) {
@@ -93,6 +108,8 @@ final class PinnedDecisions {
             corpus.add(paradox(faction, 3, true));
             corpus.add(paradox(faction, 2, false));
             corpus.add(paradox(faction, 3, false));
+            corpus.add(placedParadox(faction, true));
+            corpus.add(placedParadox(faction, false));
         }
         return corpus;
     }
@@ -197,5 +214,37 @@ final class PinnedDecisions {
         var affected = List.of(event(EVENT_2, false, 50, 30, 20));
         return new EntitledObservation(0, faction, affected, PolicyFixtures.players(), window, board)
                 .withRules(new TableRules(true, 0, -1, -2, TapestryProtection.CONFLICT_STANDS, 4, 3));
+    }
+
+    /**
+     * The same open paradox one cascade from collapse under era placement, for a seat whose total leads while its match
+     * points trail, or whose match points lead while its total trails.
+     */
+    private static EntitledObservation placedParadox(Faction faction, boolean leadsByTotal) {
+        var scores = leadsByTotal
+                ? new Board.Scores(12, List.of(9), new MatchPoints(2, 1), List.of(new MatchPoints(5, 2)))
+                : new Board.Scores(9, List.of(12), new MatchPoints(5, 2), List.of(new MatchPoints(2, 1)));
+        var board = new Board(
+                List.of(),
+                null,
+                List.of(),
+                new Board.ChainView(Board.ChainStatus.ACTIVE, 1),
+                List.of(new Board.OpenParadox(Board.ParadoxKind.CHAIN_CONFLICT, EVENT_2, List.of())),
+                List.of(EVENT_1, EVENT_3),
+                scores);
+        var window = new DecisionWindow.ParadoxResolution(1, List.of(DETONATE, STABILIZE));
+        var affected = List.of(event(EVENT_2, false, 50, 30, 20));
+        return new EntitledObservation(0, faction, affected, PolicyFixtures.players(), window, board)
+                .withRules(new TableRules(
+                        true,
+                        0,
+                        -1,
+                        -2,
+                        null,
+                        4,
+                        3,
+                        TapestryProtection.CONFLICT_STANDS,
+                        true,
+                        StandingsFormat.ERA_PLACEMENT));
     }
 }

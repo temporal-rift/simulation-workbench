@@ -26,8 +26,8 @@ public final class BaselinePolicies {
      */
     static final String RANDOM_REVISION = "1";
 
-    static final String FACTION_GREEDY_REVISION = "1";
-    static final String FACTION_SPREAD_REVISION = "1";
+    static final String FACTION_GREEDY_REVISION = "2";
+    static final String FACTION_SPREAD_REVISION = "2";
 
     public static final PolicyBundle RANDOM = bundle(
             RANDOM_ID,
