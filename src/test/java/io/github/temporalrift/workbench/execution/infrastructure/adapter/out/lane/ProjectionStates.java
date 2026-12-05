@@ -50,7 +50,6 @@ final class ProjectionStates {
         var state = new PlayerGameStateResponse(
                 GAME,
                 era,
-                20,
                 phase,
                 new ArrayList<>(),
                 0,
