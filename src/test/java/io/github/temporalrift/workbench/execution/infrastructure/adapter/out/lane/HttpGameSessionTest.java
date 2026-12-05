@@ -574,6 +574,9 @@ class HttpGameSessionTest {
             scores.get(1).setMatchPoints(new MatchPoints(2, 1));
             scores.get(2).setMatchPoints(new MatchPoints(0, 1));
         });
+        var other = states.get(1).getResult();
+        other.getFinalScores().getFirst().setMatchPoints(new MatchPoints(10, 4));
+        other.setFinalScores(other.getFinalScores().reversed());
         when(scoring.getScores(GAME)).thenReturn(ResponseEntity.ok(scores(30, 20, 10)));
 
         var ending = session.ending().orElseThrow();
