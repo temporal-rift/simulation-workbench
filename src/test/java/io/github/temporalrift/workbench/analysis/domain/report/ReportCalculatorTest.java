@@ -183,10 +183,12 @@ class ReportCalculatorTest {
 
         assertThat(report().cohorts().getFirst().metrics())
                 .extracting(Metric::name)
+                .isNotEmpty()
                 .doesNotContain(control, difference);
         var older = ReportCalculator.report(RUN, DIGEST, new AnalysisVersion("6", 1L), cases, facts, Set.of("base"));
         assertThat(older.cohorts().getFirst().metrics())
                 .extracting(Metric::name)
+                .isNotEmpty()
                 .doesNotContain(control, difference);
     }
 

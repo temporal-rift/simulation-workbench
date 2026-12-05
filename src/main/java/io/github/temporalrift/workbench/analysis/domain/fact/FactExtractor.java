@@ -1,6 +1,7 @@
 package io.github.temporalrift.workbench.analysis.domain.fact;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -182,16 +183,18 @@ public final class FactExtractor {
             var wins = 0;
             var misses = 0;
             for (var event : events) {
-                if (event instanceof GameEvent.ScoreRecorded score && score.seat() == seat) {
-                    byReason.merge(score.reason(), score.delta(), Integer::sum);
-                    // One era's reasons for a seat arrive joined by commas, so every listed reason settles a bet.
-                    for (var reason : score.reason().split(",")) {
-                        if (score.suppressedBy() != null) {
-                            add(suppressed, reason);
-                        }
-                        wins += WINS.contains(reason) ? 1 : 0;
-                        misses += MISSES.contains(reason) ? 1 : 0;
-                    }
+                if (!(event instanceof GameEvent.ScoreRecorded score) || score.seat() != seat) {
+                    continue;
+                }
+                byReason.merge(score.reason(), score.delta(), Integer::sum);
+                // One era's reasons for a seat can arrive joined by commas.
+                var reasons = score.reason().split(",");
+                if (score.suppressedBy() != null) {
+                    Arrays.stream(reasons).forEach(reason -> add(suppressed, reason));
+                }
+                for (var reason : reasons) {
+                    wins += WINS.contains(reason) ? 1 : 0;
+                    misses += MISSES.contains(reason) ? 1 : 0;
                 }
             }
             return new SeatScores(byReason, wins, misses, suppressed);

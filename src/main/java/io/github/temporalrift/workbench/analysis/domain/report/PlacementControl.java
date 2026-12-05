@@ -43,7 +43,8 @@ final class PlacementControl {
                             seeds.size(),
                             RESAMPLES,
                             () -> SplitMix64.seededBy("report-placement-control", analysis.seedText(), key.text()))
-                    .forEach((resample, plan) -> standings.values().forEach(tally -> tally.record(resample, plan)));
+                    .forEach((resample, plan) ->
+                            standings.values().forEach(tally -> tally.recordReplicate(resample, plan)));
         }
         var result = new ArrayList<Metric>();
         standings.forEach((faction, tally) -> {
@@ -70,9 +71,10 @@ final class PlacementControl {
     private static Metric metric(String name, Faction faction, BlockSeries series, double[] replicates) {
         var denominator = series.totalDenominator();
         var numerator = (double) series.totalNumerator() / SHARE_UNITS;
-        var status = denominator == 0
-                ? MetricStatus.NO_DATA
-                : replicates == null ? MetricStatus.INSUFFICIENT_SAMPLE : MetricStatus.AVAILABLE;
+        var status = MetricStatus.NO_DATA;
+        if (denominator != 0) {
+            status = replicates == null ? MetricStatus.INSUFFICIENT_SAMPLE : MetricStatus.AVAILABLE;
+        }
         var interval = replicates == null
                 ? null
                 : BlockBootstrap.interval(replicates)
@@ -120,7 +122,7 @@ final class PlacementControl {
             }
         }
 
-        private void record(int resample, int[] plan) {
+        private void recordReplicate(int resample, int[] plan) {
             if (controlReplicates != null) {
                 controlReplicates[resample] = control.ratio(plan) / SHARE_UNITS;
                 differenceReplicates[resample] = difference.ratio(plan) / SHARE_UNITS;

@@ -44,7 +44,8 @@ class ParameterGridTest {
         assertThat(axis.baselineIndex()).isZero();
         assertThat(axis.valueAt(2)).isEqualTo(new ParameterValue.Choice("BLOCKS_ERASURE"));
         assertThatThrownBy(() -> axis.valueAt(3)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new ParameterGrid.ChoiceAxis("d.mode", List.of("A", "B"), "C"))
+        var available = List.of("A", "B");
+        assertThatThrownBy(() -> new ParameterGrid.ChoiceAxis("d.mode", available, "C"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

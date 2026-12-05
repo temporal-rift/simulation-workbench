@@ -113,25 +113,24 @@ public class ConfiguredParameterSpaces implements ParameterSpaces {
     private static Parameter parameter(JsonNode node) {
         var key = node.get("key").asString();
         var services = strings(node.get("services"));
+        var baseline = node.get("baseline");
         var type = node.has("type") ? node.get("type").asString() : "NUMBER";
         return switch (type) {
             case "NUMBER" ->
                 new NumberParameter(
                         key,
                         services,
-                        node.get("baseline").decimalValue(),
+                        baseline.decimalValue(),
                         node.get("min").decimalValue(),
                         node.get("max").decimalValue(),
                         node.get("step").decimalValue());
-            case "BOOLEAN" ->
-                new BooleanParameter(key, services, node.get("baseline").asBoolean());
-            case "CHOICE" ->
-                new ChoiceParameter(key, services, node.get("baseline").asString(), strings(node.get("values")));
+            case "BOOLEAN" -> new BooleanParameter(key, services, baseline.asBoolean());
+            case "CHOICE" -> new ChoiceParameter(key, services, baseline.asString(), strings(node.get("values")));
             case "LIST" ->
                 new ListParameter(
                         key,
                         services,
-                        ParameterValue.of(node.get("baseline")),
+                        ParameterValue.of(baseline),
                         node.path("optional").asBoolean(false),
                         rule(key, node.get("rule")));
             default -> throw new IllegalArgumentException(key + " has an unknown type " + type);

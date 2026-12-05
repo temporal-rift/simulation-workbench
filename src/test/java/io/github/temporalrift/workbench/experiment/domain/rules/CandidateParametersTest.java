@@ -163,7 +163,7 @@ class CandidateParametersTest {
 
         var materialized = materialize(ERASER_CREDIT, LADDER);
 
-        assertThat(materialized.rules().properties().get(ERASER_CREDIT)).isEqualTo(JSON.readTree(LADDER));
+        assertThat(materialized.rules().properties()).containsEntry(ERASER_CREDIT, JSON.readTree(LADDER));
     }
 
     @Test

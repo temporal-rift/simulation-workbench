@@ -41,9 +41,10 @@ class ScoringCandidateDocumentTest {
 
         assertThat(candidate.value("game.rules.standings.format"))
                 .isEqualTo(new ParameterValue.Choice("ERA_PLACEMENT"));
-        assertThat(candidate.properties().get("game.rules.standings.awards")).isEqualTo(JSON.readTree("[2,1]"));
-        assertThat(candidate.properties().get("game.rules.scoring.exclusive-credit-groups.eraser-credit"))
-                .isEqualTo(
+        assertThat(candidate.properties())
+                .containsEntry("game.rules.standings.awards", JSON.readTree("[2,1]"))
+                .containsEntry(
+                        "game.rules.scoring.exclusive-credit-groups.eraser-credit",
                         JSON.readTree("[\"ANNIHILATED_OUTCOME\",\"CORRUPTED_OPPONENT_CARD\",\"ANNIHILATION_WASTED\"]"));
         assertThat(candidate.flag("game.rules.scoring.mimic-requires-copied-transfer"))
                 .contains(true);

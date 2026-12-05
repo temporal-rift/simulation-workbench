@@ -41,9 +41,11 @@ class BoardScoresTest {
     @Test
     void matchPointsAreKnownForEverySeatOrForNone() {
         var known = List.of(MatchPoints.ZERO);
-        assertThatThrownBy(() -> new Board.Scores(1, List.of(2), MatchPoints.ZERO, null))
+        var oneOpponent = List.of(2);
+        var twoOpponents = List.of(2, 3);
+        assertThatThrownBy(() -> new Board.Scores(1, oneOpponent, MatchPoints.ZERO, null))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Board.Scores(1, List.of(2, 3), MatchPoints.ZERO, known))
+        assertThatThrownBy(() -> new Board.Scores(1, twoOpponents, MatchPoints.ZERO, known))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }
