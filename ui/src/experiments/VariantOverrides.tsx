@@ -1,9 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
 import { useId } from 'react'
 import type { ParameterSpace } from '../api/generated'
+import { useApiClient, variantRulesQuery } from '../api/queries'
 import { Field } from '../components/Field'
 import { errorAt, overridePath, type DraftOverride, type DraftVariant, type FieldErrors } from './draft'
 import type { EditDraft } from './ExperimentForm'
-import { describeParameter, gridValues, initialOverride, isBooleanParameter, isChoiceParameter, isListParameter, isNumericParameter, suggestedLists } from './parameterSpace'
+import { describeParameter, gridValues, initialOverride, isBooleanParameter, isChoiceParameter, isListParameter, isNumericParameter, suggestedLists, withBundleBaselines } from './parameterSpace'
 
 interface Props {
   readonly index: number
@@ -21,7 +23,32 @@ interface Props {
  * typed with the values on its step grid offered, a list is typed as JSON with its allowed lists offered, and a switch
  * or a choice is picked from its values. The service says on the row why a value is refused.
  */
-export function VariantOverrides({ index, variant, space, edit, errors, rulesDigest }: Props) {
+export function VariantOverrides(props: Props) {
+  const { index, variant, space } = props
+  const client = useApiClient()
+  const digest = variant.bundle?.rulesArtifact.digest
+  const baseline = useQuery(variantRulesQuery(client, {
+    rulesArtifact: { digest: digest ?? '' },
+    parameterSpaceVersion: space.version,
+    overrides: {},
+  }, digest !== undefined))
+  if (!baseline.data) {
+    return (
+      <>
+        {baseline.isError ? (
+          <div>
+            <p className="field-error">Could not load the bundle rules for variant {index + 1}.</p>
+            <button type="button" onClick={() => void baseline.refetch()}>Retry loading bundle rules</button>
+          </div>
+        ) : <p className="hint">Loading bundle rules for variant {index + 1}…</p>}
+        {variant.overrides.length > 0 && <OverrideFields {...props} baselineLoaded={false} />}
+      </>
+    )
+  }
+  return <OverrideFields {...props} space={withBundleBaselines(space, baseline.data.rules.properties)} baselineLoaded />
+}
+
+function OverrideFields({ index, variant, space, edit, errors, rulesDigest, baselineLoaded }: Props & { readonly baselineLoaded: boolean }) {
   const used = new Set(variant.overrides.map((override) => override.key))
   const unused = space.parameters.filter((parameter) => !used.has(parameter.key))
   const groupError = errorAt(errors, `variants[${index}].overrides`) ?? errorAt(errors, `variants[${index}].parameterSpaceVersion`)
@@ -50,6 +77,7 @@ export function VariantOverrides({ index, variant, space, edit, errors, rulesDig
             row={row}
             override={override}
             space={space}
+            baselineLoaded={baselineLoaded}
             unused={unused.map((parameter) => parameter.key)}
             edit={edit}
             error={errorAt(errors, overridePath(index, override.key))}
@@ -57,9 +85,11 @@ export function VariantOverrides({ index, variant, space, edit, errors, rulesDig
         ))
       )}
       {groupError && <p className="field-error">{groupError}</p>}
-      <button type="button" onClick={add} disabled={unused.length === 0}>
-        Add override
-      </button>
+      {baselineLoaded && (
+        <button type="button" onClick={add} disabled={unused.length === 0}>
+          Add override
+        </button>
+      )}
       <dl className="facts">
         <div>
           <dt>Rules digest of variant {index + 1}</dt>
@@ -76,11 +106,12 @@ interface RowProps {
   readonly override: DraftOverride
   readonly space: ParameterSpace
   readonly unused: readonly string[]
+  readonly baselineLoaded: boolean
   readonly edit: EditDraft
   readonly error: string | undefined
 }
 
-function OverrideRow({ index, row, override, space, unused, edit, error }: RowProps) {
+function OverrideRow({ index, row, override, space, unused, baselineLoaded, edit, error }: RowProps) {
   const listId = useId()
   const parameter = space.parameters.find((candidate) => candidate.key === override.key)
   const choices = [override.key, ...unused].sort()
@@ -91,6 +122,7 @@ function OverrideRow({ index, row, override, space, unused, edit, error }: RowPr
           <select
             {...props}
             value={override.key}
+            disabled={!baselineLoaded}
             onChange={(event) => {
               const chosen = space.parameters.find((candidate) => candidate.key === event.target.value)
               if (chosen) {
@@ -108,7 +140,7 @@ function OverrideRow({ index, row, override, space, unused, edit, error }: RowPr
           </select>
         )}
       </Field>
-      <Field label={`Value of parameter ${row + 1}`} error={error} hint={parameter ? describeParameter(parameter) : undefined}>
+      <Field label={`Value of parameter ${row + 1}`} error={error} hint={baselineLoaded && parameter ? describeParameter(parameter) : undefined}>
         {(props) => {
           const setValue = (value: string | boolean) => edit((d) => void (d.variants[index]!.overrides[row]!.value = value))
           if (parameter !== undefined && isBooleanParameter(parameter)) {

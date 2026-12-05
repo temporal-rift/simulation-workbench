@@ -354,13 +354,22 @@ public class HttpGameSession implements GameSession {
                         seatOf(score.getPlayerId()),
                         factionOf(score.getPlayerId()),
                         score.getScore(),
-                        score.getMatchPoints() == null
-                                ? null
-                                : new MatchPoints(
-                                        score.getMatchPoints().getNumerator(),
-                                        score.getMatchPoints().getDenominator())))
+                        matchPoints(score)))
                 .sorted(Comparator.comparingInt(FinalScore::seatIndex))
                 .toList();
+    }
+
+    private static MatchPoints matchPoints(
+            io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.FinalScore
+                    score) {
+        var value = score.getMatchPoints();
+        return value == null ? null : new MatchPoints(value.getNumerator(), value.getDenominator());
+    }
+
+    private static Map<UUID, MatchPoints> matchPointsByPlayer(GameResult result) {
+        var points = new HashMap<UUID, MatchPoints>();
+        result.getFinalScores().forEach(score -> points.put(score.getPlayerId(), matchPoints(score)));
+        return points;
     }
 
     private List<Winner> winners(GameResult result) {
@@ -403,7 +412,8 @@ public class HttpGameSession implements GameSession {
     private static boolean sameResult(GameResult a, GameResult b) {
         return a.getEndReason() == b.getEndReason()
                 && winnerFacts(a).equals(winnerFacts(b))
-                && scoresByPlayer(a).equals(scoresByPlayer(b));
+                && scoresByPlayer(a).equals(scoresByPlayer(b))
+                && matchPointsByPlayer(a).equals(matchPointsByPlayer(b));
     }
 
     /** Each winner with its revealed faction and win type, so seats must agree on all three. */

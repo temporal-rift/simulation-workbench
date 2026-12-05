@@ -1,6 +1,7 @@
 import type {
   BooleanParameterDefinition,
   ChoiceParameterDefinition,
+  EffectiveRules,
   ListItem,
   ListParameterDefinition,
   NumberParameterDefinition,
@@ -122,6 +123,32 @@ export function initialOverride(parameter: ParameterDefinition): DraftOverride {
     return { key: parameter.key, kind, value: listText(parameter.baseline) }
   }
   return { key: parameter.key, kind, value: String(parameter.baseline) }
+}
+
+/** Use the bundle's actual values while retaining the space's constraints and choices. */
+export function withBundleBaselines(space: ParameterSpace, properties: EffectiveRules['properties']): ParameterSpace {
+  const parameters = space.parameters.flatMap((parameter): ParameterDefinition[] => {
+    const value = properties[parameter.key]
+    if (isNumericParameter(parameter) && typeof value === 'number') {
+      return [{ ...parameter, baseline: value }]
+    }
+    if (isBooleanParameter(parameter) && typeof value === 'boolean') {
+      return [{ ...parameter, baseline: value }]
+    }
+    if (isChoiceParameter(parameter) && typeof value === 'string') {
+      return [{ ...parameter, baseline: value }]
+    }
+    if (isListParameter(parameter)) {
+      if (value === undefined && parameter.optional) {
+        return [{ ...parameter, baseline: null }]
+      }
+      if (Array.isArray(value) && value.every((item) => typeof item === 'number' || typeof item === 'string')) {
+        return [{ ...parameter, baseline: value }]
+      }
+    }
+    return []
+  })
+  return { ...space, parameters }
 }
 
 /** The newest space the workbench serves, the one a new override is chosen from. */

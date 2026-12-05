@@ -22,6 +22,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 import io.github.temporalrift.workbench.TestSecurityConfig;
 import io.github.temporalrift.workbench.TestcontainersConfiguration;
+import io.github.temporalrift.workbench.analysis.application.port.in.GetRunReportUseCase;
+import io.github.temporalrift.workbench.analysis.domain.report.Metric;
 import io.github.temporalrift.workbench.execution.RunCatalog;
 import io.github.temporalrift.workbench.execution.application.port.in.RunBatchUseCase;
 import io.github.temporalrift.workbench.execution.application.port.in.StartRunUseCase;
@@ -59,6 +61,9 @@ class ScoringCandidateSimulatorIT {
     @Autowired
     private RunCatalog catalog;
 
+    @Autowired
+    private GetRunReportUseCase reports;
+
     @DynamicPropertySource
     static void builds(DynamicPropertyRegistry registry) {
         SimulatorBuilds.declare(registry, 3);
@@ -68,7 +73,7 @@ class ScoringCandidateSimulatorIT {
     }
 
     @Test
-    void everyCandidateArmCompletesWithMatchPointsForEverySeat() {
+    void everyCandidateArmCompletesWithMatchPointsAndAPlacementReport() {
         var play = new SimulatorPlay(createExperiment, startRun, batch, jdbc);
         play.clean();
 
@@ -83,6 +88,25 @@ class ScoringCandidateSimulatorIT {
                     assertThat(played.result().finalScores())
                             .hasSize(3)
                             .allSatisfy(score -> assertThat(score.matchPoints()).isNotNull());
+                });
+        var report = reports.handle(run);
+        assertThat(report.complete()).isTrue();
+        assertThat(report.cohorts())
+                .filteredOn(cohort ->
+                        cohort.key().seatIndex() == null && cohort.key().factionSet() == null)
+                .hasSize(4)
+                .allSatisfy(cohort -> {
+                    assertThat(cohort.eligibleGames()).isEqualTo(3);
+                    assertThat(cohort.metrics())
+                            .filteredOn(metric -> metric.name().equals("faction_control_win_rate"))
+                            .hasSize(3)
+                            .allSatisfy(
+                                    metric -> assertThat(metric.denominator()).isEqualTo(3));
+                    assertThat(cohort.metrics())
+                            .filteredOn(metric -> metric.name().equals("faction_win_rate_difference"))
+                            .hasSize(3)
+                            .extracting(Metric::value)
+                            .doesNotContainNull();
                 });
     }
 

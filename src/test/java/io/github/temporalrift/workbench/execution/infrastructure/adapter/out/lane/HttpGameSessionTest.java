@@ -584,6 +584,17 @@ class HttpGameSessionTest {
                 .containsExactly("5/2", "2/1", "0/1");
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aPlacementEndingWaitsForParticipantsToAgreeOnMatchPoints(boolean missing) {
+        endGame(GameResult.EndReasonEnum.TIMELINE_STABILIZED, List.of(0), 3, 30, 20, 10);
+        states.values()
+                .forEach(state -> state.getResult().getFinalScores().getFirst().setMatchPoints(new MatchPoints(5, 2)));
+        states.get(1).getResult().getFinalScores().getFirst().setMatchPoints(missing ? null : new MatchPoints(2, 1));
+
+        assertThat(session.ending()).isEmpty();
+    }
+
     @Test
     void aWinnerCarriesEveryConditionTheProjectionLists() {
         endGame(GameResult.EndReasonEnum.WIN_CONDITION_MET, List.of(0), 3, 30, 20, 10);

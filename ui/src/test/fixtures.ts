@@ -75,6 +75,7 @@ export function parameterSpace(): ParameterSpace {
       { type: 'NUMBER', key: 'game.rules.probability.push-shift.II', services: ['timeline-service'], baseline: 20, min: 15, max: 25, step: 5 },
       { type: 'NUMBER', key: 'game.rules.probability.amplify-multiplier.II', services: ['timeline-service'], baseline: 2, min: 1.75, max: 2.5, step: 0.25 },
       { type: 'BOOLEAN', key: 'game.rules.scoring.expose-requires-declared-event', services: ['game-service'], baseline: true },
+      { type: 'CHOICE', key: 'game.rules.standings.format', services: ['game-service'], baseline: 'TOTAL', values: ['TOTAL', 'ERA_PLACEMENT'] },
       { type: 'CHOICE', key: 'game.rules.tapestry.protection', services: ['timeline-service'], baseline: 'CONFLICT_STANDS', values: ['CONFLICT_STANDS', 'ABSORBS', 'BLOCKS_ERASURE'] },
       {
         type: 'LIST',

@@ -1,7 +1,9 @@
 package io.github.temporalrift.workbench.experiment.infrastructure.adapter.in.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -141,6 +143,8 @@ class VariantRulesIT {
                         .value("NON_INCREASING_INTEGERS"))
                 .andExpect(jsonPath("$.parameters[?(@.key=='" + awards + "')].rule.firstMax")
                         .value(4))
+                .andExpect(jsonPath("$.parameters[?(@.key=='" + eraserCredit + "')].baseline")
+                        .value(contains(nullValue())))
                 .andExpect(jsonPath("$.parameters[?(@.key=='" + eraserCredit + "')].optional")
                         .value(true))
                 .andExpect(jsonPath("$.parameters[?(@.key=='" + eraserCredit + "')].rule.kind")

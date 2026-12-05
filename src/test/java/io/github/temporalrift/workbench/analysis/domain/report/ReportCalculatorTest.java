@@ -191,6 +191,25 @@ class ReportCalculatorTest {
     }
 
     @Test
+    void pairedResamplingPreservesZeroDifferenceAcrossUnequalBlocks() {
+        succeeded("1", EPW, Set.of(0), List.of(20, 10, 5), List.of());
+        succeeded("2", EPW, Set.of(1), List.of(10, 20, 5), List.of());
+        succeeded("3", EPW, Set.of(2), List.of(10, 5, 20), List.of());
+
+        var placement = Set.of("base");
+        var report = ReportCalculator.report(RUN, DIGEST, AnalysisVersion.CURRENT, cases, facts, placement);
+        var pooled = report.cohorts().getFirst();
+
+        assertThat(metric(pooled, "faction_control_win_rate", Faction.ERASERS).interval())
+                .isEqualTo(new Interval(0, 1));
+        assertThat(metric(pooled, "faction_win_rate_difference", Faction.ERASERS)
+                        .interval())
+                .isEqualTo(new Interval(0, 0));
+        assertThat(ReportCalculator.report(RUN, DIGEST, AnalysisVersion.CURRENT, cases, facts, placement))
+                .isEqualTo(report);
+    }
+
+    @Test
     void aSuppressedReasonStillOccursAndContributesZeroPoints() {
         var reason = "CORRUPTED_OPPONENT_CARD";
         succeeded(
@@ -200,7 +219,7 @@ class ReportCalculatorTest {
                 List.of(3, 0, 0),
                 List.of(
                         new GameEvent.ScoreRecorded(0, 1, "ANNIHILATED_OUTCOME", 3),
-                        new GameEvent.ScoreRecorded(0, 1, reason, 0, "ANNIHILATED_OUTCOME"),
+                        new GameEvent.ScoreRecorded(0, 1, reason + ",ANNIHILATION_WASTED", 0, "ANNIHILATED_OUTCOME"),
                         new GameEvent.ScoreRecorded(0, 2, reason, 2)));
 
         var pooled = report().cohorts().getFirst();
@@ -209,6 +228,13 @@ class ReportCalculatorTest {
                 .filteredOn(metric -> dimensions.equals(metric.dimensions()))
                 .extracting(Metric::numerator)
                 .containsExactly(2.0, 2.0, 1.0);
+        var wasted = Dimensions.of(Faction.ERASERS, "ANNIHILATION_WASTED");
+        assertThat(pooled.metrics())
+                .filteredOn(metric -> metric.name().equals("reason_suppressed_per_era"))
+                .filteredOn(metric -> wasted.equals(metric.dimensions()))
+                .singleElement()
+                .extracting(Metric::numerator)
+                .isEqualTo(1.0);
     }
 
     private RunReport report() {

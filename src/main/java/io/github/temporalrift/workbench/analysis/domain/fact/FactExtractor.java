@@ -184,11 +184,11 @@ public final class FactExtractor {
             for (var event : events) {
                 if (event instanceof GameEvent.ScoreRecorded score && score.seat() == seat) {
                     byReason.merge(score.reason(), score.delta(), Integer::sum);
-                    if (score.suppressedBy() != null) {
-                        add(suppressed, score.reason());
-                    }
                     // One era's reasons for a seat arrive joined by commas, so every listed reason settles a bet.
                     for (var reason : score.reason().split(",")) {
+                        if (score.suppressedBy() != null) {
+                            add(suppressed, reason);
+                        }
                         wins += WINS.contains(reason) ? 1 : 0;
                         misses += MISSES.contains(reason) ? 1 : 0;
                     }

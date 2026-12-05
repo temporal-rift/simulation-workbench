@@ -1,4 +1,4 @@
-import type { Case, Comparison, Experiment, ExperimentManifest, LaneBundle, OverrideValue, Report, Reproduction, ReproductionState, Run, RunEvaluation } from '../api/generated'
+import type { Case, Comparison, Experiment, ExperimentManifest, EffectiveRules, LaneBundle, OverrideValue, Report, Reproduction, ReproductionState, Run, RunEvaluation } from '../api/generated'
 import { isBooleanParameter, isChoiceParameter, isListParameter, isNumericParameter } from '../experiments/parameterSpace'
 import { IDS, REPORT_CSV, SEAT_STEPS, caseDetail, comparison, criterion, eventStep, evaluation, experiment, experimentTemplates, laneBundles, parameterSpace, policyCatalog, preview, report, run } from './fixtures'
 
@@ -48,6 +48,7 @@ export class FakeService {
     evaluation({ variantLabel, criterionVersion, mode })
   /** What the configured lanes serve; empty models a deployment without lanes. */
   laneBundles: LaneBundle[] = laneBundles()
+  bundleRules: Record<string, EffectiveRules['properties']> = {}
   /** The states successive reproduction requests report, the last one repeating. */
   reproductionScript: ReproductionState[] = ['QUEUED', 'MATCH']
   reproductionDivergence: Reproduction['firstDivergence'] = null
@@ -136,6 +137,10 @@ export class FakeService {
         const body = request.body as { rulesArtifact: { digest: string }; parameterSpaceVersion: number; overrides: Record<string, OverrideValue> }
         const space = parameterSpace()
         const baseline = this.laneBundles.find((bundle) => bundle.rulesArtifact.digest === body.rulesArtifact.digest)
+        const properties = {
+          ...Object.fromEntries(space.parameters.flatMap((parameter) => parameter.baseline === null ? [] : [[parameter.key, parameter.baseline]])),
+          ...this.bundleRules[body.rulesArtifact.digest],
+        }
         const changed: Record<string, OverrideValue> = {}
         for (const [key, value] of Object.entries(body.overrides).sort(([a], [b]) => a.localeCompare(b))) {
           const parameter = space.parameters.find((candidate) => candidate.key === key)
@@ -158,12 +163,19 @@ export class FakeService {
           if (isChoiceParameter(parameter) && typeof value === 'string' && !parameter.values.includes(value)) {
             return problem(400, 'INVALID_REQUEST', `${key} must be one of ${parameter.values.join(', ')}: ${value}`, `overrides.${key}`, { reason: 'OUT_OF_RANGE' })
           }
-          if (JSON.stringify(value) !== JSON.stringify(parameter.baseline)) {
+          if (JSON.stringify(value) !== JSON.stringify(properties[key] ?? null)) {
             changed[key] = value
           }
         }
         const effectiveRulesDigest = Object.keys(changed).length === 0 ? (baseline?.effectiveRulesDigest ?? 'a'.repeat(64)) : digestOf(JSON.stringify(changed))
-        return json({ rules: { schemaVersion: 1, properties: changed }, effectiveRulesDigest, overrides: changed })
+        for (const [key, value] of Object.entries(changed)) {
+          if (value === null) {
+            delete properties[key]
+          } else {
+            properties[key] = value
+          }
+        }
+        return json({ rules: { schemaVersion: 1, properties }, effectiveRulesDigest, overrides: changed })
       }),
       post(/^\/api\/v1\/experiment-previews$/, () => json(preview())),
       post(/^\/api\/v1\/experiments$/, (request) =>

@@ -2,7 +2,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ApiProblemError } from '../api/client'
-import type { ExperimentPreview, ExperimentTemplate } from '../api/generated'
+import type { ExperimentManifest, ExperimentPreview, ExperimentTemplate } from '../api/generated'
 import { describeFailure } from '../api/problems'
 import {
   experimentTemplatesQuery,
@@ -125,13 +125,14 @@ export function ExperimentFormPage() {
   }
 
   const preview = useMutation({
-    mutationFn: ({ offset }: { readonly offset: number }) => previewManifest(client, manifest, offset),
-    onSuccess: (data) => {
+    mutationFn: (request: { readonly offset: number; readonly manifest: ExperimentManifest; readonly fingerprint: string }) =>
+      previewManifest(client, request.manifest, request.offset),
+    onSuccess: (data, request) => {
       setSubmission(null)
-      setTaken({ fingerprint: current, preview: data })
+      setTaken({ fingerprint: request.fingerprint, preview: data })
       announce(`Preview ready: ${data.caseCount} cases. Nothing is frozen.`)
     },
-    onError: (error) => setSubmission({ fingerprint: current, error, action: 'preview the matrix' }),
+    onError: (error, request) => setSubmission({ fingerprint: request.fingerprint, error, action: 'preview the matrix' }),
   })
 
   const freeze = useMutation({
@@ -155,8 +156,8 @@ export function ExperimentFormPage() {
     return { ...fromService, ...ruleErrors, ...local }
   }, [problem, ruleErrors, local])
 
-  const upToDate = taken !== null && taken.fingerprint === current
   const hasLocalProblems = Object.keys(local).length > 0
+  const upToDate = !hasLocalProblems && taken !== null && taken.fingerprint === current
   const blockedNow = blocked === current && hasLocalProblems
 
   useEffect(() => {
@@ -180,7 +181,7 @@ export function ExperimentFormPage() {
       return
     }
     setBlocked(null)
-    preview.mutate({ offset })
+    preview.mutate({ offset, manifest, fingerprint: current })
   }
 
   function startFrom(template: ExperimentTemplate) {
@@ -189,12 +190,15 @@ export function ExperimentFormPage() {
   }
 
   function openConfirmation() {
+    if (!upToDate || noLane) {
+      return
+    }
     const scope = freezeScope(current)
     setConfirming({ key: keys.keyFor(scope), scope })
   }
 
   function confirmFreeze() {
-    if (freeze.isPending || confirming === null) {
+    if (freeze.isPending || confirming === null || !upToDate || noLane || confirming.scope !== freezeScope(current)) {
       return
     }
     freeze.mutate(confirming)
