@@ -14,13 +14,19 @@ import tools.jackson.databind.ObjectMapper;
 
 import io.github.temporalrift.workbench.experiment.domain.port.out.ParameterSpaces;
 import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace;
+import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.AllowedLists;
 import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.BooleanParameter;
+import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.ChoiceParameter;
 import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.Constraint;
 import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.Derived;
 import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.HeldFixed;
+import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.ListParameter;
+import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.ListRule;
+import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.NonIncreasingIntegers;
 import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.NumberParameter;
 import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.Parameter;
 import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace.Retired;
+import io.github.temporalrift.workbench.shared.rules.ParameterValue;
 
 /**
  * The one parameter space, read from {@code parameter-spaces/parameter-space.json} on the classpath. Its integer
@@ -107,20 +113,53 @@ public class ConfiguredParameterSpaces implements ParameterSpaces {
     private static Parameter parameter(JsonNode node) {
         var key = node.get("key").asString();
         var services = strings(node.get("services"));
+        var baseline = node.get("baseline");
         var type = node.has("type") ? node.get("type").asString() : "NUMBER";
         return switch (type) {
             case "NUMBER" ->
                 new NumberParameter(
                         key,
                         services,
-                        node.get("baseline").decimalValue(),
+                        baseline.decimalValue(),
                         node.get("min").decimalValue(),
                         node.get("max").decimalValue(),
                         node.get("step").decimalValue());
-            case "BOOLEAN" ->
-                new BooleanParameter(key, services, node.get("baseline").asBoolean());
+            case "BOOLEAN" -> new BooleanParameter(key, services, baseline.asBoolean());
+            case "CHOICE" -> new ChoiceParameter(key, services, baseline.asString(), strings(node.get("values")));
+            case "LIST" ->
+                new ListParameter(
+                        key,
+                        services,
+                        ParameterValue.of(baseline),
+                        node.path("optional").asBoolean(false),
+                        rule(key, node.get("rule")));
             default -> throw new IllegalArgumentException(key + " has an unknown type " + type);
         };
+    }
+
+    private static ListRule rule(String key, JsonNode rule) {
+        var kind = rule.path("kind").asString();
+        return switch (kind) {
+            case "ALLOWED_LISTS" ->
+                new AllowedLists(list(rule, "lists").stream()
+                        .map(ConfiguredParameterSpaces::items)
+                        .toList());
+            case "NON_INCREASING_INTEGERS" ->
+                new NonIncreasingIntegers(
+                        rule.get("minLength").asInt(),
+                        rule.get("maxLength").asInt(),
+                        rule.get("firstMin").asInt(),
+                        rule.get("firstMax").asInt(),
+                        rule.get("min").asInt());
+            default -> throw new IllegalArgumentException(key + " has an unknown list rule " + kind);
+        };
+    }
+
+    private static ParameterValue.Items items(JsonNode array) {
+        if (!(ParameterValue.of(array) instanceof ParameterValue.Items items)) {
+            throw new IllegalArgumentException("an allowed list must be an array: " + array);
+        }
+        return items;
     }
 
     private static List<JsonNode> list(JsonNode document, String field) {

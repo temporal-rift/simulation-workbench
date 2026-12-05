@@ -8,9 +8,9 @@ import java.util.Set;
  */
 public record AnalysisVersion(String version, long seed) {
 
-    public static final AnalysisVersion CURRENT = new AnalysisVersion("6", 1L);
+    public static final AnalysisVersion CURRENT = new AnalysisVersion("7", 1L);
 
-    private static final Set<String> SUPPORTED = Set.of("1", "2", "3", "4", "5", "6");
+    private static final Set<String> SUPPORTED = Set.of("1", "2", "3", "4", "5", "6", "7");
     private static final int FAILURE_SHARE_SINCE = 2;
     private static final String RESAMPLING_KEY = "1";
     private static final int DIAGNOSTICS_SINCE = 3;
@@ -62,8 +62,15 @@ public record AnalysisVersion(String version, long seed) {
         return Integer.parseInt(version) >= REASON_OCCURRENCES_SINCE;
     }
 
+    public boolean reportsPlacementDiagnostics() {
+        return Integer.parseInt(version) >= 7;
+    }
+
     /** The version under which facts are stored: versions that report more need the facts they derive from. */
     public String factsVersion() {
+        if (reportsPlacementDiagnostics()) {
+            return "6";
+        }
         if (reportsReasonOccurrences()) {
             return REASON_OCCURRENCES_FACTS_VERSION;
         }

@@ -104,7 +104,7 @@ class CaseFactsProviderTest {
         provider.factsOf(RUN, cases, new AnalysisVersion("6", 1L));
 
         assertThat(stored).containsOnlyKeys("2", "3", "4", "5");
-        assertThat(AnalysisVersion.CURRENT.factsVersion()).isEqualTo("5");
+        assertThat(AnalysisVersion.CURRENT.factsVersion()).isEqualTo("6");
     }
 
     @Test
@@ -126,8 +126,8 @@ class CaseFactsProviderTest {
         var cases = List.of(succeeded(new UUID(1, 2)));
 
         assertThatIllegalStateException()
-                .isThrownBy(() -> provider.factsOf(RUN, cases, new AnalysisVersion("7", 1L)))
-                .withMessageContaining("Analysis version 7");
+                .isThrownBy(() -> provider.factsOf(RUN, cases, new AnalysisVersion("8", 1L)))
+                .withMessageContaining("Analysis version 8");
         assertThat(stored).isEmpty();
     }
 

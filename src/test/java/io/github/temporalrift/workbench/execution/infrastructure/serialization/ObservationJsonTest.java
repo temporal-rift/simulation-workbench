@@ -28,6 +28,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.TapestryProtec
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
 import io.github.temporalrift.workbench.shared.game.CardType;
 import io.github.temporalrift.workbench.shared.game.Faction;
+import io.github.temporalrift.workbench.shared.game.MatchPoints;
 import io.github.temporalrift.workbench.shared.game.SpecialAction;
 import io.github.temporalrift.workbench.shared.window.WindowKind;
 
@@ -175,7 +176,31 @@ class ObservationJsonTest {
                 .contains("\"maxCascadedParadoxes\":4")
                 .doesNotContain("leads")
                 .doesNotContain("chainLength\"")
-                .doesNotContain("collapseLimit");
+                .doesNotContain("collapseLimit")
+                .doesNotContain("MatchPoints");
+        assertThat(ObservationJson.parse(text)).isEqualTo(observation);
+    }
+
+    @Test
+    void scoresWithMatchPointsReadBackEqual() {
+        var plain = PolicyFixtures.actionRound(Faction.ERASERS);
+        var board = new Board(
+                List.of(),
+                null,
+                List.of(),
+                null,
+                List.of(),
+                List.of(),
+                new Board.Scores(
+                        12, List.of(9, 4), new MatchPoints(2, 1), List.of(new MatchPoints(5, 2), MatchPoints.ZERO)));
+        var observation = new EntitledObservation(
+                0, Faction.ERASERS, plain.events(), plain.otherPlayerIds(), plain.window(), board);
+
+        var text = ObservationJson.of(observation);
+
+        assertThat(text)
+                .contains("\"ownMatchPoints\":{\"denominator\":1,\"numerator\":2}")
+                .contains("\"othersMatchPoints\"");
         assertThat(ObservationJson.parse(text)).isEqualTo(observation);
     }
 

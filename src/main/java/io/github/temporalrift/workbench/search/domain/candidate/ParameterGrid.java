@@ -27,7 +27,7 @@ public record ParameterGrid(List<Axis> axes) {
     }
 
     /** One parameter: its values in order, indexed from 0, and the one the baseline rules carry. */
-    public sealed interface Axis permits NumberAxis, FlagAxis {
+    public sealed interface Axis permits NumberAxis, FlagAxis, ChoiceAxis {
 
         String key();
 
@@ -95,6 +95,35 @@ public record ParameterGrid(List<Axis> axes) {
                 throw new IllegalArgumentException(key + " has no grid index " + index);
             }
             return ParameterValue.of(index == 1);
+        }
+    }
+
+    /** A choice parameter: index {@code i} is the {@code i}-th named value in the listed order. */
+    public record ChoiceAxis(String key, List<String> values, String baseline) implements Axis {
+
+        public ChoiceAxis {
+            values = List.copyOf(values);
+            if (!values.contains(baseline)) {
+                throw new IllegalArgumentException(key + " has a baseline that is not one of its values");
+            }
+        }
+
+        @Override
+        public int highestIndex() {
+            return values.size() - 1;
+        }
+
+        @Override
+        public int baselineIndex() {
+            return values.indexOf(baseline);
+        }
+
+        @Override
+        public ParameterValue valueAt(int index) {
+            if (index < 0 || index > highestIndex()) {
+                throw new IllegalArgumentException(key + " has no grid index " + index);
+            }
+            return new ParameterValue.Choice(values.get(index));
         }
     }
 

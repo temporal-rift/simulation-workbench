@@ -80,8 +80,8 @@ public record ParameterSpace(
                 .findFirst();
     }
 
-    /** A property override may set: a number on a grid, or a boolean. */
-    public sealed interface Parameter permits NumberParameter, BooleanParameter {
+    /** A property override may set: a number on a grid, a boolean, one of named values, or a list. */
+    public sealed interface Parameter permits NumberParameter, BooleanParameter, ChoiceParameter, ListParameter {
 
         String key();
 
@@ -151,6 +151,137 @@ public record ParameterSpace(
         @Override
         public ParameterValue baselineValue() {
             return ParameterValue.of(baseline);
+        }
+    }
+
+    /**
+     * A property whose value is one of a set of names.
+     *
+     * @param services the services that read it
+     * @param baseline the value the shared configuration serves, one of {@code values}
+     * @param values the names it may take, in the order a client lists them
+     */
+    public record ChoiceParameter(String key, List<String> services, String baseline, List<String> values)
+            implements Parameter {
+
+        public ChoiceParameter {
+            Objects.requireNonNull(key, "key");
+            services = requireServices(key, services);
+            values = List.copyOf(values);
+            if (values.size() < 2 || new HashSet<>(values).size() != values.size()) {
+                throw new IllegalArgumentException(key + " must name at least two distinct values");
+            }
+            if (!values.contains(baseline)) {
+                throw new IllegalArgumentException(key + " has a baseline that is not one of its values");
+            }
+        }
+
+        @Override
+        public ParameterValue baselineValue() {
+            return new ParameterValue.Choice(baseline);
+        }
+
+        public boolean allows(String value) {
+            return values.contains(value);
+        }
+    }
+
+    /**
+     * A property whose value is a list the rule allows, or, when the parameter is optional, absent.
+     *
+     * @param services the services that read it
+     * @param baseline the value the shared configuration serves: a list, or {@link ParameterValue.Absent} when the
+     *     parameter is optional and the configuration serves none
+     * @param optional whether the property may be absent; an absent baseline document still satisfies the space
+     */
+    public record ListParameter(
+            String key, List<String> services, ParameterValue baseline, boolean optional, ListRule rule)
+            implements Parameter {
+
+        public ListParameter {
+            Objects.requireNonNull(key, "key");
+            services = requireServices(key, services);
+            Objects.requireNonNull(rule, "rule");
+            if (!allows(baseline, optional, rule)) {
+                throw new IllegalArgumentException(key + " has a baseline its rule does not allow");
+            }
+        }
+
+        private static boolean allows(ParameterValue value, boolean optional, ListRule rule) {
+            return switch (value) {
+                case ParameterValue.Absent _ -> optional;
+                case ParameterValue.Items items -> rule.allows(items);
+                default -> false;
+            };
+        }
+
+        @Override
+        public ParameterValue baselineValue() {
+            return baseline;
+        }
+
+        /** Whether the value is a list the rule allows, or absence for an optional parameter. */
+        public boolean allows(ParameterValue value) {
+            return allows(value, optional, rule);
+        }
+    }
+
+    /** The lists a list parameter may take. */
+    public sealed interface ListRule permits AllowedLists, NonIncreasingIntegers {
+
+        boolean allows(ParameterValue.Items items);
+    }
+
+    /** Exactly one of the listed lists. */
+    public record AllowedLists(List<ParameterValue.Items> lists) implements ListRule {
+
+        public AllowedLists {
+            lists = List.copyOf(lists);
+            if (lists.isEmpty()) {
+                throw new IllegalArgumentException("an allowed-lists rule must list at least one list");
+            }
+        }
+
+        @Override
+        public boolean allows(ParameterValue.Items items) {
+            return lists.contains(items);
+        }
+    }
+
+    /**
+     * Whole numbers that never increase: {@code minLength} to {@code maxLength} of them, the first from
+     * {@code firstMin} to {@code firstMax}, and every later one from {@code min} up to the one before it.
+     */
+    public record NonIncreasingIntegers(int minLength, int maxLength, int firstMin, int firstMax, int min)
+            implements ListRule {
+
+        public NonIncreasingIntegers {
+            if (minLength < 1 || minLength > maxLength || firstMin > firstMax || min > firstMax) {
+                throw new IllegalArgumentException("a non-increasing integers rule has an empty range");
+            }
+        }
+
+        @Override
+        public boolean allows(ParameterValue.Items items) {
+            var values = items.items();
+            if (values.size() < minLength || values.size() > maxLength) {
+                return false;
+            }
+            BigDecimal previous = null;
+            for (var value : values) {
+                if (!(value instanceof ParameterValue.Decimal(var number)) || number.scale() > 0) {
+                    return false;
+                }
+                var allowed = previous == null
+                        ? number.compareTo(BigDecimal.valueOf(firstMin)) >= 0
+                                && number.compareTo(BigDecimal.valueOf(firstMax)) <= 0
+                        : number.compareTo(BigDecimal.valueOf(min)) >= 0 && number.compareTo(previous) <= 0;
+                if (!allowed) {
+                    return false;
+                }
+                previous = number;
+            }
+            return true;
         }
     }
 

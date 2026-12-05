@@ -1,5 +1,5 @@
 {
-  "parameterSpaceVersion": 4,
+  "parameterSpaceVersion": 5,
   "variants": {
     "low": {
       "game.rules.win-score-threshold": 16,
@@ -34,13 +34,13 @@
       "game.rules.probability.rally-multiplier": 1.25,
       "game.rules.probability.thread-shift": 0,
       "game.rules.scoring.score-deltas.ANNIHILATED_OUTCOME": 2,
-      "game.rules.scoring.score-deltas.CORRUPTED_OPPONENT_CARD": 1,
+      "game.rules.scoring.score-deltas.CORRUPTED_OPPONENT_CARD": 0,
       "game.rules.scoring.score-deltas.EVENT_RESOLVED_AS_WRITTEN": 3,
       "game.rules.scoring.score-deltas.FULFILLMENT_SUCCEEDED": 6,
       "game.rules.scoring.score-deltas.EVENT_RESOLVED_DIFFERENTLY_THAN_WRITTEN": -4,
       "game.rules.scoring.score-deltas.SECRET_OUTCOME_WON": 3,
       "game.rules.scoring.score-deltas.MIMIC_NEVER_TRACED": 4,
-      "game.rules.scoring.score-deltas.MIMIC_CONTRIBUTED_TO_WIN": 1,
+      "game.rules.scoring.score-deltas.MIMIC_CONTRIBUTED_TO_WIN": 0,
       "game.rules.scoring.score-deltas.CHAIN_LINK_ADDED": 1,
       "game.rules.scoring.score-deltas.CHAIN_COMPLETED": 8,
       "game.rules.scoring.score-deltas.CHAIN_BROKEN": -5,
@@ -76,7 +76,18 @@
       "game.rules.victory.eraser-annihilations-by-player-count.5": 3,
       "game.rules.victory.prophet-written-resolutions-by-player-count.5": 2,
       "game.rules.victory.revisionist-successful-eras-by-player-count.5": 2,
-      "game.rules.victory.activist-consecutive-eras-by-player-count.5": false
+      "game.rules.victory.activist-consecutive-eras-by-player-count.5": false,
+      "game.rules.standings.format": "TOTAL",
+      "game.rules.standings.awards": [
+        1
+      ],
+      "game.rules.scoring.exclusive-credit-groups.eraser-credit": null,
+      "game.rules.scoring.mimic-requires-copied-transfer": false,
+      "game.rules.scoring.score-deltas.DECLARED_OUTCOME_VOIDED": 0,
+      "game.rules.scoring.score-deltas.SECRET_OUTCOME_VOIDED": 0,
+      "game.rules.scoring.score-deltas.WRITTEN_OUTCOME_VOIDED": 0,
+      "game.rules.scoring.score-deltas.CHAIN_LINK_VOIDED": 0,
+      "game.rules.tapestry.protection": "CONFLICT_STANDS"
     },
     "high": {
       "game.rules.win-score-threshold": 26,
@@ -110,14 +121,14 @@
       "game.rules.probability.momentum-bonus": 15,
       "game.rules.probability.rally-multiplier": 2,
       "game.rules.probability.thread-shift": 15,
-      "game.rules.scoring.score-deltas.ANNIHILATED_OUTCOME": 4,
+      "game.rules.scoring.score-deltas.ANNIHILATED_OUTCOME": 5,
       "game.rules.scoring.score-deltas.CORRUPTED_OPPONENT_CARD": 3,
       "game.rules.scoring.score-deltas.EVENT_RESOLVED_AS_WRITTEN": 5,
       "game.rules.scoring.score-deltas.FULFILLMENT_SUCCEEDED": 10,
       "game.rules.scoring.score-deltas.EVENT_RESOLVED_DIFFERENTLY_THAN_WRITTEN": -1,
       "game.rules.scoring.score-deltas.SECRET_OUTCOME_WON": 5,
       "game.rules.scoring.score-deltas.MIMIC_NEVER_TRACED": 8,
-      "game.rules.scoring.score-deltas.MIMIC_CONTRIBUTED_TO_WIN": 3,
+      "game.rules.scoring.score-deltas.MIMIC_CONTRIBUTED_TO_WIN": 4,
       "game.rules.scoring.score-deltas.CHAIN_LINK_ADDED": 3,
       "game.rules.scoring.score-deltas.CHAIN_COMPLETED": 12,
       "game.rules.scoring.score-deltas.CHAIN_BROKEN": -1,
@@ -153,7 +164,25 @@
       "game.rules.victory.eraser-annihilations-by-player-count.5": 5,
       "game.rules.victory.prophet-written-resolutions-by-player-count.5": 4,
       "game.rules.victory.revisionist-successful-eras-by-player-count.5": 4,
-      "game.rules.victory.activist-consecutive-eras-by-player-count.5": true
+      "game.rules.victory.activist-consecutive-eras-by-player-count.5": true,
+      "game.rules.standings.format": "ERA_PLACEMENT",
+      "game.rules.standings.awards": [
+        4,
+        3,
+        2,
+        1
+      ],
+      "game.rules.scoring.exclusive-credit-groups.eraser-credit": [
+        "ANNIHILATED_OUTCOME",
+        "CORRUPTED_OPPONENT_CARD",
+        "ANNIHILATION_WASTED"
+      ],
+      "game.rules.scoring.mimic-requires-copied-transfer": true,
+      "game.rules.scoring.score-deltas.DECLARED_OUTCOME_VOIDED": 3,
+      "game.rules.scoring.score-deltas.SECRET_OUTCOME_VOIDED": 3,
+      "game.rules.scoring.score-deltas.WRITTEN_OUTCOME_VOIDED": 3,
+      "game.rules.scoring.score-deltas.CHAIN_LINK_VOIDED": 3,
+      "game.rules.tapestry.protection": "BLOCKS_ERASURE"
     }
   }
 }

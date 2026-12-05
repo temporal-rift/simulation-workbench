@@ -1,0 +1,28 @@
+{
+  "parameterSpaceVersion": 5,
+  "arms": [
+    {
+      "name": "candidate",
+      "overrides": {}
+    },
+    {
+      "name": "blocks-erasure",
+      "overrides": {
+        "game.rules.tapestry.protection": "BLOCKS_ERASURE"
+      }
+    },
+    {
+      "name": "no-chain-conflict",
+      "overrides": {
+        "game.rules.paradox.chain-conflict": false
+      }
+    },
+    {
+      "name": "blocks-erasure-no-chain-conflict",
+      "overrides": {
+        "game.rules.paradox.chain-conflict": false,
+        "game.rules.tapestry.protection": "BLOCKS_ERASURE"
+      }
+    }
+  ]
+}

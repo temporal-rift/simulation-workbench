@@ -19,6 +19,7 @@ import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.Faction;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.Failure;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.FinalScore;
+import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.MatchPoints;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.ModelCase;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.Run;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.RunState;
@@ -126,7 +127,15 @@ final class RunApiMapper {
                 .toList();
         List<FinalScore> scores = result.finalScores().stream()
                 .map(score -> new FinalScore(
-                        score.seatIndex(), Faction.fromValue(score.faction().name()), score.score()))
+                                score.seatIndex(),
+                                Faction.fromValue(score.faction().name()),
+                                score.score())
+                        .matchPoints(
+                                score.matchPoints() == null
+                                        ? null
+                                        : new MatchPoints(
+                                                score.matchPoints().numerator(),
+                                                score.matchPoints().denominator())))
                 .toList();
         return new CaseResult(
                 TerminalEndReason.fromValue(result.endReason().name()),

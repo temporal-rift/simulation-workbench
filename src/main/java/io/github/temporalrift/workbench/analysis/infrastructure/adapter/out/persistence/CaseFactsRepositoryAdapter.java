@@ -128,7 +128,8 @@ public class CaseFactsRepositoryAdapter implements CaseFactsRepository {
             int betsWon,
             Set<WinPath> winConditions,
             Map<String, Integer> reasonOccurrences,
-            int betsVoided) {
+            int betsVoided,
+            Map<String, Integer> suppressedReasons) {
 
         static SeatDocument of(SeatFacts facts) {
             return new SeatDocument(
@@ -161,7 +162,8 @@ public class CaseFactsRepositoryAdapter implements CaseFactsRepository {
                     facts.betsWon(),
                     facts.winConditions(),
                     facts.reasonOccurrences(),
-                    facts.betsVoided());
+                    facts.betsVoided(),
+                    facts.suppressedReasons());
         }
 
         SeatFacts facts() {
@@ -195,7 +197,8 @@ public class CaseFactsRepositoryAdapter implements CaseFactsRepository {
                     betsWon,
                     winConditions,
                     reasonOccurrences,
-                    betsVoided);
+                    betsVoided,
+                    suppressedReasons);
         }
 
         private static Map<String, Integer> text(Map<CardKey, Integer> counts) {

@@ -36,6 +36,20 @@ class ParameterGridTest {
     }
 
     @Test
+    void aChoiceAxisStepsThroughItsValuesInTheirListedOrder() {
+        var axis = new ParameterGrid.ChoiceAxis(
+                "d.mode", List.of("CONFLICT_STANDS", "ABSORBS", "BLOCKS_ERASURE"), "CONFLICT_STANDS");
+
+        assertThat(axis.highestIndex()).isEqualTo(2);
+        assertThat(axis.baselineIndex()).isZero();
+        assertThat(axis.valueAt(2)).isEqualTo(new ParameterValue.Choice("BLOCKS_ERASURE"));
+        assertThatThrownBy(() -> axis.valueAt(3)).isInstanceOf(IllegalArgumentException.class);
+        var available = List.of("A", "B");
+        assertThatThrownBy(() -> new ParameterGrid.ChoiceAxis("d.mode", available, "C"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void theBaselinePointOverridesNothing() {
         assertThat(GRID.baselinePoint()).containsExactly(1, 1, 0);
         assertThat(GRID.overridesOf(GRID.baselinePoint())).isEmpty();

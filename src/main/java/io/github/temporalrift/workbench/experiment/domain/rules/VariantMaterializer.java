@@ -23,6 +23,8 @@ public final class VariantMaterializer {
 
     private static final String NUMBER = "number";
     private static final String BOOLEAN = "boolean";
+    private static final String STRING = "string";
+    private static final String LIST = "list";
 
     private VariantMaterializer() {}
 
@@ -51,7 +53,7 @@ public final class VariantMaterializer {
         sorted.forEach((key, value) -> requireAllowed(space, key, value));
         var changed = new TreeMap<String, ParameterValue>();
         sorted.forEach((key, value) -> {
-            if (!value.equals(baseline.value(key).orElseThrow())) {
+            if (!value.equals(baseline.value(key))) {
                 changed.put(key, value);
             }
         });
@@ -87,12 +89,23 @@ public final class VariantMaterializer {
         });
     }
 
-    /** The keys, with their types, that the space needs and the baseline does not carry, by key. */
+    /**
+     * The keys, with their types, that the space needs and the baseline does not carry, by key. An optional parameter
+     * is always carried: a baseline without it serves its absence.
+     */
     static List<Map.Entry<String, String>> missing(EffectiveRules baseline, ParameterSpace space) {
         var required = new TreeMap<String, String>();
-        space.parameters()
-                .forEach(parameter -> required.put(
-                        parameter.key(), parameter instanceof ParameterSpace.BooleanParameter ? BOOLEAN : NUMBER));
+        space.parameters().forEach(parameter -> {
+            switch (parameter) {
+                case ParameterSpace.NumberParameter _ -> required.put(parameter.key(), NUMBER);
+                case ParameterSpace.BooleanParameter _ -> required.put(parameter.key(), BOOLEAN);
+                case ParameterSpace.ChoiceParameter _ -> required.put(parameter.key(), STRING);
+                case ParameterSpace.ListParameter list when !list.optional() -> required.put(list.key(), LIST);
+                case ParameterSpace.ListParameter _ -> {
+                    // an optional list is carried whether or not the baseline sets it
+                }
+            }
+        });
         space.constraints()
                 .forEach(
                         constraint -> constraint.expression().keys().forEach(key -> required.putIfAbsent(key, NUMBER)));
@@ -110,9 +123,16 @@ public final class VariantMaterializer {
     }
 
     private static boolean carries(EffectiveRules baseline, String key, String type) {
-        return BOOLEAN.equals(type)
-                ? baseline.flag(key).isPresent()
-                : baseline.number(key).isPresent();
+        var node = baseline.properties().get(key);
+        if (node == null) {
+            return false;
+        }
+        return switch (type) {
+            case BOOLEAN -> node.isBoolean();
+            case STRING -> node.isString();
+            case LIST -> node.isArray();
+            default -> node.isNumber();
+        };
     }
 
     private static void requireAllowed(ParameterSpace space, String key, ParameterValue value) {
@@ -133,12 +153,43 @@ public final class VariantMaterializer {
         switch (parameter) {
             case ParameterSpace.NumberParameter number -> requireNumber(number, value);
             case ParameterSpace.BooleanParameter flag -> requireFlag(flag, value);
+            case ParameterSpace.ChoiceParameter choice -> requireChoice(choice, value);
+            case ParameterSpace.ListParameter list -> requireList(list, value);
         }
     }
 
     private static void requireFlag(ParameterSpace.BooleanParameter parameter, ParameterValue value) {
         if (!(value instanceof ParameterValue.Flag)) {
             throw wrongType(parameter.key(), "a boolean", value);
+        }
+    }
+
+    private static void requireChoice(ParameterSpace.ChoiceParameter parameter, ParameterValue value) {
+        var key = parameter.key();
+        if (!(value instanceof ParameterValue.Choice(var name))) {
+            throw wrongType(key, "a string", value);
+        }
+        if (!parameter.allows(name)) {
+            throw new VariantRulesRefusal(
+                    VariantRulesReason.OUT_OF_RANGE,
+                    key + " must be one of " + String.join(", ", parameter.values()) + ": " + name,
+                    key,
+                    null);
+        }
+    }
+
+    private static void requireList(ParameterSpace.ListParameter parameter, ParameterValue value) {
+        var key = parameter.key();
+        var absentAllowed = parameter.optional() && value instanceof ParameterValue.Absent;
+        if (!(value instanceof ParameterValue.Items) && !absentAllowed) {
+            throw wrongType(key, parameter.optional() ? "a list or null" : "a list", value);
+        }
+        if (!parameter.allows(value)) {
+            throw new VariantRulesRefusal(
+                    VariantRulesReason.OUT_OF_RANGE,
+                    key + " must be a list its rule allows: " + value.text(),
+                    key,
+                    null);
         }
     }
 
@@ -167,11 +218,7 @@ public final class VariantMaterializer {
 
     private static VariantRulesRefusal wrongType(String key, String expected, ParameterValue value) {
         return new VariantRulesRefusal(
-                VariantRulesReason.WRONG_TYPE,
-                key + " must be " + expected + ": its parameter is "
-                        + (expected.equals("a number") ? "numeric" : BOOLEAN) + ", not " + value.text(),
-                key,
-                null);
+                VariantRulesReason.WRONG_TYPE, key + " must be " + expected + ", not " + value.text(), key, null);
     }
 
     /** The overrides as rules properties, followed by the derived values of every overridden source. */

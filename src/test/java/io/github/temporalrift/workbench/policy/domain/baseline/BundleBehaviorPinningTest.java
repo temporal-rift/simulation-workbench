@@ -13,9 +13,29 @@ import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
  */
 class BundleBehaviorPinningTest {
 
-    private static final String RANDOM = "fb6eaf99e7958a0fa0dc259163e92b7f7833d873a930efc59775bb9e0f412c77";
-    private static final String FACTION_GREEDY = "4571e472c5e5f18349d61eb998a260e4481dfa45b97e906acc000404787c544e";
-    private static final String FACTION_SPREAD = "976df303a90bed7d144d5cfb1ee1c0e305be07a03c41ea46957b029537596cd2";
+    private static final String RANDOM = "83841536d032e2b81fbee5b6cc7fc8e5ff40e5355e92bb4f87760e2b421f0694";
+    private static final String FACTION_GREEDY = "46bcdd07bfc1a5e7025e41e5bd5edb1c245f2f5c88083c5247b358ae8c3bee55";
+    private static final String FACTION_SPREAD = "aeb3fdf77f095b47776428a2a1822bc09cb4ed38667309d1880dc530c3c9a74c";
+
+    /**
+     * What each bundle decided over the corpus before era placement existed. The total-standings part of the corpus
+     * must still hash to these values: the leader check changed only under era placement.
+     */
+    private static final String RANDOM_TOTAL = "fb6eaf99e7958a0fa0dc259163e92b7f7833d873a930efc59775bb9e0f412c77";
+
+    private static final String FACTION_GREEDY_TOTAL =
+            "4571e472c5e5f18349d61eb998a260e4481dfa45b97e906acc000404787c544e";
+    private static final String FACTION_SPREAD_TOTAL =
+            "976df303a90bed7d144d5cfb1ee1c0e305be07a03c41ea46957b029537596cd2";
+
+    @Test
+    void underTotalStandingsEveryBundleDecidesAsBeforeEraPlacement() {
+        assertThat(PinnedDecisions.totalStandingsHashOf(new RandomPolicy())).isEqualTo(RANDOM_TOTAL);
+        assertThat(PinnedDecisions.totalStandingsHashOf(new FactionGreedyPolicy()))
+                .isEqualTo(FACTION_GREEDY_TOTAL);
+        assertThat(PinnedDecisions.totalStandingsHashOf(new FactionSpreadPolicy()))
+                .isEqualTo(FACTION_SPREAD_TOTAL);
+    }
 
     @Test
     void theCorpusKeepsItsSize() {

@@ -58,6 +58,7 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.FinalScore;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.GameResult;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.GameWinner;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.MatchPoints;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.Phase;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerGameStateResponse;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.WinCondition;
@@ -562,6 +563,39 @@ class HttpGameSessionTest {
         assertThat(ending.finalScores())
                 .extracting(score -> score.seatIndex() + ":" + score.faction() + ":" + score.score())
                 .containsExactly("0:ERASERS:30", "1:PROPHETS:20", "2:WEAVERS:10");
+    }
+
+    @Test
+    void aPlacementEndingRetainsExactMatchPointsBySeat() {
+        endGame(GameResult.EndReasonEnum.TIMELINE_STABILIZED, List.of(0), 3, 30, 20, 10);
+        states.values().forEach(state -> {
+            var scores = state.getResult().getFinalScores();
+            scores.get(0).setMatchPoints(new MatchPoints(5, 2));
+            scores.get(1).setMatchPoints(new MatchPoints(2, 1));
+            scores.get(2).setMatchPoints(new MatchPoints(0, 1));
+        });
+        var other = states.get(1).getResult();
+        other.getFinalScores().getFirst().setMatchPoints(new MatchPoints(10, 4));
+        other.setFinalScores(other.getFinalScores().reversed());
+        when(scoring.getScores(GAME)).thenReturn(ResponseEntity.ok(scores(30, 20, 10)));
+
+        var ending = session.ending().orElseThrow();
+
+        assertThat(ending.finalScores())
+                .extracting(score -> score.matchPoints().numerator() + "/"
+                        + score.matchPoints().denominator())
+                .containsExactly("5/2", "2/1", "0/1");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aPlacementEndingWaitsForParticipantsToAgreeOnMatchPoints(boolean missing) {
+        endGame(GameResult.EndReasonEnum.TIMELINE_STABILIZED, List.of(0), 3, 30, 20, 10);
+        states.values()
+                .forEach(state -> state.getResult().getFinalScores().getFirst().setMatchPoints(new MatchPoints(5, 2)));
+        states.get(1).getResult().getFinalScores().getFirst().setMatchPoints(missing ? null : new MatchPoints(2, 1));
+
+        assertThat(session.ending()).isEmpty();
     }
 
     @Test

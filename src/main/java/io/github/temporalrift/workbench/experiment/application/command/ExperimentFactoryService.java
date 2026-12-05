@@ -62,6 +62,7 @@ public class ExperimentFactoryService implements ExperimentFactory {
             case VariantRules.NumberAxis(var key, var min, var max, var step, var baseline) ->
                 new NumberAxis(key, min, max, step, baseline);
             case VariantRules.BooleanAxis(var key, var baseline) -> new BooleanAxis(key, baseline);
+            case VariantRules.ChoiceAxis(var key, var values, var baseline) -> new ChoiceAxis(key, values, baseline);
         };
     }
 

@@ -28,12 +28,14 @@ import io.github.temporalrift.workbench.policy.domain.observation.HandCard;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableCard;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial;
+import io.github.temporalrift.workbench.policy.domain.observation.StandingsFormat;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
 import io.github.temporalrift.workbench.policy.domain.observation.TapestryProtection;
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
 import io.github.temporalrift.workbench.shared.game.CardGrade;
 import io.github.temporalrift.workbench.shared.game.CardType;
 import io.github.temporalrift.workbench.shared.game.Faction;
+import io.github.temporalrift.workbench.shared.game.MatchPoints;
 import io.github.temporalrift.workbench.shared.game.SpecialAction;
 
 class FactionSpreadPolicyTest {
@@ -329,6 +331,41 @@ class FactionSpreadPolicyTest {
     }
 
     @Test
+    void underEraPlacementTheLeaderIsTheSeatWithMoreMatchPoints() {
+        var aheadOnTotal = placed(
+                new Board.Scores(12, List.of(9), new MatchPoints(2, 1), List.of(new MatchPoints(5, 2))),
+                StandingsFormat.ERA_PLACEMENT);
+        var aheadOnMatchPoints = placed(
+                new Board.Scores(9, List.of(12), new MatchPoints(5, 2), List.of(new MatchPoints(2, 1))),
+                StandingsFormat.ERA_PLACEMENT);
+
+        assertThat(choose(spread, aheadOnMatchPoints, 1)).isEqualTo(detonate(EVENT_2));
+        assertThat(choose(spread, aheadOnTotal, 1)).isNotEqualTo(detonate(EVENT_2));
+    }
+
+    @Test
+    void leaderByTotalReadsTheTotalsUnderEraPlacement() {
+        var byTotal = new FactionSpreadPolicy(SearchParameters.of(
+                Map.of(SearchParameters.scoped(SearchParameters.LEADER_BY_TOTAL, Faction.REVISIONISTS), 1)));
+        var aheadOnTotal = placed(
+                new Board.Scores(12, List.of(9), new MatchPoints(2, 1), List.of(new MatchPoints(5, 2))),
+                StandingsFormat.ERA_PLACEMENT);
+        var aheadOnMatchPoints = placed(
+                new Board.Scores(9, List.of(12), new MatchPoints(5, 2), List.of(new MatchPoints(2, 1))),
+                StandingsFormat.ERA_PLACEMENT);
+
+        assertThat(choose(byTotal, aheadOnTotal, 1)).isEqualTo(detonate(EVENT_2));
+        assertThat(choose(byTotal, aheadOnMatchPoints, 1)).isNotEqualTo(detonate(EVENT_2));
+    }
+
+    @Test
+    void underTotalStandingsTheLeaderIsByTotalWhateverTheSwitch() {
+        var aheadOnTotal = placed(new Board.Scores(12, List.of(9)), StandingsFormat.TOTAL);
+
+        assertThat(choose(spread, aheadOnTotal, 1)).isEqualTo(detonate(EVENT_2));
+    }
+
+    @Test
     void theLeaderDoesNotDetonateWhenTheCollapseIsStillFar() {
         var scores = new Board.Scores(9, List.of(4, 7));
         var observation = paradox(Faction.REVISIONISTS, null, scores, Board.ParadoxKind.DEAD_HEAT, 4, EVENT_1);
@@ -431,6 +468,23 @@ class FactionSpreadPolicyTest {
                 .filter(event -> event.eventId().equals(EVENT_2))
                 .toList();
         return new EntitledObservation(0, faction, affected, PolicyFixtures.players(), window, board).withRules(rules);
+    }
+
+    /** A Revisionist one cascade from collapse with a Dead Heat open on event 2, under the given standings. */
+    private static EntitledObservation placed(Board.Scores scores, StandingsFormat format) {
+        var observation = paradox(Faction.REVISIONISTS, null, scores, Board.ParadoxKind.DEAD_HEAT, 4, EVENT_1, EVENT_3);
+        var rules = observation.tableRules();
+        return observation.withRules(new TableRules(
+                rules.detonateContestsStabilize(),
+                rules.stabilizeDelta(),
+                rules.detonateDelta(),
+                rules.cascadePenalty(),
+                null,
+                rules.weaverChainLength(),
+                rules.maxCascadedParadoxes(),
+                rules.tapestryProtection(),
+                true,
+                format));
     }
 
     private static Candidate detonate(UUID event) {

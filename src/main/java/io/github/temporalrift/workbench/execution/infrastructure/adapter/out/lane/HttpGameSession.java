@@ -39,6 +39,7 @@ import io.github.temporalrift.workbench.policy.domain.port.out.ParticipantGatewa
 import io.github.temporalrift.workbench.shared.execution.FailureCode;
 import io.github.temporalrift.workbench.shared.game.EndReason;
 import io.github.temporalrift.workbench.shared.game.Faction;
+import io.github.temporalrift.workbench.shared.game.MatchPoints;
 
 /**
  * A real game observed and driven through participant operations and the services' execution barriers.
@@ -220,8 +221,14 @@ public class HttpGameSession implements GameSession {
         if (states.stream().anyMatch(state -> !sameResult(result, state.getResult()))) {
             return Optional.empty();
         }
-        var scores = scores();
         var finalScores = finalScores(result);
+        if (states.stream()
+                .skip(1)
+                .map(PlayerGameStateResponse::getResult)
+                .anyMatch(other -> !finalScores.equals(finalScores(other)))) {
+            return Optional.empty();
+        }
+        var scores = scores();
         if (scores.isEmpty() || !scores.get().equals(scoresByPlayer(result)) || !published(result)) {
             return Optional.empty();
         }
@@ -349,8 +356,14 @@ public class HttpGameSession implements GameSession {
 
     private List<FinalScore> finalScores(GameResult result) {
         return result.getFinalScores().stream()
-                .map(score ->
-                        new FinalScore(seatOf(score.getPlayerId()), factionOf(score.getPlayerId()), score.getScore()))
+                .map(score -> {
+                    var value = score.getMatchPoints();
+                    return new FinalScore(
+                            seatOf(score.getPlayerId()),
+                            factionOf(score.getPlayerId()),
+                            score.getScore(),
+                            value == null ? null : new MatchPoints(value.getNumerator(), value.getDenominator()));
+                })
                 .sorted(Comparator.comparingInt(FinalScore::seatIndex))
                 .toList();
     }

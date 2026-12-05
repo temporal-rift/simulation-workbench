@@ -70,6 +70,11 @@ game:
       writings-per-era: 1
     tapestry:
       protection: CONFLICT_STANDS
+    standings:
+      format: TOTAL
+      awards:
+        - 2
+        - 1
     paradox:
       chain-conflict: true
       fate-contradiction: true
@@ -91,7 +96,12 @@ game:
       expose-requires-declared-event: true
       annihilation-requires-consequence: true
       erased-outcome-voids-bets: true
+      mimic-requires-copied-transfer: false
       score-deltas:
+        DECLARED_OUTCOME_VOIDED: 0
+        SECRET_OUTCOME_VOIDED: 0
+        WRITTEN_OUTCOME_VOIDED: 0
+        CHAIN_LINK_VOIDED: 0
         ANNIHILATED_OUTCOME: 3
         CHAIN_LINK_MISSED: -1
         CORRUPTED_OPPONENT_CARD: 2

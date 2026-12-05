@@ -104,6 +104,80 @@ describe('overriding parameters of a variant', () => {
     expect(sent.variants[1]).toMatchObject({ effectiveRulesDigest: digest, overrides: { [switchKey]: false } })
   })
 
+  it('picks a choice from its named values and types a list, and previews both as the values they are', async () => {
+    const protection = 'game.rules.tapestry.protection'
+    const awards = 'game.rules.standings.awards'
+    const user = userEvent.setup()
+    await renderApp('/experiments/new', service)
+    await addAnOverride(user)
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Parameter 1' }), protection)
+    const mode = screen.getByRole('combobox', { name: 'Value of parameter 1' })
+    expect(mode.tagName).toBe('SELECT')
+    expect(within(mode).getAllByRole('option').map((option) => option.getAttribute('value'))).toEqual(['CONFLICT_STANDS', 'ABSORBS', 'BLOCKS_ERASURE'])
+    expect(mode).toHaveAccessibleDescription('Baseline CONFLICT_STANDS, one of CONFLICT_STANDS, ABSORBS, BLOCKS_ERASURE.')
+    await user.selectOptions(mode, 'BLOCKS_ERASURE')
+
+    await user.click(screen.getAllByRole('button', { name: 'Add override' })[1]!)
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Parameter 2' }), awards)
+    const list = screen.getByRole('combobox', { name: 'Value of parameter 2' })
+    expect(list).toHaveValue('[2,1]')
+    expect(list).toHaveAccessibleDescription(
+      'Baseline [2,1]; 1 to 4 whole numbers, the first from 1 to 4 and each later one from 0 up to the one before it.',
+    )
+    await user.clear(list)
+    await user.type(list, '[[3, 1, 0]') // '[[' types one '['
+
+    await waitFor(() => {
+      const previews = service.requests.filter((request) => VARIANT_RULES.test(request.path))
+      expect(previews.at(-1)?.body).toMatchObject({ overrides: { [protection]: 'BLOCKS_ERASURE', [awards]: [3, 1, 0] } })
+    })
+  })
+
+  it('starts overrides at the selected scoring bundle values', async () => {
+    const format = 'game.rules.standings.format'
+    const credit = 'game.rules.scoring.exclusive-credit-groups.eraser-credit'
+    const group = ['ANNIHILATED_OUTCOME', 'CORRUPTED_OPPONENT_CARD', 'ANNIHILATION_WASTED']
+    const bundle = service.laneBundles[1]!
+    service.bundleRules[bundle.rulesArtifact.digest] = { [format]: 'ERA_PLACEMENT', [credit]: group }
+    const user = userEvent.setup()
+    await renderApp('/experiments/new', service)
+    await addAnOverride(user)
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Parameter 1' }), format)
+    expect(screen.getByRole('combobox', { name: 'Value of parameter 1' })).toHaveValue('ERA_PLACEMENT')
+    expect(screen.getByRole('combobox', { name: 'Value of parameter 1' }))
+      .toHaveAccessibleDescription('Baseline ERA_PLACEMENT, one of TOTAL, ERA_PLACEMENT.')
+
+    await user.click(screen.getAllByRole('button', { name: 'Add override' })[1]!)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Parameter 2' }), credit)
+    const list = screen.getByRole('combobox', { name: 'Value of parameter 2' })
+    expect(list).toHaveValue(JSON.stringify(group))
+    expect(list).toHaveAccessibleDescription(expect.stringContaining(`Baseline ${JSON.stringify(group)}`))
+    await waitFor(() => {
+      expect(screen.getByText('Rules digest of variant 2').nextElementSibling).toHaveTextContent(bundle.effectiveRulesDigest)
+    })
+  })
+
+  it('blocks freeze when a previewed absent list becomes malformed', async () => {
+    const credit = 'game.rules.scoring.exclusive-credit-groups.eraser-credit'
+    const user = userEvent.setup()
+    await renderApp('/experiments/new', service)
+    await addAnOverride(user)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Parameter 1' }), credit)
+    const list = screen.getByRole('combobox', { name: 'Value of parameter 1' })
+    expect(list).toHaveValue('null')
+    await waitFor(() => expect(screen.getByText('Rules digest of variant 2').nextElementSibling).not.toHaveTextContent('Checking'))
+    await previewTheDraft(user)
+    expect(screen.getByRole('button', { name: 'Freeze this experiment…' })).toBeEnabled()
+
+    await user.clear(list)
+    await user.type(list, '[[2,')
+
+    expect(screen.getByRole('button', { name: 'Freeze this experiment…' })).toBeDisabled()
+    expect(service.count('POST', EXPERIMENTS)).toBe(0)
+  })
+
   it('starts a row at the baseline of the parameter chosen, in the control that parameter needs', async () => {
     const user = userEvent.setup()
     await renderApp('/experiments/new', service)

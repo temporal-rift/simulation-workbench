@@ -32,13 +32,35 @@ public final class ReportCalculator {
             AnalysisVersion analysis,
             List<AnalyzedCase> cases,
             Map<UUID, CaseFacts> facts) {
+        return report(runId, manifestDigest, analysis, cases, facts, Set.of());
+    }
+
+    public static RunReport report(
+            UUID runId,
+            String manifestDigest,
+            AnalysisVersion analysis,
+            List<AnalyzedCase> cases,
+            Map<UUID, CaseFacts> facts,
+            Set<String> placementVariants) {
         var vocabulary = Vocabulary.of(cases, facts.values(), analysis);
         var failureCodes = failureCodes(cases);
+        var placement = new LinkedHashSet<>(placementVariants);
+        if (analysis.reportsPlacementDiagnostics()) {
+            cases.stream()
+                    .filter(AnalyzedCase::succeeded)
+                    .filter(analyzed -> analyzed.outcome().eraPlacement())
+                    .map(AnalyzedCase::variantLabel)
+                    .forEach(placement::add);
+        }
         var members = membersByCohort(cases);
         var cohorts = cohortKeys(cases).parallelStream()
-                .map(key -> CohortComputation.ofMembers(
-                                key, members.get(key.withoutSeat()), facts, vocabulary, failureCodes, analysis)
-                        .cohort())
+                .map(key -> {
+                    var cohort = CohortComputation.ofMembers(
+                            key, members.get(key.withoutSeat()), facts, vocabulary, failureCodes, analysis);
+                    return analysis.reportsPlacementDiagnostics() && placement.contains(key.variantLabel())
+                            ? cohort.cohortWithPlacementControl(vocabulary.factions(key.playerCount()), analysis)
+                            : cohort.cohort();
+                })
                 .toList();
         return new RunReport(runId, manifestDigest, analysis, CaseCounts.of(cases), cohorts);
     }

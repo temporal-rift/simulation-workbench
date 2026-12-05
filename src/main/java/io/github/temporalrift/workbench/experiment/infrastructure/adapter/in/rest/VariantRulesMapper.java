@@ -1,6 +1,8 @@
 package io.github.temporalrift.workbench.experiment.infrastructure.adapter.in.rest;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonValue;
@@ -14,15 +16,23 @@ import io.github.temporalrift.workbench.experiment.domain.rules.ParameterSpace;
 import io.github.temporalrift.workbench.experiment.domain.rules.VariantRules;
 import io.github.temporalrift.workbench.experiment.domain.rules.VariantRulesRefusal;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.OverrideValues;
+import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.AllowedListsRule;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.BooleanParameterDefinition;
+import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.ChoiceParameterDefinition;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.DerivedParameter;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.EffectiveRulesPropertiesValue;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.HeldFixedParameter;
+import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.ListItem;
+import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.ListParameterDefinition;
+import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.ListRule;
+import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.ListRuleKind;
+import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.NonIncreasingIntegersRule;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.NumberParameterDefinition;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.OverrideValue;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.ParameterConstraint;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.ParameterDefinition;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.ParameterType;
+import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.RetiredParameter;
 import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.VariantRulesPreview;
 import io.github.temporalrift.workbench.shared.rules.ParameterValue;
 
@@ -34,17 +44,22 @@ final class VariantRulesMapper {
     static io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.ParameterSpace space(
             ParameterSpace space) {
         return new io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1.model.ParameterSpace(
-                space.version(),
-                space.parameters().stream().map(VariantRulesMapper::definition).toList(),
-                space.derived().stream()
-                        .map(derived -> new DerivedParameter(derived.key(), derived.from(), derived.factor()))
-                        .toList(),
-                space.constraints().stream()
-                        .map(constraint -> new ParameterConstraint(
-                                constraint.id(), constraint.expression().source(), constraint.description()))
-                        .toList(),
-                space.heldFixed().stream()
-                        .map(fixed -> new HeldFixedParameter(fixed.key(), fixed.reason()))
+                        space.version(),
+                        space.parameters().stream()
+                                .map(VariantRulesMapper::definition)
+                                .toList(),
+                        space.derived().stream()
+                                .map(derived -> new DerivedParameter(derived.key(), derived.from(), derived.factor()))
+                                .toList(),
+                        space.constraints().stream()
+                                .map(constraint -> new ParameterConstraint(
+                                        constraint.id(), constraint.expression().source(), constraint.description()))
+                                .toList(),
+                        space.heldFixed().stream()
+                                .map(fixed -> new HeldFixedParameter(fixed.key(), fixed.reason()))
+                                .toList())
+                .retired(space.retired().stream()
+                        .map(retired -> new RetiredParameter(retired.key(), retired.replacement()))
                         .toList());
     }
 
@@ -54,7 +69,41 @@ final class VariantRulesMapper {
                 new NumberParameterDefinition(ParameterType.NUMBER, key, services, baseline, min, max, step);
             case ParameterSpace.BooleanParameter(var key, var services, var baseline) ->
                 new BooleanParameterDefinition(ParameterType.BOOLEAN, key, services, baseline);
+            case ParameterSpace.ChoiceParameter(var key, var services, var baseline, var values) ->
+                new ChoiceParameterDefinition(
+                        ParameterType.CHOICE, key, services, baseline, new LinkedHashSet<>(values));
+            case ParameterSpace.ListParameter(var key, var services, var baseline, var optional, var rule) ->
+                new ListParameterDefinition(
+                        ParameterType.LIST,
+                        key,
+                        services,
+                        baseline instanceof ParameterValue.Items items ? items(items) : null,
+                        optional,
+                        rule(rule));
         };
+    }
+
+    private static ListRule rule(ParameterSpace.ListRule rule) {
+        return switch (rule) {
+            case ParameterSpace.AllowedLists(var lists) ->
+                new AllowedListsRule(
+                        ListRuleKind.ALLOWED_LISTS,
+                        lists.stream().map(VariantRulesMapper::items).toList());
+            case ParameterSpace.NonIncreasingIntegers(
+                    var minLength,
+                    var maxLength,
+                    var firstMin,
+                    var firstMax,
+                    var min) ->
+                new NonIncreasingIntegersRule(
+                        ListRuleKind.NON_INCREASING_INTEGERS, minLength, maxLength, firstMin, firstMax, min);
+        };
+    }
+
+    private static List<ListItem> items(ParameterValue.Items items) {
+        return items.items().stream()
+                .<ListItem>map(item -> new Item(item.json()))
+                .toList();
     }
 
     static VariantRulesPreview preview(PreviewVariantRulesUseCase.Result result) {
@@ -76,7 +125,7 @@ final class VariantRulesMapper {
      * The overrides a preview request sets; empty when it sets none.
      *
      * @throws io.github.temporalrift.workbench.experiment.domain.ExperimentValidationException {@code WRONG_TYPE} for a
-     *     value that is neither a number nor a boolean
+     *     value no parameter can take
      */
     static Map<String, ParameterValue> overrides(Map<String, OverrideValue> overrides) {
         var variant = JsonNodeFactory.instance.objectNode();
@@ -90,4 +139,7 @@ final class VariantRulesMapper {
 
     /** A rules value as the JSON number, boolean, string or array it is; the generated union names none of them. */
     private record RulesValue(@JsonValue JsonNode value) implements EffectiveRulesPropertiesValue {}
+
+    /** A list item as the JSON number or string it is; the generated union names neither. */
+    private record Item(@JsonValue JsonNode value) implements ListItem {}
 }

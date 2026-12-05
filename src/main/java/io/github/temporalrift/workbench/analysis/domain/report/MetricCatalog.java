@@ -291,6 +291,27 @@ public final class MetricCatalog {
         }
     }
 
+    static void suppressionMetrics(List<MetricDefinition> definitions, Vocabulary vocabulary, CohortKey cohort) {
+        for (var faction : vocabulary.factions(cohort.playerCount())) {
+            for (var reason : vocabulary.occurringReasons().getOrDefault(faction, new TreeSet<>())) {
+                definitions.add(ratio(
+                        "reason_suppressed_per_era",
+                        MetricStatistic.MEAN,
+                        Dimensions.of(faction, reason),
+                        "occurrences per seat-era",
+                        (facts, seats) -> {
+                            var of = ofFaction(seats, faction);
+                            return Tally.of(
+                                    of.stream()
+                                            .mapToLong(seat ->
+                                                    seat.suppressedReasons().getOrDefault(reason, 0))
+                                            .sum(),
+                                    (long) of.size() * facts.game().eras());
+                        }));
+            }
+        }
+    }
+
     private static MetricDefinition betMean(String name, Faction faction, ToIntFunction<SeatFacts> counted) {
         return ratio(name, MetricStatistic.MEAN, Dimensions.of(faction), "bets per seat-game", (facts, seats) -> {
             var of = ofFaction(seats, faction);

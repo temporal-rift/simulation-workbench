@@ -13,15 +13,15 @@ import io.github.temporalrift.workbench.shared.infrastructure.adapter.in.rest.v1
 import io.github.temporalrift.workbench.shared.rules.ParameterValue;
 
 /**
- * The value a variant sets for a parameter, as the contract's number-or-boolean union. The generated
- * {@link OverrideValue} names neither, so a value travels as the JSON it is; whether its type fits the parameter is
- * the domain's decision.
+ * The value a variant sets for a parameter, as the contract's union of a number, a boolean, a string, a list or
+ * {@code null}. The generated {@link OverrideValue} names none of them, so a value travels as the JSON it is; whether
+ * its type fits the parameter is the domain's decision.
  */
 public final class OverrideValues {
 
     private OverrideValues() {}
 
-    /** One override value as the JSON number or boolean it is. */
+    /** One override value as the JSON it is. */
     public record Value(@JsonValue JsonNode json) implements OverrideValue {
 
         @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
@@ -41,7 +41,8 @@ public final class OverrideValues {
     public static ObjectNode json(Map<String, OverrideValue> overrides) {
         var node = JsonNodeFactory.instance.objectNode();
         if (overrides != null) {
-            overrides.forEach((key, value) -> node.set(key, ((Value) value).json()));
+            overrides.forEach((key, value) ->
+                    node.set(key, value == null ? JsonNodeFactory.instance.nullNode() : ((Value) value).json()));
         }
         return node;
     }

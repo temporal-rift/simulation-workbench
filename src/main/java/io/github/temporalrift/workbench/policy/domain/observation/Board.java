@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import io.github.temporalrift.workbench.shared.game.CardGrade;
 import io.github.temporalrift.workbench.shared.game.CardType;
+import io.github.temporalrift.workbench.shared.game.MatchPoints;
 import io.github.temporalrift.workbench.shared.game.SpecialAction;
 import io.github.temporalrift.workbench.shared.window.WindowKind;
 
@@ -47,16 +48,45 @@ public record Board(
         this(declarations, lastRoundSummary, ownSubmissions, chain, openParadoxes, List.of(), null);
     }
 
-    /** The public scores of the game: the seat's own and every other seat's. */
-    public record Scores(int own, List<Integer> others) {
+    /**
+     * The public scores of the game: the seat's own total and every other seat's, and, when the game is decided by era
+     * placement, the match points of each in the same order. Both match-point fields are null under total standings.
+     */
+    public record Scores(
+            int own, List<Integer> others, MatchPoints ownMatchPoints, List<MatchPoints> othersMatchPoints) {
 
         public Scores {
             others = List.copyOf(others);
+            if ((ownMatchPoints == null) != (othersMatchPoints == null)) {
+                throw new IllegalArgumentException("match points are known for every seat or for none");
+            }
+            if (othersMatchPoints != null) {
+                othersMatchPoints = List.copyOf(othersMatchPoints);
+                if (othersMatchPoints.size() != others.size()) {
+                    throw new IllegalArgumentException("every other seat needs a total and match points");
+                }
+            }
         }
 
-        /** Whether no other seat scores higher than this one. */
+        /** Scores under total standings, without match points. */
+        public Scores(int own, List<Integer> others) {
+            this(own, others, null, null);
+        }
+
+        /** Whether no other seat has a higher total than this one. */
         public boolean leads() {
             return others.stream().noneMatch(other -> other > own);
+        }
+
+        /**
+         * Whether no other seat is ahead of this one: by total when {@code byTotal} is set or the game carries no match
+         * points, otherwise by match points, compared exactly.
+         */
+        public boolean leads(boolean byTotal) {
+            if (byTotal || ownMatchPoints == null) {
+                return leads();
+            }
+            return othersMatchPoints.stream().noneMatch(other -> other.compareTo(ownMatchPoints) > 0);
         }
     }
 

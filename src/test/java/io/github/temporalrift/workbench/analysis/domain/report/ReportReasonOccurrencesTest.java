@@ -23,6 +23,7 @@ class ReportReasonOccurrencesTest {
     private static final String DIGEST = "d".repeat(64);
     private static final List<Faction> SEATS = List.of(Faction.REVISIONISTS, Faction.WEAVERS, Faction.ERASERS);
     private static final AnalysisVersion V5 = new AnalysisVersion("5", 1L);
+    private static final AnalysisVersion V6 = new AnalysisVersion("6", 1L);
     private static final String REASON_METRIC = "reason_occurrences_per_era";
     private static final String VOIDED_METRIC = "bet_voided_rate_per_era";
 
@@ -112,7 +113,7 @@ class ReportReasonOccurrencesTest {
 
     @Test
     void version6KeepsEveryVersion5Metric() {
-        var current = pooled(AnalysisVersion.CURRENT);
+        var current = pooled(V6);
         var previous = pooled(V5);
 
         assertThat(current.metrics().stream()

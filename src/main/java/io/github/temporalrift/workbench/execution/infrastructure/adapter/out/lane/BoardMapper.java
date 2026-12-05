@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ActionSummary;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ChainState;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.MatchPoints;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.MySubmission;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.OpenParadox;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerGameStateResponse;
@@ -72,17 +73,37 @@ final class BoardMapper {
         return ids == null ? List.of() : ids.stream().sorted().toList();
     }
 
-    /** The public scores: the seat's own, and every other participant's. */
+    /**
+     * The public scores: the seat's own, and every other participant's, with each one's match points when the game is
+     * placed by era. The projection carries match points only under era placement, for every participant or none.
+     */
     private static Board.Scores scores(PlayerGameStateResponse state, UUID playerId) {
         if (state.getMyScore() == null) {
             return null;
         }
+        var others = state.getPlayers().stream()
+                .filter(player -> !player.getPlayerId().equals(playerId))
+                .toList();
+        var own = state.getPlayers().stream()
+                .filter(player -> player.getPlayerId().equals(playerId))
+                .findFirst()
+                .map(PlayerInGame::getMatchPoints)
+                .orElse(null);
+        var placed = own != null && others.stream().allMatch(player -> player.getMatchPoints() != null);
         return new Board.Scores(
                 state.getMyScore(),
-                state.getPlayers().stream()
-                        .filter(player -> !player.getPlayerId().equals(playerId))
-                        .map(PlayerInGame::getScore)
-                        .toList());
+                others.stream().map(PlayerInGame::getScore).toList(),
+                placed ? matchPoints(own) : null,
+                placed
+                        ? others.stream()
+                                .map(player -> matchPoints(player.getMatchPoints()))
+                                .toList()
+                        : null);
+    }
+
+    private static io.github.temporalrift.workbench.shared.game.MatchPoints matchPoints(MatchPoints projected) {
+        return new io.github.temporalrift.workbench.shared.game.MatchPoints(
+                projected.getNumerator(), projected.getDenominator());
     }
 
     private static Board.PublicDeclaration declaration(PublicDeclaration declaration) {

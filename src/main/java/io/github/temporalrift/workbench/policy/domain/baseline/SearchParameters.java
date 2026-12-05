@@ -42,6 +42,7 @@ public final class SearchParameters {
     public static final String CONTEST_CHAIN = "spread.contestChain";
     public static final String AVOID_PUBLIC_LINK = "spread.avoidPublicLink";
     public static final String DETONATE = "spread.detonate";
+    public static final String LEADER_BY_TOTAL = "spread.leaderByTotal";
 
     private static final int MAX_AFFINITY = 8;
     private static final Map<String, Spec> GLOBALS = new LinkedHashMap<>();
@@ -250,6 +251,7 @@ public final class SearchParameters {
         global(new Spec(CONTEST_CHAIN, 0, 1, 1, 1));
         global(new Spec(AVOID_PUBLIC_LINK, 0, 1, 1, 1));
         global(new Spec(DETONATE, 0, 1, 1, 1));
+        global(new Spec(LEADER_BY_TOTAL, 0, 1, 1, 0));
         GLOBALS.values().forEach(spec -> {
             for (var faction : Faction.values()) {
                 specs.add(new Spec(

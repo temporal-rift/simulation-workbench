@@ -17,6 +17,7 @@ import io.github.temporalrift.workbench.analysis.domain.fact.CaseFacts;
 import io.github.temporalrift.workbench.analysis.domain.fact.FactExtractor;
 import io.github.temporalrift.workbench.analysis.domain.game.AnalyzedCase;
 import io.github.temporalrift.workbench.analysis.domain.game.CaseOutcome;
+import io.github.temporalrift.workbench.analysis.domain.game.GameEvent;
 import io.github.temporalrift.workbench.analysis.domain.game.GameRecord;
 import io.github.temporalrift.workbench.shared.execution.CaseState;
 import io.github.temporalrift.workbench.shared.game.EndReason;
@@ -159,18 +160,101 @@ class ReportCalculatorTest {
         assertThat(metric(seat, "faction_win_rate", Faction.WEAVERS).status()).isEqualTo(MetricStatus.NO_DATA);
     }
 
+    @Test
+    void placementControlAndDifferenceUsePairedSeedBlocksAndSplitTies() {
+        for (var seed = 1; seed <= 3; seed++) {
+            succeeded(String.valueOf(seed), EPW, Set.of(1, 2), List.of(20, 20, 10), List.of());
+        }
+        var report = ReportCalculator.report(RUN, DIGEST, AnalysisVersion.CURRENT, cases, facts, Set.of("base"));
+        var pooled = report.cohorts().getFirst();
+        var control = "faction_control_win_rate";
+        var difference = "faction_win_rate_difference";
+
+        assertThat(pooled.independentBlocks()).isEqualTo(3);
+        assertThat(metric(pooled, control, Faction.ERASERS).value()).isEqualTo(0.5);
+        assertThat(metric(pooled, control, Faction.PROPHETS).interval()).isEqualTo(new Interval(0.5, 0.5));
+        assertThat(metric(pooled, difference, Faction.ERASERS).interval()).isEqualTo(new Interval(-0.5, -0.5));
+        assertThat(metric(pooled, difference, Faction.PROPHETS).value()).isZero();
+        assertThat(metric(pooled, difference, Faction.WEAVERS).interval()).isEqualTo(new Interval(0.5, 0.5));
+        assertThat(pooled.metrics())
+                .filteredOn(metric -> Set.of(control, difference).contains(metric.name()))
+                .hasSize(6)
+                .allSatisfy(metric -> assertThat(metric.status()).isEqualTo(MetricStatus.AVAILABLE));
+
+        assertThat(report().cohorts().getFirst().metrics())
+                .extracting(Metric::name)
+                .isNotEmpty()
+                .doesNotContain(control, difference);
+        var older = ReportCalculator.report(RUN, DIGEST, new AnalysisVersion("6", 1L), cases, facts, Set.of("base"));
+        assertThat(older.cohorts().getFirst().metrics())
+                .extracting(Metric::name)
+                .isNotEmpty()
+                .doesNotContain(control, difference);
+    }
+
+    @Test
+    void pairedResamplingPreservesZeroDifferenceAcrossUnequalBlocks() {
+        succeeded("1", EPW, Set.of(0), List.of(20, 10, 5), List.of());
+        succeeded("2", EPW, Set.of(1), List.of(10, 20, 5), List.of());
+        succeeded("3", EPW, Set.of(2), List.of(10, 5, 20), List.of());
+
+        var placement = Set.of("base");
+        var report = ReportCalculator.report(RUN, DIGEST, AnalysisVersion.CURRENT, cases, facts, placement);
+        var pooled = report.cohorts().getFirst();
+
+        assertThat(metric(pooled, "faction_control_win_rate", Faction.ERASERS).interval())
+                .isEqualTo(new Interval(0, 1));
+        assertThat(metric(pooled, "faction_win_rate_difference", Faction.ERASERS)
+                        .interval())
+                .isEqualTo(new Interval(0, 0));
+        assertThat(ReportCalculator.report(RUN, DIGEST, AnalysisVersion.CURRENT, cases, facts, placement))
+                .isEqualTo(report);
+    }
+
+    @Test
+    void aSuppressedReasonStillOccursAndContributesZeroPoints() {
+        var reason = "CORRUPTED_OPPONENT_CARD";
+        succeeded(
+                "1",
+                EPW,
+                Set.of(0),
+                List.of(3, 0, 0),
+                List.of(
+                        new GameEvent.ScoreRecorded(0, 1, "ANNIHILATED_OUTCOME", 3),
+                        new GameEvent.ScoreRecorded(0, 1, reason + ",ANNIHILATION_WASTED", 0, "ANNIHILATED_OUTCOME"),
+                        new GameEvent.ScoreRecorded(0, 2, reason, 2)));
+
+        var pooled = report().cohorts().getFirst();
+        var dimensions = Dimensions.of(Faction.ERASERS, reason);
+        assertThat(pooled.metrics())
+                .filteredOn(metric -> dimensions.equals(metric.dimensions()))
+                .extracting(Metric::numerator)
+                .containsExactly(2.0, 2.0, 1.0);
+        var wasted = Dimensions.of(Faction.ERASERS, "ANNIHILATION_WASTED");
+        assertThat(pooled.metrics())
+                .filteredOn(metric -> metric.name().equals("reason_suppressed_per_era"))
+                .filteredOn(metric -> wasted.equals(metric.dimensions()))
+                .singleElement()
+                .extracting(Metric::numerator)
+                .isEqualTo(1.0);
+    }
+
     private RunReport report() {
         return ReportCalculator.report(RUN, DIGEST, AnalysisVersion.CURRENT, cases, facts);
     }
 
     private void succeeded(String seed, List<Faction> seats, Set<Integer> winners) {
-        var outcome = new CaseOutcome(EndReason.WIN_CONDITION_MET, winners, List.of(20, 15, 10), 3, 9, 30);
+        succeeded(seed, seats, winners, List.of(20, 15, 10), List.of());
+    }
+
+    private void succeeded(
+            String seed, List<Faction> seats, Set<Integer> winners, List<Integer> totals, List<GameEvent> events) {
+        var outcome = new CaseOutcome(EndReason.WIN_CONDITION_MET, winners, totals, 3, 9, 30);
         var analyzed = analyzed(seed, seats, CaseState.SUCCEEDED, outcome);
         cases.add(analyzed);
         facts.put(
                 analyzed.caseId(),
-                FactExtractor.extract(
-                        analyzed.caseId(), seats, outcome, new GameRecord(List.of(), List.of(), List.of())));
+                FactExtractor.extract(analyzed.caseId(), seats, outcome, new GameRecord(events, List.of(), List.of())));
     }
 
     private void failed(String seed, List<Faction> seats) {

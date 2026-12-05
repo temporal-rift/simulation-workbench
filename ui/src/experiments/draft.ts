@@ -1,5 +1,5 @@
 import { shortDigest } from '../components/format'
-import type { EnumsFaction, ExperimentManifest, ExperimentTemplate, LaneBundle, StoredExperimentManifest } from '../api/generated'
+import type { EnumsFaction, ExperimentManifest, ExperimentTemplate, LaneBundle, ListItem, OverrideValue, StoredExperimentManifest } from '../api/generated'
 
 export const FACTIONS: readonly EnumsFaction[] = ['ERASERS', 'PROPHETS', 'REVISIONISTS', 'WEAVERS', 'ACTIVISTS']
 export const PLAYER_COUNTS = [3, 4, 5] as const
@@ -30,9 +30,16 @@ export interface DraftBundle {
   contracts: Record<string, string>
 }
 
-/** One parameter the variant sets: a number as typed, so a half-edited one is kept, or the state of a switch. */
+/** How a draft holds an override value: typed text for a number or a list, a name for a choice, a switch's state. */
+export type OverrideKind = 'number' | 'switch' | 'choice' | 'list'
+
+/**
+ * One parameter the variant sets: a number or a list as typed (a list as JSON, `null` for absent), so a half-edited
+ * one is kept, the name of a choice, or the state of a switch.
+ */
 export interface DraftOverride {
   key: string
+  kind: OverrideKind
   value: string | boolean
 }
 
@@ -267,14 +274,72 @@ export function overridePath(index: number, key: string): string {
   return `variants[${index}].overrides.${key}`
 }
 
-/** An override value as the service takes it: a switch as it is, typed text as a number, or `undefined` when it is not one. */
-export function overrideValue(value: string | boolean): number | boolean | undefined {
-  if (typeof value === 'boolean') {
-    return value
-  }
-  const trimmed = value.trim()
+function numberOf(text: string): number | undefined {
+  const trimmed = text.trim()
   const parsed = trimmed === '' ? Number.NaN : Number(trimmed)
   return Number.isFinite(parsed) ? parsed : undefined
+}
+
+function listOf(text: string): ListItem[] | null | undefined {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return undefined
+  }
+  if (parsed === null) {
+    return null
+  }
+  const isItem = (item: unknown) => typeof item === 'string' || (typeof item === 'number' && Number.isFinite(item))
+  return Array.isArray(parsed) && parsed.every(isItem) ? (parsed as ListItem[]) : undefined
+}
+
+/**
+ * An override value as the service takes it: a switch as it is, typed text as a number or as a JSON list (or `null`),
+ * a choice as its name, or `undefined` when the text is not of its kind. Whether the service accepts the value is its
+ * own decision.
+ */
+export function overrideValue(override: Pick<DraftOverride, 'kind' | 'value'>): OverrideValue | undefined {
+  const { kind, value } = override
+  if (typeof value === 'boolean') {
+    return kind === 'switch' ? value : undefined
+  }
+  switch (kind) {
+    case 'number':
+      return numberOf(value)
+    case 'choice':
+      return value === '' ? undefined : value
+    case 'list':
+      return listOf(value)
+    default:
+      return undefined
+  }
+}
+
+const KIND_PROBLEMS: Record<OverrideKind, string> = {
+  number: 'Enter a number.',
+  switch: 'Choose false or true.',
+  choice: 'Choose a value.',
+  list: 'Enter a list such as [2, 1], or null.',
+}
+
+/** How a stored override value is held in a draft. */
+function draftOverrideOf(key: string, value: OverrideValue): DraftOverride {
+  if (typeof value === 'boolean') {
+    return { key, kind: 'switch', value }
+  }
+  if (typeof value === 'number') {
+    return { key, kind: 'number', value: String(value) }
+  }
+  if (typeof value === 'string') {
+    return { key, kind: 'choice', value }
+  }
+  return { key, kind: 'list', value: JSON.stringify(value) }
+}
+
+/** An override kept before overrides had kinds: a switch or a number. */
+function withKind(override: Omit<DraftOverride, 'kind'> & { kind?: OverrideKind }): DraftOverride {
+  return { ...override, kind: override.kind ?? (typeof override.value === 'boolean' ? 'switch' : 'number') }
 }
 
 /**
@@ -291,8 +356,8 @@ export function localProblems(draft: Draft, lanes: readonly LaneBundle[] | null,
       problems[`variants[${index}]`] = 'No configured lane serves this bundle as selected. Choose the bundle again.'
     }
     variant.overrides.forEach((override) => {
-      if (overrideValue(override.value) === undefined) {
-        problems[overridePath(index, override.key)] = 'Enter a number.'
+      if (overrideValue(override) === undefined) {
+        problems[overridePath(index, override.key)] = KIND_PROBLEMS[override.kind]
       }
     })
     if (variant.overrides.length > 0 && variant.bundle !== null && rulesDigests[index] === undefined) {
@@ -339,7 +404,7 @@ export function draftToManifest(draft: Draft, rulesDigests: readonly (string | u
       ...(variant.overrides.length > 0
         ? {
             ...(variant.parameterSpaceVersion === null ? {} : { parameterSpaceVersion: variant.parameterSpaceVersion }),
-            overrides: Object.fromEntries(variant.overrides.map((override) => [override.key, overrideValue(override.value) ?? null])),
+            overrides: Object.fromEntries(variant.overrides.map((override) => [override.key, overrideValue(override) ?? null])),
           }
         : {}),
     })),
@@ -391,7 +456,7 @@ export function manifestToDraft(manifest: StoredExperimentManifest): Draft {
     variants: manifest.variants.map((variant) => ({
       label: variant.label,
       parameterSpaceVersion: variant.parameterSpaceVersion ?? null,
-      overrides: Object.entries(variant.overrides ?? {}).map(([key, value]) => ({ key, value: typeof value === 'boolean' ? value : String(value) })),
+      overrides: Object.entries(variant.overrides ?? {}).map(([key, value]) => draftOverrideOf(key, value)),
       bundle: {
         rulesArtifact: { ...variant.rulesArtifact },
         contentArtifact: { ...variant.contentArtifact },
@@ -516,7 +581,10 @@ export function loadDraft(): StoredDraft | null {
     const stored = parsed as { draft: Partial<Draft>; basedOn?: StoredDraft['basedOn'] }
     const draft = { ...emptyDraft(), ...stored.draft }
     // A draft kept before variants could carry overrides has none.
-    draft.variants = draft.variants.map((variant) => ({ ...emptyVariant(), ...variant }))
+    draft.variants = draft.variants.map((variant) => {
+      const kept = { ...emptyVariant(), ...variant }
+      return { ...kept, overrides: kept.overrides.map(withKind) }
+    })
     return { draft, basedOn: stored.basedOn ?? null }
   } catch {
     return null

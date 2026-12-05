@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -225,12 +226,18 @@ class VariantRulesTest {
         var axes = rules.axes(VariantRulesFixtures.ARTIFACT_DIGEST, VariantRulesFixtures.SPACE_VERSION);
 
         assertThat(axes)
-                .hasSize(VariantRulesFixtures.spaces()
-                        .all()
-                        .getFirst()
-                        .parameters()
-                        .size())
+                .hasSize((int) VariantRulesFixtures.spaces().all().getFirst().parameters().stream()
+                        .filter(parameter -> !(parameter instanceof ParameterSpace.ListParameter))
+                        .count())
+                .noneMatch(axis -> axis.key().startsWith("game.rules.standings.awards"))
+                .noneMatch(axis -> axis.key().contains("exclusive-credit-groups"))
                 .contains(
+                        new VariantRules.ChoiceAxis(
+                                "game.rules.tapestry.protection",
+                                List.of("CONFLICT_STANDS", "ABSORBS", "BLOCKS_ERASURE"),
+                                "CONFLICT_STANDS"),
+                        new VariantRules.ChoiceAxis(
+                                "game.rules.standings.format", List.of("TOTAL", "ERA_PLACEMENT"), "TOTAL"),
                         new VariantRules.NumberAxis(
                                 "game.rules.annihilate-earliest-round",
                                 new BigDecimal("1"),
@@ -331,11 +338,11 @@ class VariantRulesTest {
                 Map.of(key, ParameterValue.of(false)));
 
         assertThat(preview.overrides()).containsExactly(Map.entry(key, ParameterValue.of(false)));
-        assertThat(preview.rules().value(key)).contains(ParameterValue.of(false));
+        assertThat(preview.rules().value(key)).isEqualTo(ParameterValue.of(false));
         assertThat(rules.preview(VariantRulesFixtures.ARTIFACT_DIGEST, VariantRulesFixtures.SPACE_VERSION, Map.of())
                         .rules()
                         .value(key))
-                .contains(ParameterValue.of(true));
+                .isEqualTo(ParameterValue.of(true));
     }
 
     @Test

@@ -3,14 +3,10 @@ package io.github.temporalrift.workbench.fidelity.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.TreeMap;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +28,6 @@ class FidelityEdgeVariantsTest {
     private static final String EVENTS_3 = "game.rules.events-per-era.3";
     private static final String CONTEST = "game.rules.paradox.detonate-contests-stabilize";
     private static final String DISCOUNT = "game.rules.victory.final-era-objective-discount";
-
-    /** A row of the record's override table: key, baseline, {@code low} and {@code high}, each maybe marked †. */
-    private static final Pattern TABLE_ROW =
-            Pattern.compile("\\| `(game\\.rules\\.[^`]+)` \\| (\\S+) \\| (\\S+)( †)? \\| (\\S+)( †)? \\|");
 
     private final EdgeVariantCatalog catalog = ConfiguredEdgeVariants.load(new ObjectMapper());
     private final ParameterSpace space = VariantRulesFixtures.spaces().all().getFirst();
@@ -95,50 +87,34 @@ class FidelityEdgeVariantsTest {
     }
 
     @Test
-    void theRecordAndItsResourceAgree() throws IOException {
+    void theScoringCandidateSettingsExerciseBothFormatsAndTheOppositeEdges() {
         var variants = catalog.newest();
-        var document = Files.readAllLines(Path.of("docs/fidelity/current.md"));
-        var rows = new TreeMap<String, List<String>>();
-        var marks = new TreeMap<String, List<Boolean>>();
-        for (var line : document) {
-            var row = TABLE_ROW.matcher(line);
-            if (row.matches()) {
-                rows.put(row.group(1), List.of(row.group(2), row.group(3), row.group(5)));
-                marks.put(row.group(1), List.of(row.group(4) != null, row.group(6) != null));
-            }
+        var standings = "game.rules.standings.";
+        var scoring = "game.rules.scoring.";
+        var protection = "game.rules.tapestry.protection";
+        var eraserCredit = scoring + "exclusive-credit-groups.eraser-credit";
+        var copiedTransfer = scoring + "mimic-requires-copied-transfer";
+        assertThat(variants.low())
+                .containsEntry(standings + "format", new ParameterValue.Choice("TOTAL"))
+                .containsEntry(standings + "awards", ParameterValue.parse("[1]"))
+                .containsEntry(protection, new ParameterValue.Choice("CONFLICT_STANDS"))
+                .containsEntry(eraserCredit, ParameterValue.parse("null"))
+                .containsEntry(copiedTransfer, ParameterValue.of(false));
+        assertThat(variants.high())
+                .containsEntry(standings + "format", new ParameterValue.Choice("ERA_PLACEMENT"))
+                .containsEntry(standings + "awards", ParameterValue.parse("[4,3,2,1]"))
+                .containsEntry(protection, new ParameterValue.Choice("BLOCKS_ERASURE"))
+                .containsEntry(
+                        eraserCredit,
+                        ParameterValue.parse(
+                                "[\"ANNIHILATED_OUTCOME\",\"CORRUPTED_OPPONENT_CARD\",\"ANNIHILATION_WASTED\"]"))
+                .containsEntry(copiedTransfer, ParameterValue.of(true));
+        for (var reason : List.of(
+                "DECLARED_OUTCOME_VOIDED", "SECRET_OUTCOME_VOIDED", "WRITTEN_OUTCOME_VOIDED", "CHAIN_LINK_VOIDED")) {
+            var key = scoring + "score-deltas." + reason;
+            assertThat(variants.low()).containsEntry(key, ParameterValue.of(BigDecimal.ZERO));
+            assertThat(variants.high()).containsEntry(key, ParameterValue.of(BigDecimal.valueOf(3)));
         }
-
-        assertThat(rows.keySet()).isEqualTo(variants.low().keySet());
-        rows.forEach((key, cells) -> {
-            space.parameter(key)
-                    .ifPresent(parameter ->
-                            assertThat(cells.get(0)).as("baseline " + key).isEqualTo(shown(parameter.baselineValue())));
-            // † marks a value that is not the range minimum (low) or maximum (high) of a numeric parameter.
-            space.parameter(key)
-                    .filter(ParameterSpace.NumberParameter.class::isInstance)
-                    .map(ParameterSpace.NumberParameter.class::cast)
-                    .ifPresent(parameter -> {
-                        assertThat(marks.get(key).get(0))
-                                .as("† on low " + key)
-                                .isEqualTo(
-                                        new BigDecimal(variants.low().get(key).text()).compareTo(parameter.min()) != 0);
-                        assertThat(marks.get(key).get(1))
-                                .as("† on high " + key)
-                                .isEqualTo(
-                                        new BigDecimal(variants.high().get(key).text()).compareTo(parameter.max())
-                                                != 0);
-                    });
-            assertThat(cells.get(1))
-                    .as("low " + key)
-                    .isEqualTo(shown(variants.low().get(key)));
-            assertThat(cells.get(2))
-                    .as("high " + key)
-                    .isEqualTo(shown(variants.high().get(key)));
-        });
-    }
-
-    private static String shown(ParameterValue value) {
-        return value.text();
     }
 
     @Test

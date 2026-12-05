@@ -1,7 +1,9 @@
 package io.github.temporalrift.workbench.experiment.infrastructure.adapter.in.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -42,7 +44,7 @@ class VariantRulesIT {
 
     private JsonNode preview(String overridesJson) throws Exception {
         var request = "{\"rulesArtifact\": {\"digest\": \"" + VariantRulesFixtures.ARTIFACT_DIGEST
-                + "\"}, \"parameterSpaceVersion\": 4, \"overrides\": " + overridesJson + "}";
+                + "\"}, \"parameterSpaceVersion\": 5, \"overrides\": " + overridesJson + "}";
         var response = mockMvc.perform(post("/api/v1/variant-rules-previews")
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_simulation:read")))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -84,11 +86,11 @@ class VariantRulesIT {
 
     @Test
     void theParameterSpaceIsServedWithItsParametersConstraintsAndHeldFixedList() throws Exception {
-        mockMvc.perform(get("/api/v1/parameter-spaces/4")
+        mockMvc.perform(get("/api/v1/parameter-spaces/5")
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_simulation:read"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.version").value(4))
-                .andExpect(jsonPath("$.parameters.length()").value(75))
+                .andExpect(jsonPath("$.version").value(5))
+                .andExpect(jsonPath("$.parameters.length()").value(84))
                 .andExpect(jsonPath("$.parameters[0].type").value("NUMBER"))
                 .andExpect(jsonPath("$.parameters[0].key").value(THRESHOLD))
                 .andExpect(jsonPath("$.parameters[0].baseline").value(20))
@@ -107,7 +109,7 @@ class VariantRulesIT {
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_simulation:read"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
-                .andExpect(jsonPath("$.items[0].version").value(4));
+                .andExpect(jsonPath("$.items[0].version").value(5));
     }
 
     @Test
@@ -116,6 +118,64 @@ class VariantRulesIT {
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_simulation:read"))))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void choiceAndListParametersAndTheRetiredKeyAreServed() throws Exception {
+        var protection = "game.rules.tapestry.protection";
+        var awards = "game.rules.standings.awards";
+        var eraserCredit = "game.rules.scoring.exclusive-credit-groups.eraser-credit";
+
+        mockMvc.perform(get("/api/v1/parameter-spaces/5")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_simulation:read"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.parameters[?(@.key=='" + protection + "')].type")
+                        .value("CHOICE"))
+                .andExpect(jsonPath("$.parameters[?(@.key=='" + protection + "')].baseline")
+                        .value("CONFLICT_STANDS"))
+                .andExpect(jsonPath("$.parameters[?(@.key=='" + protection + "')].values[2]")
+                        .value("BLOCKS_ERASURE"))
+                .andExpect(jsonPath("$.parameters[?(@.key=='" + awards + "')].type")
+                        .value("LIST"))
+                .andExpect(jsonPath("$.parameters[?(@.key=='" + awards + "')].baseline[0]")
+                        .value(2))
+                .andExpect(jsonPath("$.parameters[?(@.key=='" + awards + "')].rule.kind")
+                        .value("NON_INCREASING_INTEGERS"))
+                .andExpect(jsonPath("$.parameters[?(@.key=='" + awards + "')].rule.firstMax")
+                        .value(4))
+                .andExpect(jsonPath("$.parameters[?(@.key=='" + eraserCredit + "')].baseline")
+                        .value(contains(nullValue())))
+                .andExpect(jsonPath("$.parameters[?(@.key=='" + eraserCredit + "')].optional")
+                        .value(true))
+                .andExpect(jsonPath("$.parameters[?(@.key=='" + eraserCredit + "')].rule.kind")
+                        .value("ALLOWED_LISTS"))
+                .andExpect(jsonPath("$.parameters[?(@.key=='" + eraserCredit + "')].rule.lists[0][2]")
+                        .value("ANNIHILATION_WASTED"))
+                .andExpect(jsonPath("$.retired[0].key").value("game.rules.tapestry-absorbs-chain-conflict"))
+                .andExpect(jsonPath("$.retired[0].replacement").value(protection));
+    }
+
+    @Test
+    void aPreviewAppliesAChoiceAListAndAnAbsentGroup() throws Exception {
+        var protection = "game.rules.tapestry.protection";
+        var awards = "game.rules.standings.awards";
+        var eraserCredit = "game.rules.scoring.exclusive-credit-groups.eraser-credit";
+
+        var preview = preview("{\"" + protection + "\": \"BLOCKS_ERASURE\", \"" + awards + "\": [3, 1, 0], \""
+                + eraserCredit + "\": null}");
+
+        assertThat(preview.at("/rules/properties").get(protection).asString()).isEqualTo("BLOCKS_ERASURE");
+        assertThat(preview.at("/rules/properties").get(awards)).hasToString("[3,1,0]");
+        assertThat(preview.at("/rules/properties").has(eraserCredit)).isFalse();
+        assertThat(preview.get("overrides").propertyNames()).containsExactly(awards, protection);
+    }
+
+    @Test
+    void anUnknownModeIsRefusedOutOfRange() throws Exception {
+        previewSpaceTwo("{\"game.rules.tapestry.protection\": \"SHIELDS\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.reason").value("OUT_OF_RANGE"))
+                .andExpect(jsonPath("$.field").value("overrides.game.rules.tapestry.protection"));
     }
 
     @Test
@@ -146,7 +206,7 @@ class VariantRulesIT {
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_simulation:read")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rulesArtifact\": {\"digest\": \"" + VariantRulesFixtures.ARTIFACT_DIGEST
-                                + "\"}, \"parameterSpaceVersion\": 4, \"overrides\": {\"" + THRESHOLD + "\": 27}}"))
+                                + "\"}, \"parameterSpaceVersion\": 5, \"overrides\": {\"" + THRESHOLD + "\": 27}}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
                 .andExpect(jsonPath("$.reason").value("OUT_OF_RANGE"))
@@ -159,7 +219,7 @@ class VariantRulesIT {
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_simulation:read")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rulesArtifact\": {\"digest\": \"" + VariantRulesFixtures.ARTIFACT_DIGEST
-                                + "\"}, \"parameterSpaceVersion\": 4,"
+                                + "\"}, \"parameterSpaceVersion\": 5,"
                                 + " \"overrides\": {\"game.rules.tapestry-absorbs-chain-conflict\": true}}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.reason").value("UNKNOWN_PARAMETER"))
@@ -173,7 +233,7 @@ class VariantRulesIT {
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_simulation:read")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rulesArtifact\": {\"digest\": \"" + VariantRulesFixtures.ARTIFACT_DIGEST
-                                + "\"}, \"parameterSpaceVersion\": 4,"
+                                + "\"}, \"parameterSpaceVersion\": 5,"
                                 + " \"overrides\": {\"game.rules.card-category-weights.PARADOX\": 20}}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.reason").value("CONSTRAINT_VIOLATED"))
@@ -260,7 +320,7 @@ class VariantRulesIT {
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_simulation:read")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rulesArtifact\": {\"digest\": \"" + VariantRulesFixtures.ARTIFACT_DIGEST
-                                + "\"}, \"parameterSpaceVersion\": 4, \"overrides\": {\"" + THRESHOLD + "\": true}}"))
+                                + "\"}, \"parameterSpaceVersion\": 5, \"overrides\": {\"" + THRESHOLD + "\": true}}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
                 .andExpect(jsonPath("$.reason").value("WRONG_TYPE"))
@@ -291,15 +351,15 @@ class VariantRulesIT {
                 .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_simulation:read")))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"rulesArtifact\": {\"digest\": \"" + VariantRulesFixtures.ARTIFACT_DIGEST
-                        + "\"}, \"parameterSpaceVersion\": 4, \"overrides\": " + overridesJson + "}"));
+                        + "\"}, \"parameterSpaceVersion\": 5, \"overrides\": " + overridesJson + "}"));
     }
 
     @Test
     void parameterSpaceTwoServesTheBetWindowInPlaceOfTheRewriteWindowAndAThreadShiftFromZero() throws Exception {
-        mockMvc.perform(get("/api/v1/parameter-spaces/4")
+        mockMvc.perform(get("/api/v1/parameter-spaces/5")
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_simulation:read"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.version").value(4))
+                .andExpect(jsonPath("$.version").value(5))
                 .andExpect(jsonPath("$.parameters[?(@.key=='game.rules.faction-bet-latest-round')].baseline")
                         .value(2))
                 .andExpect(jsonPath("$.parameters[?(@.key=='game.rules.rewrite-latest-round')]")
@@ -308,7 +368,7 @@ class VariantRulesIT {
                         .value(0))
                 .andExpect(jsonPath("$.parameters[?(@.key=='game.rules.probability.thread-shift')].baseline")
                         .value(0))
-                .andExpect(jsonPath("$.parameters.length()").value(75))
+                .andExpect(jsonPath("$.parameters.length()").value(84))
                 .andExpect(jsonPath("$.parameters[?(@.key=='" + EARLIEST_ROUND + "')].type")
                         .value("NUMBER"))
                 .andExpect(jsonPath("$.parameters[?(@.key=='" + EARLIEST_ROUND + "')].baseline")
@@ -340,7 +400,7 @@ class VariantRulesIT {
     void theRecordingVariantTurnsNormalVictoryOffAndItsEffectiveRulesCarryFalse() throws Exception {
         var normalVictory = "game.rules.victory.normal-victory";
 
-        mockMvc.perform(get("/api/v1/parameter-spaces/4")
+        mockMvc.perform(get("/api/v1/parameter-spaces/5")
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_simulation:read"))))
                 .andExpect(jsonPath("$.parameters[?(@.key=='" + normalVictory + "')].type")
                         .value("BOOLEAN"))

@@ -16,7 +16,7 @@ public final class FactionSearchBundle {
     public static final String VERSION = BaselinePolicies.VERSION;
 
     /** Bump whenever what the bundle decides for a given parameter set changes. */
-    static final String REVISION = "1";
+    static final String REVISION = "2";
 
     private static final String DESCRIPTION = "faction-spread with its preferences, leans, thresholds and spread"
             + " behaviors as parameters, so a search can find strategies the standard bots never play; at its defaults"

@@ -18,6 +18,7 @@ import tools.jackson.databind.JsonNode;
 import io.github.temporalrift.workbench.experiment.ManifestFormat;
 import io.github.temporalrift.workbench.experiment.domain.port.out.PolicyReferenceVerifier;
 import io.github.temporalrift.workbench.shared.game.Faction;
+import io.github.temporalrift.workbench.shared.rules.ParameterValue;
 
 /**
  * Validates a frozen experiment manifest against the published boundary rules. Structural problems
@@ -166,9 +167,12 @@ public final class ExperimentValidator {
         }
         // Whether the value's type fits its parameter is decided against the parameter space, as WRONG_TYPE.
         for (var entry : overrides.properties()) {
-            if (!entry.getValue().isNumber() && !entry.getValue().isBoolean()) {
+            try {
+                ParameterValue.of(entry.getValue());
+            } catch (IllegalArgumentException _) {
                 throw invalid(
-                        path + OVERRIDES_FIELD + "." + entry.getKey(), "an override must be a number or a boolean");
+                        path + OVERRIDES_FIELD + "." + entry.getKey(),
+                        "an override must be a number, a boolean, a string, a list of numbers and strings, or null");
             }
         }
         if (!overrides.isEmpty() && version == null) {
