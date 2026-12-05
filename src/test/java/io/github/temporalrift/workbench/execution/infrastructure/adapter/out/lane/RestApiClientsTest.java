@@ -80,7 +80,9 @@ class RestApiClientsTest {
     void theProjectionStateIsReadAsTheBotAndParsedFromTheContractJson() {
         responseBody = """
                 {
-                  "gameId": "%s", "eraNumber": 2, "winScoreThreshold": 20, "revision": 7,
+                  "gameId": "%s", "eraNumber": 2, "revision": 7,
+                  "victory": {"standingsFormat": "TOTAL", "normalVictory": true,
+                      "winScoreThreshold": 20},
                   "phase": "HAND_SELECTION", "roundNumber": null,
                   "myFaction": "ERASERS",
                   "myHand": [],
