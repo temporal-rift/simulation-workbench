@@ -67,6 +67,22 @@ class SlotEventRouterTest {
     }
 
     @Test
+    void restrictedRoundTopicsOnlyReachTheirDesignatedServiceAndCannotBeObserved() {
+        bindAll();
+        router.publish(message(SlotEventRouter.ACTOR_ROUND_PLANS, "receipt"));
+        router.publish(message(SlotEventRouter.ROUND_RESOLUTION, "frozen"));
+        awaitIdle();
+
+        assertThat(read.payloads()).containsExactly("receipt");
+        assertThat(timeline.payloads()).containsExactly("frozen");
+        assertThat(game.payloads()).isEmpty();
+        assertThatThrownBy(() -> router.routed(SlotEventRouter.ACTOR_ROUND_PLANS, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> router.routed(SlotEventRouter.ROUND_RESOLUTION, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void aRecordIsDeliveredToAServiceOnlyAfterItsPreviousDeliveryReturned() {
         var firstEntered = new CountDownLatch(1);
         var releaseFirst = new CountDownLatch(1);

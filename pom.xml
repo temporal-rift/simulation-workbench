@@ -8,7 +8,7 @@
     <parent>
         <groupId>io.github.temporal-rift</groupId>
         <artifactId>temporal-rift-bom</artifactId>
-        <version>2.2.3</version>
+        <version>2.3.0</version>
         <relativePath/>
     </parent>
 
@@ -63,7 +63,7 @@
         <!-- Pinned participant/event contracts: consumed via generated clients/interfaces only.
              Never hand-copy engine or player-contract types into this repository. -->
         <session-event.version>8.0.0</session-event.version>
-        <action-event.version>9.9.0</action-event.version>
+        <action-event.version>10.0.0</action-event.version>
         <timeline-event.version>7.9.0</timeline-event.version>
         <scoring-event.version>3.5.0</scoring-event.version>
         <session-api.version>3.0.0</session-api.version>

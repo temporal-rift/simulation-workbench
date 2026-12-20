@@ -17,13 +17,15 @@ import io.github.temporalrift.workbench.execution.LaneService;
 /**
  * Carries the records the services of one slot publish to the services that consume them, as the broker would for one
  * game: a record reaches a consuming service once, after the one before it on the same topic returned from that
- * service, and a record is never offered to the service that published its topic. Every record is also retained until
- * the router closes, so an observer reads what was routed from any offset; closing releases them.
+ * service, and a record is never offered to the service that published its topic. Public records are retained until
+ * the router closes for observer replay. Restricted topics are delivered only to their designated service.
  */
 final class SlotEventRouter implements AutoCloseable {
 
     static final String GAME_EVENTS = "game.events";
     static final String TIMELINE_EVENTS = "timeline.events";
+    static final String ACTOR_ROUND_PLANS = "game.actor-round-plans";
+    static final String ROUND_RESOLUTION = "game.round-resolution";
 
     static final String GAME_SERVICE = LaneService.GAME.serviceName();
     static final String TIMELINE_SERVICE = LaneService.TIMELINE.serviceName();
@@ -32,7 +34,9 @@ final class SlotEventRouter implements AutoCloseable {
     /** The services that consume each topic. */
     private static final Map<String, List<String>> CONSUMERS = Map.of(
             GAME_EVENTS, List.of(TIMELINE_SERVICE, READ_SERVICE),
-            TIMELINE_EVENTS, List.of(GAME_SERVICE, READ_SERVICE));
+            TIMELINE_EVENTS, List.of(GAME_SERVICE, READ_SERVICE),
+            ACTOR_ROUND_PLANS, List.of(READ_SERVICE),
+            ROUND_RESOLUTION, List.of(TIMELINE_SERVICE));
 
     /** One record as a service published it, at its position on its topic. */
     record Routed(String topic, long offset, String key, Map<String, String> headers, byte[] payload) {
@@ -165,8 +169,11 @@ final class SlotEventRouter implements AutoCloseable {
         return failure.get();
     }
 
-    /** The records routed on {@code topic} from {@code offset} on. */
+    /** The public records routed on {@code topic} from {@code offset} on. */
     List<Routed> routed(String topic, long offset) {
+        if (!GAME_EVENTS.equals(topic) && !TIMELINE_EVENTS.equals(topic)) {
+            throw new IllegalArgumentException("Topic is not available for observation: " + topic);
+        }
         synchronized (lock) {
             var onTopic = log.getOrDefault(topic, List.of());
             return List.copyOf(onTopic.subList((int) Math.min(offset, onTopic.size()), onTopic.size()));
