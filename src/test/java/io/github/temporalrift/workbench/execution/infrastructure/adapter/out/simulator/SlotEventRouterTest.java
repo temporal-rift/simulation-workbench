@@ -68,12 +68,15 @@ class SlotEventRouterTest {
 
     @Test
     void restrictedRoundTopicsOnlyReachTheirDesignatedServiceAndCannotBeObserved() {
-        bindAll();
         router.publish(message(SlotEventRouter.ACTOR_ROUND_PLANS, "receipt"));
+        bindAll();
+        router.publish(message(SlotEventRouter.ACTOR_ROUND_PLANS, "second"));
         router.publish(message(SlotEventRouter.ROUND_RESOLUTION, "frozen"));
         awaitIdle();
 
-        assertThat(read.payloads()).containsExactly("receipt");
+        assertThat(read.payloads()).containsExactly("receipt", "second");
+        assertThat(router.reusable()).isTrue();
+        assertThat(router).extracting("log").isEqualTo(Map.of());
         assertThat(timeline.payloads()).containsExactly("frozen");
         assertThat(game.payloads()).isEmpty();
         assertThatThrownBy(() -> router.routed(SlotEventRouter.ACTOR_ROUND_PLANS, 0))
@@ -106,6 +109,7 @@ class SlotEventRouterTest {
         await(firstEntered);
 
         assertThat(router.idle()).isFalse();
+        assertThat(router.reusable()).isFalse();
         assertThat(order).containsExactly("start first");
 
         releaseFirst.countDown();
@@ -160,6 +164,7 @@ class SlotEventRouterTest {
         awaitIdle();
 
         assertThat(router.failure()).hasMessageContaining("timeline-service").hasMessageContaining("handler failed");
+        assertThat(router.reusable()).isFalse();
         assertThat(read.payloads()).containsExactly("a", "b");
     }
 

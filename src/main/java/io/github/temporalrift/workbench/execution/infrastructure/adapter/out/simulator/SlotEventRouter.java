@@ -73,10 +73,11 @@ final class SlotEventRouter implements AutoCloseable {
         }
     }
 
-    /** Guards {@code log}, {@code deliveries}, {@code bound} and {@code closed}; never held while a service runs. */
+    /** Guards routing state and offsets. Never held while a service runs. */
     private final Object lock = new Object();
 
     private final Map<String, List<Routed>> log = new HashMap<>();
+    private final Map<String, Long> nextOffsets = new HashMap<>();
     private final Map<String, List<Delivery>> deliveries = new HashMap<>();
     private final AtomicInteger pending = new AtomicInteger();
     private final AtomicReference<RuntimeException> failure = new AtomicReference<>();
@@ -128,14 +129,16 @@ final class SlotEventRouter implements AutoCloseable {
             if (closed) {
                 return;
             }
-            var onTopic = log.computeIfAbsent(topic, _ -> new ArrayList<>());
             var routed = new Routed(
                     topic,
-                    onTopic.size(),
+                    nextOffsets.getOrDefault(topic, 0L),
                     (String) item.get("key"),
                     Map.copyOf((Map<String, String>) item.get("headers")),
                     ((byte[]) item.get("payload")).clone());
-            onTopic.add(routed);
+            nextOffsets.put(topic, routed.offset() + 1);
+            if (!bound || observable(topic)) {
+                log.computeIfAbsent(topic, _ -> new ArrayList<>()).add(routed);
+            }
             if (bound) {
                 deliveries.get(topic).forEach(delivery -> delivery.offer(routed));
             }
@@ -156,6 +159,7 @@ final class SlotEventRouter implements AutoCloseable {
             bound = true;
             log.forEach((topic, records) ->
                     records.forEach(item -> deliveries.get(topic).forEach(delivery -> delivery.offer(item))));
+            log.keySet().removeIf(topic -> !observable(topic));
         }
     }
 
@@ -169,9 +173,18 @@ final class SlotEventRouter implements AutoCloseable {
         return failure.get();
     }
 
+    /** A pending callback can still fail after its case has closed. */
+    boolean reusable() {
+        return idle() && failure() == null;
+    }
+
+    private static boolean observable(String topic) {
+        return GAME_EVENTS.equals(topic) || TIMELINE_EVENTS.equals(topic);
+    }
+
     /** The public records routed on {@code topic} from {@code offset} on. */
     List<Routed> routed(String topic, long offset) {
-        if (!GAME_EVENTS.equals(topic) && !TIMELINE_EVENTS.equals(topic)) {
+        if (!observable(topic)) {
             throw new IllegalArgumentException("Topic is not available for observation: " + topic);
         }
         synchronized (lock) {

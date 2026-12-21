@@ -56,7 +56,8 @@ final class SimulatorSlot {
         hosting = true;
         tenancies++;
         // Reproductions reuse deterministic game IDs. A new router and services fence records from the prior play.
-        if (hostedCases.contains(caseKey)) {
+        if (hostedCases.contains(caseKey)
+                || (runtime != null && !runtime.router().reusable())) {
             stop();
         }
         if (runtime == null) {
