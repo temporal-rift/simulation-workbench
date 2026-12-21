@@ -39,10 +39,8 @@ final class SharedFramework {
     private static final CacheField EVIDENT_TYPES = new CacheField(ArchitecturallyEvidentType.class, "CACHE");
 
     /** The identifier of each event listener Modulith completed a publication for, keyed by the listener method. */
-    private static final CacheField LISTENER_IDS = new CacheField(
-            "org.springframework.modulith.events.support."
-                    + "CompletionRegisteringAdvisor$CompletionRegisteringMethodInterceptor",
-            "LISTENER_IDS");
+    private static final CacheField LISTENER_IDS =
+            new CacheField("org.springframework.modulith.events.support.ListenerIds", "IDENTIFIERS");
 
     private static final String PRIMED = "workbench.simulator.primed";
 
