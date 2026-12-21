@@ -22,6 +22,8 @@ import io.github.temporalrift.workbench.execution.LaneService;
  */
 final class SlotEventRouter implements AutoCloseable {
 
+    private static final String TOPIC_FIELD = "topic";
+
     static final String GAME_EVENTS = "game.events";
     static final String TIMELINE_EVENTS = "timeline.events";
     static final String ACTOR_ROUND_PLANS = "game.actor-round-plans";
@@ -42,7 +44,7 @@ final class SlotEventRouter implements AutoCloseable {
     record Routed(String topic, long offset, String key, Map<String, String> headers, byte[] payload) {
 
         Map<String, Object> asDelivered() {
-            return Map.of("topic", topic, "key", key, "headers", headers, "payload", payload);
+            return Map.of(TOPIC_FIELD, topic, "key", key, "headers", headers, "payload", payload);
         }
 
         @Override
@@ -121,7 +123,7 @@ final class SlotEventRouter implements AutoCloseable {
     /** Each service receives only its own publishing capability. */
     Consumer<Map<String, Object>> sinkFor(LaneService service) {
         return item -> {
-            var topic = (String) item.get("topic");
+            var topic = (String) item.get(TOPIC_FIELD);
             boolean allowed = switch (service) {
                 case GAME ->
                     GAME_EVENTS.equals(topic) || ACTOR_ROUND_PLANS.equals(topic) || ROUND_RESOLUTION.equals(topic);
@@ -138,7 +140,7 @@ final class SlotEventRouter implements AutoCloseable {
     /** Enqueues a publication for its designated consumers. */
     @SuppressWarnings("unchecked")
     void publish(Map<String, Object> item) {
-        var topic = (String) item.get("topic");
+        var topic = (String) item.get(TOPIC_FIELD);
         if (!CONSUMERS.containsKey(topic)) {
             throw new IllegalArgumentException("A record was published on the unknown topic " + topic);
         }
