@@ -68,9 +68,9 @@ class SimulatorSlotReuseTest {
     void aSlotKeepsItsServicesUntilItIsRestarted() {
         slot = slot(Duration.ZERO);
 
-        var first = slot.runtime();
+        var first = slot.runtime(UUID.randomUUID());
         slot.released();
-        var second = slot.runtime();
+        var second = slot.runtime(UUID.randomUUID());
         slot.restart();
 
         assertThat(second).isSameAs(first);
@@ -79,22 +79,49 @@ class SimulatorSlotReuseTest {
     }
 
     @Test
+    void replayingAPreviousCaseKeyReplacesTheServicesAndRouter() {
+        slot = slot(Duration.ZERO);
+        var replayedCase = UUID.randomUUID();
+        var first = slot.runtime(replayedCase);
+        slot.released();
+        var intervening = slot.runtime(UUID.randomUUID());
+        slot.released();
+        var replay = slot.runtime(replayedCase);
+
+        assertThat(intervening).isSameAs(first);
+        assertThat(replay).isNotSameAs(first);
+        assertThat(replay.router()).isNotSameAs(first.router());
+
+        first.router()
+                .publish(Map.of(
+                        "topic",
+                        SlotEventRouter.TIMELINE_EVENTS,
+                        "key",
+                        replayedCase.toString(),
+                        "headers",
+                        Map.of("eventType", "RoundResolutionSettled"),
+                        "payload",
+                        new byte[0]));
+        assertThat(replay.router().routed(SlotEventRouter.TIMELINE_EVENTS, 0)).isEmpty();
+    }
+
+    @Test
     void anIdleSlotStopsItsServicesAndStartsThemForItsNextCase() {
         slot = slot(Duration.ofMinutes(10));
-        var first = slot.runtime();
+        var first = slot.runtime(UUID.randomUUID());
 
         slot.released();
         assertThat(scheduler.delays()).containsExactly(Duration.ofMinutes(10));
         scheduler.runAll();
 
         assertThat(slot.running()).isEmpty();
-        assertThat(slot.runtime()).isNotSameAs(first);
+        assertThat(slot.runtime(UUID.randomUUID())).isNotSameAs(first);
     }
 
     @Test
     void servicesRestartedAfterTheIdleStopAlreadyRanStopOnceIdleAgain() {
         slot = slot(Duration.ofMinutes(10));
-        slot.runtime();
+        slot.runtime(UUID.randomUUID());
         slot.released();
         scheduler.runAll();
         assertThat(slot.running()).as("the idle stop ran before the recovery").isEmpty();
@@ -109,10 +136,10 @@ class SimulatorSlotReuseTest {
     @Test
     void aSlotThatTookAnotherCaseIsNotStoppedByAnEarlierIdleTimeout() {
         slot = slot(Duration.ofMinutes(10));
-        var first = slot.runtime();
+        var first = slot.runtime(UUID.randomUUID());
         slot.released();
 
-        assertThat(slot.runtime()).isSameAs(first);
+        assertThat(slot.runtime(UUID.randomUUID())).isSameAs(first);
         scheduler.runAll();
 
         assertThat(slot.running()).containsSame(first);
@@ -276,7 +303,7 @@ class SimulatorSlotReuseTest {
         return new CaseLane.CaseContext(
                 new UUID(1, 1),
                 new UUID(5, 5),
-                new UUID(6, 6),
+                UUID.randomUUID(),
                 "42",
                 "f".repeat(64),
                 new CaseRules(new TreeMap<>(), "e".repeat(64)),

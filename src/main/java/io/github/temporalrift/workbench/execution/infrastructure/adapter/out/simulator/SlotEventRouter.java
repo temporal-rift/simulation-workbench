@@ -17,13 +17,17 @@ import io.github.temporalrift.workbench.execution.LaneService;
 /**
  * Carries the records the services of one slot publish to the services that consume them, as the broker would for one
  * game: a record reaches a consuming service once, after the one before it on the same topic returned from that
- * service, and a record is never offered to the service that published its topic. Every record is also retained until
- * the router closes, so an observer reads what was routed from any offset; closing releases them.
+ * service, and a record is never offered to the service that published its topic. Public records are retained until
+ * the router closes for observer replay. Restricted topics are delivered only to their designated service.
  */
 final class SlotEventRouter implements AutoCloseable {
 
+    private static final String TOPIC_FIELD = "topic";
+
     static final String GAME_EVENTS = "game.events";
     static final String TIMELINE_EVENTS = "timeline.events";
+    static final String ACTOR_ROUND_PLANS = "game.actor-round-plans";
+    static final String ROUND_RESOLUTION = "game.round-resolution";
 
     static final String GAME_SERVICE = LaneService.GAME.serviceName();
     static final String TIMELINE_SERVICE = LaneService.TIMELINE.serviceName();
@@ -32,13 +36,15 @@ final class SlotEventRouter implements AutoCloseable {
     /** The services that consume each topic. */
     private static final Map<String, List<String>> CONSUMERS = Map.of(
             GAME_EVENTS, List.of(TIMELINE_SERVICE, READ_SERVICE),
-            TIMELINE_EVENTS, List.of(GAME_SERVICE, READ_SERVICE));
+            TIMELINE_EVENTS, List.of(GAME_SERVICE, READ_SERVICE),
+            ACTOR_ROUND_PLANS, List.of(READ_SERVICE),
+            ROUND_RESOLUTION, List.of(TIMELINE_SERVICE));
 
     /** One record as a service published it, at its position on its topic. */
     record Routed(String topic, long offset, String key, Map<String, String> headers, byte[] payload) {
 
         Map<String, Object> asDelivered() {
-            return Map.of("topic", topic, "key", key, "headers", headers, "payload", payload);
+            return Map.of(TOPIC_FIELD, topic, "key", key, "headers", headers, "payload", payload);
         }
 
         @Override
@@ -69,10 +75,11 @@ final class SlotEventRouter implements AutoCloseable {
         }
     }
 
-    /** Guards {@code log}, {@code deliveries}, {@code bound} and {@code closed}; never held while a service runs. */
+    /** Guards routing state and offsets. Never held while a service runs. */
     private final Object lock = new Object();
 
     private final Map<String, List<Routed>> log = new HashMap<>();
+    private final Map<String, Long> nextOffsets = new HashMap<>();
     private final Map<String, List<Delivery>> deliveries = new HashMap<>();
     private final AtomicInteger pending = new AtomicInteger();
     private final AtomicReference<RuntimeException> failure = new AtomicReference<>();
@@ -113,10 +120,27 @@ final class SlotEventRouter implements AutoCloseable {
         }
     }
 
-    /** The sink a publishing service hands each record to. */
+    /** Each service receives only its own publishing capability. */
+    Consumer<Map<String, Object>> sinkFor(LaneService service) {
+        return item -> {
+            var topic = (String) item.get(TOPIC_FIELD);
+            boolean allowed = switch (service) {
+                case GAME ->
+                    GAME_EVENTS.equals(topic) || ACTOR_ROUND_PLANS.equals(topic) || ROUND_RESOLUTION.equals(topic);
+                case TIMELINE -> TIMELINE_EVENTS.equals(topic);
+                case READ -> false;
+            };
+            if (!allowed) {
+                throw new IllegalArgumentException(service.serviceName() + " cannot publish to " + topic);
+            }
+            publish(item);
+        };
+    }
+
+    /** Enqueues a publication for its designated consumers. */
     @SuppressWarnings("unchecked")
     void publish(Map<String, Object> item) {
-        var topic = (String) item.get("topic");
+        var topic = (String) item.get(TOPIC_FIELD);
         if (!CONSUMERS.containsKey(topic)) {
             throw new IllegalArgumentException("A record was published on the unknown topic " + topic);
         }
@@ -124,14 +148,16 @@ final class SlotEventRouter implements AutoCloseable {
             if (closed) {
                 return;
             }
-            var onTopic = log.computeIfAbsent(topic, _ -> new ArrayList<>());
             var routed = new Routed(
                     topic,
-                    onTopic.size(),
+                    nextOffsets.getOrDefault(topic, 0L),
                     (String) item.get("key"),
                     Map.copyOf((Map<String, String>) item.get("headers")),
                     ((byte[]) item.get("payload")).clone());
-            onTopic.add(routed);
+            nextOffsets.put(topic, routed.offset() + 1);
+            if (!bound || observable(topic)) {
+                log.computeIfAbsent(topic, _ -> new ArrayList<>()).add(routed);
+            }
             if (bound) {
                 deliveries.get(topic).forEach(delivery -> delivery.offer(routed));
             }
@@ -152,6 +178,7 @@ final class SlotEventRouter implements AutoCloseable {
             bound = true;
             log.forEach((topic, records) ->
                     records.forEach(item -> deliveries.get(topic).forEach(delivery -> delivery.offer(item))));
+            log.keySet().removeIf(topic -> !observable(topic));
         }
     }
 
@@ -165,8 +192,20 @@ final class SlotEventRouter implements AutoCloseable {
         return failure.get();
     }
 
-    /** The records routed on {@code topic} from {@code offset} on. */
+    /** A pending callback can still fail after its case has closed. */
+    boolean reusable() {
+        return idle() && failure() == null;
+    }
+
+    private static boolean observable(String topic) {
+        return GAME_EVENTS.equals(topic) || TIMELINE_EVENTS.equals(topic);
+    }
+
+    /** The public records routed on {@code topic} from {@code offset} on. */
     List<Routed> routed(String topic, long offset) {
+        if (!observable(topic)) {
+            throw new IllegalArgumentException("Topic is not available for observation: " + topic);
+        }
         synchronized (lock) {
             var onTopic = log.getOrDefault(topic, List.of());
             return List.copyOf(onTopic.subList((int) Math.min(offset, onTopic.size()), onTopic.size()));

@@ -21,12 +21,13 @@ import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
+import io.github.temporalrift.workbench.execution.LaneService;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.LaneEndpoints;
 
 /**
  * The three services of one slot, started in this JVM under profile {@code in-memory} as children of a parent context
- * that supplies what they cannot get from a deployment: the event sink their publications leave through, the rules
- * they play under, and the issuer whose tokens they trust. They listen on loopback ports of the operating system's
+ * that supplies their rules and token issuer. Each child receives its own event sink.
+ * They listen on loopback ports of the operating system's
  * choosing and keep all state in their contexts, so closing the runtime leaves nothing behind.
  */
 final class SlotRuntime implements AutoCloseable {
@@ -100,15 +101,26 @@ final class SlotRuntime implements AutoCloseable {
         var issuer = new SimulatorIssuer(clock);
         var parent = new AnnotationConfigApplicationContext();
         parent.getEnvironment().getPropertySources().addFirst(build.rules());
-        parent.registerBean(
-                "simulationEventSink", Consumer.class, () -> (Consumer<Map<String, Object>>) router::publish);
         parent.registerBean(JwtDecoder.class, issuer::decoder);
         parent.refresh();
         var children = new ArrayList<Hosted>();
         try (var startup = new Startup(router, parent, children)) {
-            var read = host(build.read(), parent, children, List.of(), SIMULATION_DEPLOYMENT);
-            var timeline = host(build.timeline(), parent, children, List.of(), SIMULATION_DEPLOYMENT);
-            var game = host(build.game(), parent, children, List.of(GAME_RATE_LIMIT), SIMULATION_DEPLOYMENT);
+            var read = host(
+                    build.read(), parent, children, router.sinkFor(LaneService.READ), List.of(), SIMULATION_DEPLOYMENT);
+            var timeline = host(
+                    build.timeline(),
+                    parent,
+                    children,
+                    router.sinkFor(LaneService.TIMELINE),
+                    List.of(),
+                    SIMULATION_DEPLOYMENT);
+            var game = host(
+                    build.game(),
+                    parent,
+                    children,
+                    router.sinkFor(LaneService.GAME),
+                    List.of(GAME_RATE_LIMIT),
+                    SIMULATION_DEPLOYMENT);
             router.bind(Map.of(
                     SlotEventRouter.GAME_SERVICE, delivery(game),
                     SlotEventRouter.TIMELINE_SERVICE, delivery(timeline),
@@ -152,6 +164,7 @@ final class SlotRuntime implements AutoCloseable {
             ServiceJar jar,
             ConfigurableApplicationContext parent,
             List<Hosted> started,
+            Consumer<Map<String, Object>> sink,
             List<String> arguments,
             String... properties) {
         var loader = new ServiceClassLoader(jar, SlotRuntime.class.getClassLoader());
@@ -162,6 +175,7 @@ final class SlotRuntime implements AutoCloseable {
         try {
             var builder = new SpringApplicationBuilder(loader.loadClass(jar.startClass()))
                     .parent(parent)
+                    .initializers(context -> context.getBeanFactory().registerSingleton("simulationEventSink", sink))
                     .profiles("in-memory")
                     .resourceLoader(new DefaultResourceLoader(loader))
                     .bannerMode(Banner.Mode.OFF)

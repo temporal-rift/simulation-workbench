@@ -16,6 +16,8 @@ import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import io.github.temporalrift.workbench.execution.LaneService;
+
 class SlotEventRouterTest {
 
     private final SlotEventRouter router = new SlotEventRouter();
@@ -67,6 +69,44 @@ class SlotEventRouterTest {
     }
 
     @Test
+    void onlyGameServiceCanPublishRestrictedRecords() {
+        bindAll();
+        var gameSink = router.sinkFor(LaneService.GAME);
+        var timelineSink = router.sinkFor(LaneService.TIMELINE);
+        var readSink = router.sinkFor(LaneService.READ);
+        for (var topic : List.of(SlotEventRouter.ACTOR_ROUND_PLANS, SlotEventRouter.ROUND_RESOLUTION)) {
+            var item = message(topic, topic);
+            assertThatThrownBy(() -> timelineSink.accept(item)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> readSink.accept(item)).isInstanceOf(IllegalArgumentException.class);
+            gameSink.accept(item);
+        }
+        timelineSink.accept(message(SlotEventRouter.TIMELINE_EVENTS, "settled"));
+        awaitIdle();
+        assertThat(read.payloads()).containsExactlyInAnyOrder(SlotEventRouter.ACTOR_ROUND_PLANS, "settled");
+        assertThat(timeline.payloads()).containsExactly(SlotEventRouter.ROUND_RESOLUTION);
+        assertThat(game.payloads()).containsExactly("settled");
+    }
+
+    @Test
+    void restrictedRoundTopicsOnlyReachTheirDesignatedServiceAndCannotBeObserved() {
+        router.publish(message(SlotEventRouter.ACTOR_ROUND_PLANS, "receipt"));
+        bindAll();
+        router.publish(message(SlotEventRouter.ACTOR_ROUND_PLANS, "second"));
+        router.publish(message(SlotEventRouter.ROUND_RESOLUTION, "frozen"));
+        awaitIdle();
+
+        assertThat(read.payloads()).containsExactly("receipt", "second");
+        assertThat(router.reusable()).isTrue();
+        assertThat(router).extracting("log").isEqualTo(Map.of());
+        assertThat(timeline.payloads()).containsExactly("frozen");
+        assertThat(game.payloads()).isEmpty();
+        assertThatThrownBy(() -> router.routed(SlotEventRouter.ACTOR_ROUND_PLANS, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> router.routed(SlotEventRouter.ROUND_RESOLUTION, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void aRecordIsDeliveredToAServiceOnlyAfterItsPreviousDeliveryReturned() {
         var firstEntered = new CountDownLatch(1);
         var releaseFirst = new CountDownLatch(1);
@@ -90,6 +130,7 @@ class SlotEventRouterTest {
         await(firstEntered);
 
         assertThat(router.idle()).isFalse();
+        assertThat(router.reusable()).isFalse();
         assertThat(order).containsExactly("start first");
 
         releaseFirst.countDown();
@@ -144,6 +185,7 @@ class SlotEventRouterTest {
         awaitIdle();
 
         assertThat(router.failure()).hasMessageContaining("timeline-service").hasMessageContaining("handler failed");
+        assertThat(router.reusable()).isFalse();
         assertThat(read.payloads()).containsExactly("a", "b");
     }
 
