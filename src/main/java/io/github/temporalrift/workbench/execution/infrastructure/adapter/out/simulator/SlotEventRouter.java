@@ -118,7 +118,24 @@ final class SlotEventRouter implements AutoCloseable {
         }
     }
 
-    /** The sink a publishing service hands each record to. */
+    /** Each service receives only its own publishing capability. */
+    Consumer<Map<String, Object>> sinkFor(LaneService service) {
+        return item -> {
+            var topic = (String) item.get("topic");
+            boolean allowed = switch (service) {
+                case GAME ->
+                    GAME_EVENTS.equals(topic) || ACTOR_ROUND_PLANS.equals(topic) || ROUND_RESOLUTION.equals(topic);
+                case TIMELINE -> TIMELINE_EVENTS.equals(topic);
+                case READ -> false;
+            };
+            if (!allowed) {
+                throw new IllegalArgumentException(service.serviceName() + " cannot publish to " + topic);
+            }
+            publish(item);
+        };
+    }
+
+    /** Enqueues a publication for its designated consumers. */
     @SuppressWarnings("unchecked")
     void publish(Map<String, Object> item) {
         var topic = (String) item.get("topic");

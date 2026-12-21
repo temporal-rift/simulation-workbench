@@ -59,12 +59,12 @@ final class SimulatorEventObserver implements GameEventObserver {
 
     @Override
     public synchronized boolean drain() {
+        // Callbacks record failure before decrementing pending. Read idle first to see any completed failure.
+        var delivered = router.idle();
         var failure = router.failure();
         if (failure != null) {
             throw new AttemptFailedException(FailureCode.EXECUTION_FAILED, failure.getMessage(), failure);
         }
-        // Idle is read before the records: everything published before it was true is delivered and retained here.
-        var delivered = router.idle();
         var advanced = new HashMap<String, Long>();
         for (var topic : TOPICS) {
             var from = positions.get(topic);

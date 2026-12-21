@@ -16,6 +16,8 @@ import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import io.github.temporalrift.workbench.execution.LaneService;
+
 class SlotEventRouterTest {
 
     private final SlotEventRouter router = new SlotEventRouter();
@@ -64,6 +66,25 @@ class SlotEventRouterTest {
         assertThat(game.payloads()).containsExactly("t");
         assertThat(read.payloads()).containsExactly("t");
         assertThat(timeline.payloads()).isEmpty();
+    }
+
+    @Test
+    void onlyGameServiceCanPublishRestrictedRecords() {
+        bindAll();
+        var gameSink = router.sinkFor(LaneService.GAME);
+        var timelineSink = router.sinkFor(LaneService.TIMELINE);
+        var readSink = router.sinkFor(LaneService.READ);
+        for (var topic : List.of(SlotEventRouter.ACTOR_ROUND_PLANS, SlotEventRouter.ROUND_RESOLUTION)) {
+            var item = message(topic, topic);
+            assertThatThrownBy(() -> timelineSink.accept(item)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> readSink.accept(item)).isInstanceOf(IllegalArgumentException.class);
+            gameSink.accept(item);
+        }
+        timelineSink.accept(message(SlotEventRouter.TIMELINE_EVENTS, "settled"));
+        awaitIdle();
+        assertThat(read.payloads()).containsExactlyInAnyOrder(SlotEventRouter.ACTOR_ROUND_PLANS, "settled");
+        assertThat(timeline.payloads()).containsExactly(SlotEventRouter.ROUND_RESOLUTION);
+        assertThat(game.payloads()).containsExactly("settled");
     }
 
     @Test
