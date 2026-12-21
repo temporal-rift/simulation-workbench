@@ -2,8 +2,10 @@ package io.github.temporalrift.workbench.execution.infrastructure.adapter.out.si
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.core.NestedExceptionUtils;
@@ -13,11 +15,8 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.shared.execution.FailureCode;
 
 /**
- * One set of the three services hosted in this JVM. A slot plays one case at a time on services it keeps across
- * cases, as a real lane does: each case's execution context is closed on them before the next opens, which leaves them
- * as clean as newly started ones. The services are started for the first case and restarted only to recover the
- * slot, after a close failed or a service still held an earlier case. A slot that hosted no case for its idle timeout
- * stops them, so a workbench with no run in progress gives their memory back.
+ * Hosts one case at a time on three embedded services. Distinct cases reuse the services after closure.
+ * A repeated case key or failed cleanup starts fresh services. Idle slots eventually release their memory.
  */
 final class SimulatorSlot {
 
@@ -27,6 +26,7 @@ final class SimulatorSlot {
     private final Clock clock;
     private final Duration idleTimeout;
     private final ResetScheduler scheduler;
+    private final Set<UUID> hostedCases = new HashSet<>();
     private SlotRuntime runtime;
     private boolean hosting;
     private long tenancies;
@@ -52,12 +52,17 @@ final class SimulatorSlot {
     }
 
     /** The running services for the case about to be hosted, started when the slot holds none. */
-    synchronized SlotRuntime runtime() {
+    synchronized SlotRuntime runtime(UUID caseKey) {
         hosting = true;
         tenancies++;
+        // Reproductions reuse deterministic game IDs. A new router and services fence records from the prior play.
+        if (hostedCases.contains(caseKey)) {
+            stop();
+        }
         if (runtime == null) {
             runtime = start();
         }
+        hostedCases.add(caseKey);
         return runtime;
     }
 
@@ -89,6 +94,7 @@ final class SimulatorSlot {
 
     /** Stops the services and drops everything they held. */
     synchronized void stop() {
+        hostedCases.clear();
         if (runtime != null) {
             var stopping = runtime;
             runtime = null;

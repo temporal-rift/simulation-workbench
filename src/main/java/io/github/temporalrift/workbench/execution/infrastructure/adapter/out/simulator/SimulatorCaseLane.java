@@ -34,7 +34,7 @@ final class SimulatorCaseLane implements CaseLane {
     public GameSession open(CaseContext context) {
         // From here the slot hosts the case, so returning it must close whatever context reached its services.
         tenancy.host(context);
-        var runtime = slot.runtime();
+        var runtime = slot.runtime(context.caseKey());
         var endpoints = SimulatorLanePool.endpoints(slot, runtime, hosting.bundle(), hosting.provenance());
         var services = new LaneServices(
                 hosting.commands(),
