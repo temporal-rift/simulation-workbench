@@ -216,11 +216,11 @@ class VariantMaterializerTest {
     }
 
     @Test
-    void theAliasOfAScoreFollowsItsSource() {
+    void exposeUsesOnlyTheRevealReason() {
         var materialized = materialize("game.rules.scoring.score-deltas.EXPOSE_SIGNATURE_REVEALED", 3);
 
         assertThat(materialized.rules().number("game.rules.scoring.score-deltas.EXPOSE_CHANGED_PLAYER_BEHAVIOR"))
-                .contains(new BigDecimal("3"));
+                .isEmpty();
     }
 
     @Test
