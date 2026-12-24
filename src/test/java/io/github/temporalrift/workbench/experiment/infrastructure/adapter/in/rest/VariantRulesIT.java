@@ -97,7 +97,11 @@ class VariantRulesIT {
                 .andExpect(jsonPath("$.parameters[0].min").value(16))
                 .andExpect(jsonPath("$.parameters[0].max").value(26))
                 .andExpect(jsonPath("$.parameters[0].step").value(1))
-                .andExpect(jsonPath("$.derived.length()").value(4))
+                .andExpect(jsonPath("$.derived[*].key")
+                        .value(contains(
+                                "game.rules.probability.suppress-shift.I",
+                                "game.rules.probability.suppress-shift.II",
+                                "game.rules.probability.suppress-shift.III")))
                 .andExpect(jsonPath("$.constraints.length()").value(12))
                 .andExpect(jsonPath("$.constraints[8].id").value("C-11"))
                 .andExpect(jsonPath("$.heldFixed[0].key").value("game.rules.max-eras"));

@@ -859,11 +859,6 @@
       "key": "game.rules.probability.suppress-shift.III",
       "from": "game.rules.probability.push-shift.III",
       "factor": -1
-    },
-    {
-      "key": "game.rules.scoring.score-deltas.EXPOSE_CHANGED_PLAYER_BEHAVIOR",
-      "from": "game.rules.scoring.score-deltas.EXPOSE_SIGNATURE_REVEALED",
-      "factor": 1
     }
   ],
   "constraints": [

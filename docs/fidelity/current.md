@@ -29,8 +29,7 @@ cost and wasted-erasure value at 0 or at their strongest penalty, and no final-e
 ## Overrides
 
 A value marked † is not the range minimum (`low`) or maximum (`high`); the rule above and the paragraph above give the
-reason. The `suppress-shift` keys and `EXPOSE_CHANGED_PLAYER_BEHAVIOR` are derived from `push-shift` and
-`EXPOSE_SIGNATURE_REVEALED` and follow them.
+reason. The `suppress-shift` keys follow `push-shift`.
 
 | Key | Baseline | `low` | `high` |
 |---|---|---|---|

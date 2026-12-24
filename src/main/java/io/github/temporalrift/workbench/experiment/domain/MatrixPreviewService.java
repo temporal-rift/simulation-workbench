@@ -23,7 +23,7 @@ public final class MatrixPreviewService {
     private MatrixPreviewService() {}
 
     public static List<CaseCoordinate> preview(JsonNode manifest, String manifestDigest) {
-        var view = ExperimentValidator.validateStored(manifest);
+        var view = ExperimentValidator.validate(manifest);
         var cases = new ArrayList<CaseCoordinate>();
         page(view, manifestDigest, 0, Integer.MAX_VALUE, cases::add);
         return List.copyOf(cases);
@@ -31,7 +31,7 @@ public final class MatrixPreviewService {
 
     /** The size of the matrix of a manifest, computed arithmetically without visiting any coordinate. */
     public static MatrixSize size(JsonNode manifest) {
-        return size(ExperimentValidator.validateStored(manifest));
+        return size(ExperimentValidator.validate(manifest));
     }
 
     /** The size of the matrix of an already validated manifest. */
@@ -87,7 +87,6 @@ public final class MatrixPreviewService {
             long block = index / perBlock;
             visitor.accept(blockCoordinate(
                     manifestDigest,
-                    view.schemaVersion(),
                     seeds.get((int) (block / tables / variants)),
                     view.variantLabels().get((int) (block / tables % variants)),
                     view.tables().get((int) (block % tables)),
@@ -98,7 +97,6 @@ public final class MatrixPreviewService {
 
     private static CaseCoordinate blockCoordinate(
             String manifestDigest,
-            int schemaVersion,
             String seed,
             String variant,
             ExperimentValidator.TableRef table,
@@ -107,7 +105,7 @@ public final class MatrixPreviewService {
         int remaining = positionInBlock;
         for (List<String> set : sets) {
             if (remaining < set.size()) {
-                return coordinate(manifestDigest, schemaVersion, seed, variant, table, set, remaining);
+                return coordinate(manifestDigest, seed, variant, table, set, remaining);
             }
             remaining -= set.size();
         }
@@ -116,7 +114,6 @@ public final class MatrixPreviewService {
 
     private static CaseCoordinate coordinate(
             String manifestDigest,
-            int schemaVersion,
             String seed,
             String variant,
             ExperimentValidator.TableRef table,
@@ -134,20 +131,14 @@ public final class MatrixPreviewService {
                     policy.artifactDigest(),
                     policy.parameters()));
         }
-        var caseKey = UUID.nameUUIDFromBytes(
-                key(manifestDigest, schemaVersion, seed, variant, table, sortedFactions, rotation)
-                        .getBytes(StandardCharsets.UTF_8));
+        var caseKey = UUID.nameUUIDFromBytes(key(manifestDigest, seed, variant, table, sortedFactions, rotation)
+                .getBytes(StandardCharsets.UTF_8));
         return new CaseCoordinate(
                 caseKey, seed, variant, table.id(), players, List.copyOf(sortedFactions), rotation, List.copyOf(seats));
     }
 
-    /**
-     * The coordinate text a case key hashes. A table is the sole part of a version-2 coordinate that names its
-     * policies; a version-1 manifest keeps the key it was frozen with, which names its one policy and its version.
-     */
     private static String key(
             String manifestDigest,
-            int schemaVersion,
             String seed,
             String variant,
             ExperimentValidator.TableRef table,
@@ -155,19 +146,6 @@ public final class MatrixPreviewService {
             int rotation) {
         var players = String.valueOf(sortedFactions.size());
         var factions = String.join(",", sortedFactions);
-        if (schemaVersion == 1) {
-            var policy = table.seats().getFirst();
-            return String.join(
-                    "|",
-                    manifestDigest,
-                    seed,
-                    variant,
-                    policy.id(),
-                    policy.version(),
-                    players,
-                    factions,
-                    String.valueOf(rotation));
-        }
         return String.join("|", manifestDigest, seed, variant, table.id(), players, factions, String.valueOf(rotation));
     }
 

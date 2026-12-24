@@ -3,7 +3,6 @@ package io.github.temporalrift.workbench.experiment.domain;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,9 +39,7 @@ public final class ExperimentValidator {
     public static final int MAX_REJECTED_CANDIDATES = 1_000;
 
     private static final int SCHEMA_VERSION = 2;
-    private static final int LEGACY_SCHEMA_VERSION = 1;
     private static final Pattern TABLE_ID = Pattern.compile("^[a-z0-9][a-z0-9-]{0,62}$");
-    private static final int MAX_SEATS = 5;
     private static final String SERVICES_PREFIX = "services.";
     private static final String SCHEMA_VERSION_FIELD = "schemaVersion";
     private static final String LABEL_FIELD = "label";
@@ -81,18 +78,6 @@ public final class ExperimentValidator {
 
     /** Structural validation of a request manifest plus resolution of every policy reference through the verifier. */
     public static ManifestView validate(JsonNode manifest, PolicyReferenceVerifier policyVerifier) {
-        return validate(manifest, policyVerifier, false);
-    }
-
-    /**
-     * Reads a manifest that was frozen earlier. A {@code schemaVersion} 1 manifest is still readable: each of its
-     * policy entries reads as one uniform table named for the policy.
-     */
-    public static ManifestView validateStored(JsonNode manifest) {
-        return validate(manifest, null, true);
-    }
-
-    private static ManifestView validate(JsonNode manifest, PolicyReferenceVerifier policyVerifier, boolean stored) {
         if (manifest == null || !manifest.isObject()) {
             throw invalid("manifest must be a JSON object");
         }
@@ -100,10 +85,9 @@ public final class ExperimentValidator {
             throw invalid(SCHEMA_VERSION_FIELD, "schemaVersion is required");
         }
         int schemaVersion = manifest.get(SCHEMA_VERSION_FIELD).asInt(-1);
-        if (schemaVersion != SCHEMA_VERSION && !(stored && schemaVersion == LEGACY_SCHEMA_VERSION)) {
+        if (schemaVersion != SCHEMA_VERSION) {
             throw invalid(SCHEMA_VERSION_FIELD, "schemaVersion must be " + SCHEMA_VERSION);
         }
-        boolean legacy = schemaVersion == LEGACY_SCHEMA_VERSION;
         var name = text(manifest, "name");
         if (name == null || name.isBlank() || name.length() > 120) {
             throw invalid("name", "name must be 1..120 characters");
@@ -111,11 +95,11 @@ public final class ExperimentValidator {
         var variants = validateVariants(manifest.get("variants"));
         validateServices(manifest.get("services"));
         validateContracts(manifest.get("contracts"));
-        var policies = validatePolicies(manifest.get("policies"), policyVerifier, legacy);
+        var policies = validatePolicies(manifest.get("policies"), policyVerifier);
         var seeds = validateSeeds(manifest.get("seeds"));
         var playerCounts = validatePlayerCounts(manifest.get("playerCounts"));
         var factionSets = validateFactionSets(manifest.get("factionSets"), playerCounts);
-        var tables = legacy ? legacyTables(policies) : validateTables(manifest.get("tables"), policies, playerCounts);
+        var tables = validateTables(manifest.get("tables"), policies, playerCounts);
         validateEnum(manifest, "seatRotationMode", "CYCLIC");
         validateEnum(manifest, "timingMode", "LOGICAL");
         validateBoundedInt(manifest, "concurrency", MAX_CONCURRENCY);
@@ -229,16 +213,15 @@ public final class ExperimentValidator {
         }
     }
 
-    private static List<PolicyRef> validatePolicies(
-            JsonNode policies, PolicyReferenceVerifier verifier, boolean legacy) {
+    private static List<PolicyRef> validatePolicies(JsonNode policies, PolicyReferenceVerifier verifier) {
         if (policies == null || !policies.isArray() || policies.isEmpty()) {
             throw invalid("policies", "policies must be a nonempty array");
         }
         var refs = new ArrayList<PolicyRef>();
         var seen = new HashSet<PolicyRef>();
         for (int i = 0; i < policies.size(); i++) {
-            var ref = validatePolicy(policies.get(i), policyPath(i), verifier, legacy);
-            if (!legacy && !seen.add(ref)) {
+            var ref = validatePolicy(policies.get(i), policyPath(i), verifier);
+            if (!seen.add(ref)) {
                 throw invalid(policyPath(i), "policies must be unique by id and version: " + ref.key());
             }
             refs.add(ref);
@@ -250,8 +233,7 @@ public final class ExperimentValidator {
         return "policies[" + index + "]";
     }
 
-    private static PolicyRef validatePolicy(
-            JsonNode policy, String path, PolicyReferenceVerifier verifier, boolean legacy) {
+    private static PolicyRef validatePolicy(JsonNode policy, String path, PolicyReferenceVerifier verifier) {
         var id = text(policy, "id");
         var version = text(policy, "version");
         if (id == null || id.isBlank()) {
@@ -268,17 +250,7 @@ public final class ExperimentValidator {
         if (verifier != null) {
             verifyReference(verifier, path, id, version, artifactDigest, parameterValues(parameters));
         }
-        if (legacy) {
-            validateSeatAssignment(policy.get("seatAssignment"), path + ".seatAssignment");
-        }
         return new PolicyRef(id, version, artifactDigest, integerParameters(parameters));
-    }
-
-    /** A schema-version-1 policy entry plays every seat, so it reads as one uniform table of that policy. */
-    private static List<TableRef> legacyTables(List<PolicyRef> policies) {
-        return policies.stream()
-                .map(policy -> new TableRef(policy.id(), Collections.nCopies(MAX_SEATS, policy)))
-                .toList();
     }
 
     private static List<TableRef> validateTables(JsonNode tables, List<PolicyRef> policies, Set<Integer> playerCounts) {
@@ -422,35 +394,6 @@ public final class ExperimentValidator {
                 throw mismatch(
                         path + ".artifactDigest",
                         policyName(id, version) + " artifactDigest does not match the defined bundle");
-        }
-    }
-
-    private static void validateSeatAssignment(JsonNode seats, String path) {
-        if (seats == null || !seats.isArray() || seats.isEmpty()) {
-            throw invalid(path, "policy seatAssignment must be a nonempty array");
-        }
-        var seenSeats = new HashSet<String>();
-        for (int i = 0; i < seats.size(); i++) {
-            validateSeat(seats.get(i), path + "[" + i + "]", seenSeats);
-        }
-    }
-
-    private static void validateSeat(JsonNode seat, String path, Set<String> seenSeats) {
-        if (!seat.isObject()
-                || !seat.has(SEAT_INDEX_FIELD)
-                || seat.get(SEAT_INDEX_FIELD).asInt(-1) < 0) {
-            throw invalid(path + "." + SEAT_INDEX_FIELD, "seatAssignment seatIndex must be a nonnegative integer");
-        }
-        var policyId = text(seat, POLICY_ID_FIELD);
-        var policyVersion = text(seat, POLICY_VERSION_FIELD);
-        if (policyId == null || policyId.isBlank()) {
-            throw invalid(path + "." + POLICY_ID_FIELD, "seatAssignment policyId must be nonempty");
-        }
-        if (policyVersion == null || policyVersion.isBlank()) {
-            throw invalid(path + "." + POLICY_VERSION_FIELD, "seatAssignment policyVersion must be nonempty");
-        }
-        if (!seenSeats.add(seat.get(SEAT_INDEX_FIELD).asInt() + "|" + policyId + "|" + policyVersion)) {
-            throw invalid(path, "policy seatAssignment entries must be unique");
         }
     }
 

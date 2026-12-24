@@ -3,7 +3,6 @@ package io.github.temporalrift.workbench.experiment.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.EnumMap;
-import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -107,71 +106,21 @@ class SeatTablesTest {
     }
 
     @Test
-    void aRequestOfSchemaVersionOneIsRefusedButAStoredOneIsRead() {
-        var legacy = (ObjectNode) mixedTables();
-        legacy.put("schemaVersion", 1);
-        legacy.remove("tables");
-        legacy.withArray("policies").forEach(policy -> {
-            var seat = ((ObjectNode) policy).putArray("seatAssignment").addObject();
-            seat.put("seatIndex", 0).put("policyId", policy.get("id").asString());
-            seat.put("policyVersion", "1.0.0");
-        });
-
-        assertThat(fieldOf(legacy)).isEqualTo("schemaVersion");
-        var view = ExperimentValidator.validateStored(legacy);
-        assertThat(view.tables())
-                .extracting(ExperimentValidator.TableRef::id)
-                .containsExactly("random", "faction-greedy");
-        assertThat(MatrixPreviewService.preview(legacy, DIGEST))
-                .extracting(MatrixPreviewService.CaseCoordinate::tableId)
-                .containsOnly("random", "faction-greedy");
+    void rejectsVersionOneForRequestsAndPreviews() {
+        var manifest = (ObjectNode) mixedTables();
+        manifest.put("schemaVersion", 1);
+        assertThat(fieldOf(manifest)).isEqualTo("schemaVersion");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> MatrixPreviewService.preview(manifest, DIGEST))
+                .isInstanceOf(ExperimentValidationException.class);
     }
 
     @Test
-    void aCaseKeyOfAStoredVersionOneManifestStaysWhatItWasFrozenWith() {
-        var legacy = (ObjectNode)
-                ExperimentManifests.singleSeedSinglePolicySingleVariant().deepCopy();
-        legacy.put("schemaVersion", 1);
-        legacy.remove("tables");
-        legacy.withArray("policies").forEach(policy -> {
-            var seat = ((ObjectNode) policy).putArray("seatAssignment").addObject();
-            seat.put("seatIndex", 0).put("policyId", policy.get("id").asString());
-            seat.put("policyVersion", policy.get("version").asString());
-        });
-
-        var first = MatrixPreviewService.preview(legacy, DIGEST).getFirst();
-
-        assertThat(first.caseKey())
-                .isEqualTo(java.util.UUID.nameUUIDFromBytes((DIGEST + "|42|only|random|"
-                                + legacy.get("policies").get(0).get("version").asString() + "|3|"
-                                + String.join(",", first.factionSet()) + "|0")
-                        .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        assertThat(first.seats())
-                .extracting(MatrixPreviewService.SeatAssignment::policyId)
-                .containsOnly("random");
-        assertThat(List.of(first.tableId())).containsExactly("random");
-    }
-
-    @Test
-    void aStoredManifestFreezesItsTablesAndReadsAVersionOneOneAsOneUniformTablePerPolicy() {
-        var current = stored(mixedTables());
-        var legacy = (ObjectNode) mixedTables();
-        legacy.put("schemaVersion", 1);
-        legacy.remove("tables");
-        legacy.withArray("policies").forEach(policy -> {
-            var seat = ((ObjectNode) policy).putArray("seatAssignment").addObject();
-            seat.put("seatIndex", 0).put("policyId", policy.get("id").asString());
-            seat.put("policyVersion", "1.0.0");
-        });
-
-        var frozen = StoredManifests.bounds(current).manifest();
-        var old = StoredManifests.bounds(stored(legacy)).manifest();
+    void aStoredManifestFreezesItsTables() {
+        var frozen = StoredManifests.bounds(stored(mixedTables())).manifest();
 
         assertThat(frozen.tables())
                 .extracting(table -> table.get("id"))
                 .containsExactly("faction-greedy", "random-seat-0");
-        assertThat(old.tables()).extracting(table -> table.get("id")).containsExactly("random", "faction-greedy");
-        assertThat(old.policies()).allSatisfy(policy -> assertThat(policy).doesNotContainKey("seatAssignment"));
     }
 
     private static io.github.temporalrift.workbench.experiment.domain.port.out.ExperimentRepository.StoredExperiment
