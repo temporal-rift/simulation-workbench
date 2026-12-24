@@ -105,7 +105,11 @@ class RunSourceAdapterTest {
                         ("{\"gameId\":\"%s\",\"eraNumber\":1,\"updates\":[{\"playerId\":\"%s\","
                                         + "\"faction\":\"WEAVERS\",\"pointsDelta\":1,"
                                         + "\"reason\":\"CHAIN_LINK_ADDED\",\"newTotal\":1}]}")
-                                .formatted(GAME, WEAVER)));
+                                .formatted(GAME, WEAVER)),
+                event("ParadoxCascaded", """
+                        {"gameId":"%s","eraNumber":1,"affectedEventId":"%s",
+                         "paradoxIds":["%s","%s"],"carryForwardProbabilityState":[]}
+                        """.formatted(GAME, CASE, PROPHET, ERASER)));
         var steps = List.of(
                 step(play(SCAN), StepOutcome.ACCEPTED, actionRound(true)),
                 step(thread(), StepOutcome.REJECTED, actionRound(true)),
@@ -129,7 +133,8 @@ class RunSourceAdapterTest {
                         new GameEvent.ActionRoundStarted(1, 1),
                         new GameEvent.CardPlayed(1, 1, 1, SCAN, SCAN_II),
                         new GameEvent.SpecialRejected(1, 1, SpecialAction.THREAD),
-                        new GameEvent.ScoreRecorded(1, 1, "CHAIN_LINK_ADDED", 1));
+                        new GameEvent.ScoreRecorded(1, 1, "CHAIN_LINK_ADDED", 1),
+                        new GameEvent.ParadoxCascaded(List.of(PROPHET, ERASER), CASE));
         assertThat(gameRecord.observations())
                 .containsExactly(new GameRecord.RoundObservation(
                         1, 1, 1, List.of(new GameRecord.HeldCard(SCAN, SCAN_II, true))));

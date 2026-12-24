@@ -64,7 +64,7 @@
              Never hand-copy engine or player-contract types into this repository. -->
         <session-event.version>8.1.0</session-event.version>
         <action-event.version>10.1.0</action-event.version>
-        <timeline-event.version>7.10.0</timeline-event.version>
+        <timeline-event.version>8.0.0</timeline-event.version>
         <scoring-event.version>3.6.0</scoring-event.version>
         <session-api.version>3.0.0</session-api.version>
         <action-api.version>7.8.0</action-api.version>

@@ -286,10 +286,8 @@ public class RunSourceAdapter implements RunSource {
                         read(event, ParadoxResolvedPayload.class).paradoxId()));
             case TimelineEvents.PARADOX_CASCADED_EVENT_TYPE -> {
                 var cascaded = read(event, ParadoxCascadedPayload.class);
-                var ids = new HashSet<UUID>();
-                Optional.ofNullable(cascaded.paradoxId()).ifPresent(ids::add);
-                Optional.ofNullable(cascaded.paradoxIds()).ifPresent(ids::addAll);
-                yield Stream.of(new GameEvent.ParadoxCascaded(List.copyOf(ids), cascaded.affectedEventId()));
+                yield Stream.of(
+                        new GameEvent.ParadoxCascaded(List.copyOf(cascaded.paradoxIds()), cascaded.affectedEventId()));
             }
             default -> Stream.empty();
         };
