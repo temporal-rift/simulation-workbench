@@ -1,5 +1,6 @@
 package io.github.temporalrift.workbench.execution.infrastructure.adapter.out.kafka;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -31,12 +32,17 @@ public class KafkaGameEventObservers implements GameEventObservers {
     private static final int MAX_IDLE_POLLS = 8;
 
     private final Supplier<Map<String, Object>> clientProperties;
+    private final Path identities;
     private final EvidenceLedger evidence;
     private final ObjectMapper objectMapper;
 
     public KafkaGameEventObservers(
-            Supplier<Map<String, Object>> clientProperties, EvidenceLedger evidence, ObjectMapper objectMapper) {
+            Supplier<Map<String, Object>> clientProperties,
+            Path identities,
+            EvidenceLedger evidence,
+            ObjectMapper objectMapper) {
         this.clientProperties = clientProperties;
+        this.identities = identities;
         this.evidence = evidence;
         this.objectMapper = objectMapper;
     }
@@ -47,7 +53,7 @@ public class KafkaGameEventObservers implements GameEventObservers {
         if (lane.kafkaBootstrapServers() != null) {
             properties.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, lane.kafkaBootstrapServers());
         }
-        properties.put(ConsumerConfig.GROUP_ID_CONFIG, "workbench-observer-" + attemptId);
+        LaneIdentity.configure(properties, identities, lane.id(), attemptId);
         properties.put(ConsumerConfig.CLIENT_ID_CONFIG, "workbench-observer-" + gameId);
         properties.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
         properties.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
