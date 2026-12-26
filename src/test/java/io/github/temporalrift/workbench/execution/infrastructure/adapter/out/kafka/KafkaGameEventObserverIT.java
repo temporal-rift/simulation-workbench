@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -16,12 +17,16 @@ import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.kafka.KafkaContainer;
 import tools.jackson.databind.ObjectMapper;
 
@@ -62,7 +67,24 @@ class KafkaGameEventObserverIT {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @TempDir
+    static Path identities;
+
+    private static final KafkaContainer BROKER = new KafkaContainer("apache/kafka:3.7.0");
     private static final KafkaContainer OTHER_BROKER = new KafkaContainer("apache/kafka:3.7.0");
+
+    @BeforeAll
+    static void startBroker() throws Exception {
+        ObserverBroker.configure(BROKER, identities, "lane");
+        ObserverBroker.configure(OTHER_BROKER, identities, "other");
+        BROKER.start();
+    }
+
+    @DynamicPropertySource
+    static void brokerProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.kafka.bootstrap-servers", BROKER::getBootstrapServers);
+        registry.add("workbench.kafka.identities", () -> identities.toString());
+    }
 
     private String gameTopic;
     private String timelineTopic;
@@ -76,7 +98,8 @@ class KafkaGameEventObserverIT {
     }
 
     @AfterAll
-    static void stopOtherBroker() {
+    static void stopBrokers() {
+        BROKER.stop();
         OTHER_BROKER.stop();
     }
 
@@ -313,6 +336,9 @@ class KafkaGameEventObserverIT {
     @SafeVarargs
     private void publish(String bootstrapServers, String topic, ProducerRecord<String, byte[]>... records) {
         Map<String, Object> properties = new java.util.HashMap<>(kafka.buildProducerProperties());
+        var lane = bootstrapServers.equals(BROKER.getBootstrapServers()) ? "lane" : "other";
+        LaneIdentity.configure(properties, identities, lane, UUID.randomUUID());
+        properties.remove("group.id");
         properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         properties.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         properties.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class);

@@ -36,26 +36,50 @@ class LaneIdentityTest {
     }
 
     @Test
-    void acceptsTheLocalBrokerLoginButRejectsAppendedJaasOptions() throws IOException {
-        var path = Files.createDirectory(directory.resolve("lane-a")).resolve("login");
+    void rejectsSaslPlaintextBeforeReadingCredentials() {
         properties.put("security.protocol", "SASL_PLAINTEXT");
+        assertThatThrownBy(this::configure)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Kafka observers require SASL_SSL")
+                .hasNoCause();
+        assertThat(properties).containsOnlyKeys("security.protocol");
+    }
+
+    @Test
+    void rejectsMissingAttemptBeforeReadingCredentials() {
+        properties.put("security.protocol", "SASL_SSL");
+        assertThatThrownBy(() -> LaneIdentity.configure(properties, directory, "lane-a", null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("Kafka observer attempt is required");
+        assertThat(properties).doesNotContainKey("group.id");
+    }
+
+    @Test
+    void requiresHostnameVerificationAndAnExactPasswordFormat() throws IOException {
+        var path = Files.createDirectory(directory.resolve("lane-a")).resolve("login");
+        properties.put("security.protocol", "SASL_SSL");
         String login = login("lane-a");
         Files.writeString(path, login + "\n");
         configure();
         assertThat(properties)
                 .containsEntry("sasl.mechanism", "PLAIN")
-                .containsEntry("security.protocol", "SASL_PLAINTEXT")
+                .containsEntry("security.protocol", "SASL_SSL")
+                .containsEntry("ssl.endpoint.identification.algorithm", "https")
+                .containsEntry(
+                        "ssl.truststore.location", path.resolveSibling("ca.pem").toString())
                 .containsEntry("group.id", "lane-a-observer." + attempt);
 
-        Files.writeString(path, login + " extra;");
-        assertThatThrownBy(this::configure)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("Kafka observer identity does not match the lane");
+        for (String invalid : java.util.List.of(login + " extra;", login.replaceAll("[0-9a-f-]{36}", "a".repeat(36)))) {
+            Files.writeString(path, invalid);
+            assertThatThrownBy(this::configure)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("Malformed Kafka observer password");
+        }
     }
 
     @Test
     void rejectsMissingCrossLaneAndUnauthenticatedSettings() throws IOException {
-        properties.put("security.protocol", "SASL_PLAINTEXT");
+        properties.put("security.protocol", "SASL_SSL");
         assertThatThrownBy(this::configure).isInstanceOf(IllegalStateException.class);
         var path = Files.createDirectory(directory.resolve("lane-a")).resolve("login");
         Files.writeString(path, login("lane-b"));

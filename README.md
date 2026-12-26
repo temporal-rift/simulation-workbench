@@ -5,6 +5,16 @@ services in isolated lanes, compare rules variants with honest statistics, inspe
 reproduce a saved case. Gameplay stays authoritative in `game-service` and `timeline-service`; bots use the
 same authenticated participant commands and entitled participant views as human players.
 
+## Kafka observers
+
+For HTTP lanes, use the authenticated observation overlay in Infrastructure. Set
+`KAFKA_SECURITY_PROTOCOL=SASL_SSL` and mount the observer directory read-only at
+`/etc/workbench/observers` or set `WORKBENCH_KAFKA_IDENTITIES` to its root.
+Each lane needs its own `<lane>/login` and `<lane>/ca.pem` from the same broker.
+Use the advertised DNS name covered by the broker certificate. Workbench reloads the files
+on each attempt. The observer needs its lane group prefix and permission to describe all
+`read-service.` groups so it can check projection progress. Keep passwords out of run artifacts.
+
 ## Ownership
 
 This repository owns experiment management, bot policies, durable execution, evidence, analytics, and the

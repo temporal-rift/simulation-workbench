@@ -8,7 +8,7 @@ spring:
   kafka:
     bootstrap-servers: localhost:9092
     properties:
-      security.protocol: PLAINTEXT
+      security.protocol: SASL_SSL
   security:
     oauth2:
       resourceserver:
