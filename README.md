@@ -10,7 +10,8 @@ same authenticated participant commands and entitled participant views as human 
 For HTTP lanes, use the authenticated observation overlay in Infrastructure. Set
 `KAFKA_SECURITY_PROTOCOL=SASL_SSL` and mount the observer directory read-only at
 `/etc/workbench/observers` or set `WORKBENCH_KAFKA_IDENTITIES` to its root.
-Each lane needs its own `<lane>/login` and `<lane>/ca.pem` from the same broker.
+Each lane needs its own `<lane>/password` and `<lane>/ca.pem` from the same broker.
+The client derives its username from the lane ID. Never supply JAAS configuration as a password.
 Use the advertised DNS name covered by the broker certificate. Workbench reloads the files
 on each attempt. The observer needs its lane group prefix and permission to describe all
 `read-service.` groups so it can check projection progress. Keep passwords out of run artifacts.

@@ -17,8 +17,7 @@ final class ObserverBroker {
         String identity = lane + "-observer";
         String password = UUID.randomUUID().toString();
         String module = "org.apache.kafka.common.security.plain.PlainLoginModule required ";
-        Files.writeString(
-                directory.resolve("login"), module + "username=\"" + identity + "\" password=\"" + password + "\";");
+        Files.writeString(directory.resolve("password"), password);
         String storePassword = UUID.randomUUID().toString();
         keytool(
                 directory,

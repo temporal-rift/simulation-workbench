@@ -17,7 +17,7 @@ import org.apache.kafka.common.security.plain.PlainLoginModule;
 /** Reopens the lane's login after every broker recycle. Credentials never enter the run description. */
 final class LaneIdentity {
     private static final Pattern LANE = Pattern.compile("[a-z0-9][a-z0-9-]*");
-    private static final Pattern PASSWORD = Pattern.compile("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\";");
+    private static final Pattern PASSWORD = Pattern.compile("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}");
 
     private LaneIdentity() {}
 
@@ -31,7 +31,9 @@ final class LaneIdentity {
         }
         String identity = lane + "-observer";
         Path root = directory.resolve(lane);
-        String login = readLogin(root.resolve("login"), identity);
+        String password = readPassword(root.resolve("password"));
+        String login = "%s required username=\"%s\" password=\"%s\";"
+                .formatted(PlainLoginModule.class.getName(), identity, password);
         properties.put(SslConfigs.SSL_ENDPOINT_IDENTIFICATION_ALGORITHM_CONFIG, "https");
         properties.put(SslConfigs.SSL_TRUSTSTORE_TYPE_CONFIG, "PEM");
         properties.put(
@@ -42,20 +44,16 @@ final class LaneIdentity {
         properties.put(ConsumerConfig.GROUP_ID_CONFIG, identity + "." + attempt);
     }
 
-    private static String readLogin(Path file, String identity) {
-        String login;
+    private static String readPassword(Path file) {
+        String password;
         try {
-            login = Files.readString(file).strip();
+            password = Files.readString(file).strip();
         } catch (IOException e) {
             throw new IllegalStateException("Missing Kafka observer credentials", e);
         }
-        String prefix = PlainLoginModule.class.getName() + " required username=\"" + identity + "\" password=\"";
-        if (!login.startsWith(prefix)) {
-            throw new IllegalStateException("Kafka observer identity does not match the lane");
-        }
-        if (!PASSWORD.matcher(login.substring(prefix.length())).matches()) {
+        if (!PASSWORD.matcher(password).matches()) {
             throw new IllegalStateException("Malformed Kafka observer password");
         }
-        return login;
+        return password;
     }
 }
