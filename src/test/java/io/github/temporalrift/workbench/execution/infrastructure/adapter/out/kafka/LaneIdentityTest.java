@@ -22,16 +22,16 @@ class LaneIdentityTest {
 
     @Test
     void refreshesOnlyTheAssignedObserverAfterRecycle() throws IOException {
-        var path = Files.createDirectory(directory.resolve("lane-a")).resolve("login");
+        var path = Files.createDirectory(directory.resolve("lane-a")).resolve("password");
         properties.put("security.protocol", "SASL_SSL");
         for (int generation = 0; generation < 2; generation++) {
-            String login = login("lane-a");
-            Files.writeString(path, login);
+            String password = UUID.randomUUID().toString();
+            Files.writeString(path, password);
             configure();
             assertThat(properties)
                     .containsEntry("group.id", "lane-a-observer." + attempt)
                     .containsEntry("security.protocol", "SASL_SSL")
-                    .containsEntry("sasl.jaas.config", login);
+                    .containsEntry("sasl.jaas.config", login(password));
         }
     }
 
@@ -56,9 +56,9 @@ class LaneIdentityTest {
 
     @Test
     void requiresHostnameVerificationAndAnExactPasswordFormat() throws IOException {
-        var path = Files.createDirectory(directory.resolve("lane-a")).resolve("login");
+        var path = Files.createDirectory(directory.resolve("lane-a")).resolve("password");
         properties.put("security.protocol", "SASL_SSL");
-        String login = login("lane-a");
+        String login = UUID.randomUUID().toString();
         Files.writeString(path, login + "\n");
         configure();
         assertThat(properties)
@@ -78,13 +78,15 @@ class LaneIdentityTest {
     }
 
     @Test
-    void rejectsMissingCrossLaneAndUnauthenticatedSettings() throws IOException {
+    void rejectsMissingCredentialsJaasInjectionAndUnauthenticatedSettings() throws IOException {
         properties.put("security.protocol", "SASL_SSL");
         assertThatThrownBy(this::configure).isInstanceOf(IllegalStateException.class);
-        var path = Files.createDirectory(directory.resolve("lane-a")).resolve("login");
-        Files.writeString(path, login("lane-b"));
-        assertThatThrownBy(this::configure).isInstanceOf(IllegalStateException.class);
-        Files.writeString(path, login("lane-a"));
+        var path = Files.createDirectory(directory.resolve("lane-a")).resolve("password");
+        Files.writeString(path, login(UUID.randomUUID().toString()).replace("lane-a", "lane-b"));
+        assertThatThrownBy(this::configure)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Malformed Kafka observer password");
+        Files.writeString(path, UUID.randomUUID().toString());
         properties.put("security.protocol", "PLAINTEXT");
         assertThatThrownBy(this::configure).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> LaneIdentity.configure(properties, directory, "../lane-a", attempt))
@@ -96,8 +98,8 @@ class LaneIdentityTest {
         LaneIdentity.configure(properties, directory, "lane-a", attempt);
     }
 
-    private static String login(String lane) {
-        return "org.apache.kafka.common.security.plain.PlainLoginModule required username=\"" + lane
-                + "-observer\" password=\"" + UUID.randomUUID() + "\";";
+    private static String login(String password) {
+        return "org.apache.kafka.common.security.plain.PlainLoginModule required "
+                + "username=\"lane-a-observer\" password=\"" + password + "\";";
     }
 }
