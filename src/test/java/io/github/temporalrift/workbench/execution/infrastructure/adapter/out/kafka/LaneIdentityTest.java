@@ -36,6 +36,24 @@ class LaneIdentityTest {
     }
 
     @Test
+    void acceptsTheLocalBrokerLoginButRejectsAppendedJaasOptions() throws IOException {
+        var path = Files.createDirectory(directory.resolve("lane-a")).resolve("login");
+        properties.put("security.protocol", "SASL_PLAINTEXT");
+        String login = login("lane-a");
+        Files.writeString(path, login + "\n");
+        configure();
+        assertThat(properties)
+                .containsEntry("sasl.mechanism", "PLAIN")
+                .containsEntry("security.protocol", "SASL_PLAINTEXT")
+                .containsEntry("group.id", "lane-a-observer." + attempt);
+
+        Files.writeString(path, login + " extra;");
+        assertThatThrownBy(this::configure)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Kafka observer identity does not match the lane");
+    }
+
+    @Test
     void rejectsMissingCrossLaneAndUnauthenticatedSettings() throws IOException {
         properties.put("security.protocol", "SASL_PLAINTEXT");
         assertThatThrownBy(this::configure).isInstanceOf(IllegalStateException.class);
