@@ -13,6 +13,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
@@ -107,9 +108,11 @@ public class ExecutionConfiguration {
     GameEventObservers gameEventObservers(
             KafkaProperties kafka,
             KafkaConnectionDetails connection,
+            @Value("${workbench.kafka.identities:/etc/workbench/observers}") String identities,
             EvidenceLedger evidence,
             ObjectMapper objectMapper) {
-        return new KafkaGameEventObservers(() -> consumerProperties(kafka, connection), evidence, objectMapper);
+        return new KafkaGameEventObservers(
+                () -> consumerProperties(kafka, connection), Path.of(identities), evidence, objectMapper);
     }
 
     /** The Kafka client settings of the workbench, with the broker its connection details name. */
