@@ -26,10 +26,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.ActionApi;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.ActionType;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.CardActionRequest;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.HandSelectionRequest;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.PassActionRequest;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.control.SimulationExecutionApi;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.control.model.ClockAdvance;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.control.model.ExecutionContext;
@@ -81,28 +78,32 @@ class RestApiClientsTest {
         responseBody = """
                 {
                   "gameId": "%s", "eraNumber": 2, "revision": 7,
-                  "victory": {"standingsFormat": "TOTAL", "normalVictory": true,
-                      "winScoreThreshold": 20},
+                  "objectiveMarkRules": {"maxEras": 5, "maxMarksPerEra": 1}, "actionMode": "TWO_SLOT",
                   "phase": "HAND_SELECTION", "roundNumber": null,
                   "myFaction": "ERASERS",
                   "myHand": [],
                   "pendingHandSelection": {
                     "cards": [
-                      {"cardInstanceId": "%s", "cardType": "PUSH", "grade": "II", "dealSlot": 1}
+                    {"cardInstanceId": "%s", "cardType": "PUSH", "grade": "II", "dealSlot": 1},
+                    {"cardInstanceId": "00000000-0000-0000-0000-000000000001",
+                        "cardType": "PUSH", "grade": "II", "dealSlot": 2},
+                    {"cardInstanceId": "00000000-0000-0000-0000-000000000002",
+                        "cardType": "PUSH", "grade": "II", "dealSlot": 3},
+                    {"cardInstanceId": "00000000-0000-0000-0000-000000000003",
+                        "cardType": "PUSH", "grade": "II", "dealSlot": 4},
+                    {"cardInstanceId": "00000000-0000-0000-0000-000000000004",
+                        "cardType": "PUSH", "grade": "II", "dealSlot": 5}
                     ],
-                    "requiredSelectionCount": 5,
+                    "requiredSelectionCount": 4,
                     "expiresAt": "2026-01-01T00:00:30Z"
                   },
-                  "myScore": 0,
+                  "myObjectiveMarks": 0,
                   "myRevealedIntel": [],
                   "activeEvents": [
                     {"eventId": "%s", "title": "Storm", "carryOverState": "FRESH",
                      "outcomes": [{"outcomeId": "%s", "description": "calm", "initialProbability": 40}]}
                   ],
-                  "players": [{"playerId": "%s", "score": 0, "isConnected": true}],
-                  "mySubmissions": [
-                    {"eraNumber": 1, "roundNumber": 2, "window": "ACTION", "status": "ACCEPTED", "choice": "PASS"}
-                  ]
+                  "players": [{"playerId": "%s", "objectiveMarks": 0, "isConnected": true}]
                 }
                 """.formatted(GAME, new UUID(0, 100), new UUID(0, 5), new UUID(0, 6), PLAYER);
         var projection = clients.create(ProjectionApi.class, baseUrl, "bot-token");
@@ -114,45 +115,26 @@ class RestApiClientsTest {
         assertThat(last.get().authorization()).isEqualTo("Bearer bot-token");
         assertThat(state.getPhase().name()).isEqualTo("HAND_SELECTION");
         assertThat(state.getRevision()).isEqualTo(7);
-        assertThat(state.getPendingHandSelection().getCards()).hasSize(1);
+        assertThat(state.getPendingHandSelection().getCards()).hasSize(5);
         assertThat(state.getPendingHandSelection().getExpiresAt())
                 .isEqualTo(OffsetDateTime.parse("2026-01-01T00:00:30Z"));
-        assertThat(state.getMySubmissions().getFirst().getChoice().name()).isEqualTo("PASS");
+        assertThat(state.getPendingHandSelection().getRequiredSelectionCount()).isEqualTo(4);
         assertThat(ObservationMapper.owed(0, PLAYER, state)).isPresent();
     }
 
     @Test
-    void handSelectionAndActionsAreSentInThePublishedWireShape() throws Exception {
+    void handSelectionIsSentInThePublishedWireShape() throws Exception {
         responseBody = "{\"gameId\":\"%s\",\"eraNumber\":1,\"playerId\":\"%s\",\"status\":\"SELECTED\"}"
                 .formatted(GAME, PLAYER);
         var action = clients.create(ActionApi.class, baseUrl, "bot-token");
 
-        action.selectHand(GAME, 1, new HandSelectionRequest(Set.of(new UUID(0, 1), new UUID(0, 2))));
-        var hand = JSON.readTree(last.get().body());
-        assertThat(last.get().path()).isEqualTo("/api/v1/games/" + GAME + "/eras/1/hand-selection");
-        assertThat(hand.get("keptCardInstanceIds")).hasSize(2);
-
-        responseBody = ("{\"gameId\":\"%s\",\"eraNumber\":1,\"roundNumber\":2,\"playerId\":\"%s\","
-                        + "\"status\":\"SUBMITTED\",\"roundClosed\":false}")
-                .formatted(GAME, PLAYER);
-        action.submitAction(
+        action.selectHand(
                 GAME,
                 1,
-                2,
-                new CardActionRequest(new UUID(0, 7), ActionType.CARD)
-                        .targetEventId(new UUID(0, 8))
-                        .targetOutcomeId(new UUID(0, 9)));
-        var card = JSON.readTree(last.get().body());
-        assertThat(last.get().path()).isEqualTo("/api/v1/games/" + GAME + "/eras/1/rounds/2/actions");
-        assertThat(card.get("actionType").asString()).isEqualTo("CARD");
-        assertThat(card.get("cardInstanceId").asString()).isEqualTo(new UUID(0, 7).toString());
-        assertThat(card.get("targetEventId").asString()).isEqualTo(new UUID(0, 8).toString());
-        assertThat(card.has("targetPlayerId")).isFalse();
-
-        action.submitAction(GAME, 1, 2, new PassActionRequest(ActionType.PASS));
-        var pass = JSON.readTree(last.get().body());
-        assertThat(pass.get("actionType").asString()).isEqualTo("PASS");
-        assertThat(pass.size()).isEqualTo(1);
+                new HandSelectionRequest(Set.of(new UUID(0, 1), new UUID(0, 2), new UUID(0, 3), new UUID(0, 4))));
+        var hand = JSON.readTree(last.get().body());
+        assertThat(last.get().path()).isEqualTo("/api/v1/games/" + GAME + "/eras/1/hand-selection");
+        assertThat(hand.get("keptCardInstanceIds")).hasSize(4);
     }
 
     @Test

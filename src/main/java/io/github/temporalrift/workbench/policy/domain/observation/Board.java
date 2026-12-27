@@ -15,7 +15,7 @@ import io.github.temporalrift.workbench.shared.window.WindowKind;
  * window that observes it opens. {@code lastRoundSummary} is the latest published one, which at Round 1 of an era
  * is still the previous era's Round 3; {@code chain} is the game's public Weaver chain, null when the game has none;
  * {@code cascadedEventIds} are the distinct events that have cascaded in the game, in first-cascade order; {@code
- * scores} are the public scores, null when the observation does not carry them.
+ * scores} describes historical standings. Current observations carry public {@code objectiveMarks}.
  */
 public record Board(
         List<PublicDeclaration> declarations,
@@ -24,7 +24,27 @@ public record Board(
         ChainView chain,
         List<OpenParadox> openParadoxes,
         List<UUID> cascadedEventIds,
-        Scores scores) {
+        Scores scores,
+        ObjectiveMarks objectiveMarks) {
+
+    /** Public totals pinned to the current objective rules. */
+    public record ObjectiveMarks(int own, List<Integer> others) {
+        public ObjectiveMarks {
+            others = List.copyOf(others);
+        }
+    }
+
+    /** Previously recorded observations carry point standings only. */
+    public Board(
+            List<PublicDeclaration> declarations,
+            RoundSummary lastRoundSummary,
+            List<OwnSubmission> ownSubmissions,
+            ChainView chain,
+            List<OpenParadox> openParadoxes,
+            List<UUID> cascadedEventIds,
+            Scores scores) {
+        this(declarations, lastRoundSummary, ownSubmissions, chain, openParadoxes, cascadedEventIds, scores, null);
+    }
 
     private static final String EVENT_ID = "eventId";
 

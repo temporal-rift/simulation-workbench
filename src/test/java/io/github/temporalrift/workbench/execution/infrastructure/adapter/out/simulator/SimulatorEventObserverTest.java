@@ -63,6 +63,27 @@ class SimulatorEventObserverTest {
     }
 
     @Test
+    void privatePlansAndEvaluationsDoNotEnterEvidenceOrBlockPublicMarks() {
+        router.bind(allTo(NOBODY));
+        for (var type : java.util.List.of(
+                "ActorRoundPlanLocked",
+                "ForesightReservationChanged",
+                "ForesightWritingStateChanged",
+                "EraResolutionCompleted")) {
+            publish(SlotEventRouter.TIMELINE_EVENTS, GAME, type, "{}");
+        }
+        publish(SlotEventRouter.GAME_EVENTS, GAME, "ObjectiveMarksBanked", "{}");
+        awaitIdle();
+
+        assertThat(observer(GAME).drain()).isTrue();
+        assertThat(evidence.events(SCOPE, GAME))
+                .extracting(ObservedEvent::eventType)
+                .containsExactly("ObjectiveMarksBanked");
+        assertThat(evidence.offsets(SCOPE, GAME))
+                .containsEntry(new EvidenceLedger.SourcePartition(SlotEventRouter.TIMELINE_EVENTS, 0), 4L);
+    }
+
+    @Test
     void doesNotReportTheEndOfTheSourcesWhileADeliveryIsStillOnItsWay() {
         var release = new CountDownLatch(1);
         Consumer<Map<String, Object>> blocked = _ -> {
@@ -162,7 +183,8 @@ class SimulatorEventObserverTest {
                 GAME,
                 "GameEnded",
                 "{\"gameId\":\"" + GAME + "\",\"endReason\":\"TIMELINE_COLLAPSED\","
-                        + "\"finalScores\":[{\"playerId\":\"" + winner + "\",\"faction\":\"WEAVERS\",\"score\":7}]}");
+                        + "\"finalScores\":[{\"playerId\":\"" + winner
+                        + "\",\"faction\":\"WEAVERS\",\"objectiveMarks\":7}]}");
         awaitIdle();
         var observer = observer(GAME);
         assertThat(observer.gameEnded()).isEmpty();

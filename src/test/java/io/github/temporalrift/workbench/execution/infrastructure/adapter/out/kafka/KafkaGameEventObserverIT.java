@@ -119,9 +119,12 @@ class KafkaGameEventObserverIT {
                 message(GAME, started, "GameStarted", "{\"gameId\":\"" + GAME + "\"}"),
                 message(GAME, started, "GameStarted", "{\"gameId\":\"" + GAME + "\"}"),
                 message(OTHER_GAME, UUID.randomUUID(), "GameStarted", "{}"),
-                message(GAME, ended, "GameEnded", gameEnded("WIN_CONDITION_MET", 30)),
+                message(GAME, ended, "GameEnded", gameEnded("WIN_CONDITION_MET", 3)),
                 message(GAME, started, "GameStarted", "{\"gameId\":\"" + GAME + "\"}"));
-        publish(timelineTopic, message(GAME, resolved, "EraResolutionCompleted", "{}"));
+        publish(
+                timelineTopic,
+                message(GAME, UUID.randomUUID(), "EraResolutionCompleted", "{\"objectiveEvaluations\":[{}]}"),
+                message(GAME, resolved, "OutcomeApplied", "{}"));
 
         try (var observer = observers.open(lane(), SCOPE, UUID.randomUUID(), GAME, null)) {
             assertThat(observer.drain()).isTrue();
@@ -129,17 +132,17 @@ class KafkaGameEventObserverIT {
             assertThat(evidence.events(SCOPE, GAME))
                     .extracting(event ->
                             (event.source().startsWith("game.") ? "game" : "timeline") + ":" + event.eventType())
-                    .containsExactlyInAnyOrder("game:GameStarted", "game:GameEnded", "timeline:EraResolutionCompleted");
+                    .containsExactlyInAnyOrder("game:GameStarted", "game:GameEnded", "timeline:OutcomeApplied");
             assertThat(observer.gameEnded()).hasValueSatisfying(fact -> {
                 assertThat(fact.endReason())
                         .isEqualTo(io.github.temporalrift.workbench.shared.game.EndReason.WIN_CONDITION_MET);
-                assertThat(fact.finalScores()).containsEntry(PLAYER, 30);
+                assertThat(fact.finalScores()).containsEntry(PLAYER, 3);
             });
         }
 
         assertThat(evidence.offsets(SCOPE, GAME))
                 .containsEntry(new EvidenceLedger.SourcePartition(gameTopic, 0), 5L)
-                .containsEntry(new EvidenceLedger.SourcePartition(timelineTopic, 0), 1L);
+                .containsEntry(new EvidenceLedger.SourcePartition(timelineTopic, 0), 2L);
         var first = evidence.events(SCOPE, GAME).stream()
                 .filter(event -> event.eventType().equals("GameStarted"))
                 .findFirst()
@@ -183,11 +186,11 @@ class KafkaGameEventObserverIT {
 
     @Test
     void anObserverThatAttachesAgainResumesFromTheRetainedOffsetsAndStillKnowsTheEnding() {
-        publish(gameTopic, message(GAME, UUID.randomUUID(), "GameEnded", gameEnded("WIN_CONDITION_MET", 30)));
+        publish(gameTopic, message(GAME, UUID.randomUUID(), "GameEnded", gameEnded("WIN_CONDITION_MET", 3)));
         try (var first = observers.open(lane(), SCOPE, UUID.randomUUID(), GAME, null)) {
             first.drain();
         }
-        publish(gameTopic, message(GAME, UUID.randomUUID(), "ScoresUpdated", "{}"));
+        publish(gameTopic, message(GAME, UUID.randomUUID(), "ObjectiveMarksBanked", "{}"));
 
         try (var second = observers.open(lane(), SCOPE, UUID.randomUUID(), GAME, null)) {
             assertThat(second.gameEnded()).isPresent();
@@ -196,7 +199,7 @@ class KafkaGameEventObserverIT {
 
         assertThat(evidence.events(SCOPE, GAME))
                 .extracting(ObservedEvent::eventType)
-                .containsExactlyInAnyOrder("GameEnded", "ScoresUpdated");
+                .containsExactlyInAnyOrder("GameEnded", "ObjectiveMarksBanked");
         assertThat(evidence.offsets(SCOPE, GAME)).containsEntry(new EvidenceLedger.SourcePartition(gameTopic, 0), 2L);
     }
 
@@ -298,7 +301,7 @@ class KafkaGameEventObserverIT {
 
     private static String gameEnded(String reason, int score) {
         return "{\"gameId\":\"" + GAME + "\",\"endReason\":\"" + reason + "\",\"finalScores\":[{\"playerId\":\""
-                + PLAYER + "\",\"faction\":\"ERASERS\",\"score\":" + score + "}]}";
+                + PLAYER + "\",\"faction\":\"ERASERS\",\"objectiveMarks\":" + score + "}]}";
     }
 
     private static ProducerRecord<String, byte[]> message(UUID gameId, UUID eventId, String type, String payload) {

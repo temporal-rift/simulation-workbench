@@ -69,7 +69,11 @@ final class SimulatorEventObserver implements GameEventObserver {
         for (var topic : TOPICS) {
             var from = positions.get(topic);
             var records = router.routed(topic, from);
-            retain(records.stream().filter(this::isThisGame).map(this::event).toList());
+            retain(records.stream()
+                    .filter(this::isThisGame)
+                    .map(this::event)
+                    .filter(ObservedEvent::retainable)
+                    .toList());
             if (!records.isEmpty()) {
                 advanced.put(topic, from + records.size());
             }

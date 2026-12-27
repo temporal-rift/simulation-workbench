@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import io.github.temporalrift.workbench.execution.domain.run.AttemptFailedException;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ActiveEvent;
@@ -26,6 +28,7 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SpecialBudget;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmissionProgress;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmissionWindow;
+import io.github.temporalrift.workbench.policy.domain.decision.CandidateGenerator;
 import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
@@ -37,6 +40,33 @@ import io.github.temporalrift.workbench.shared.window.WindowRef;
 class ObservationMapperTest {
 
     private static final int SEAT = 1;
+
+    @Test
+    void refusesRepeatedCardIdentities() {
+        var state = ProjectionStates.handSelection(2);
+        var cards = state.getPendingHandSelection().getCards();
+        cards.set(1, cards.getFirst());
+        assertThatThrownBy(() -> ObservationMapper.owed(SEAT, ProjectionStates.ME, state))
+                .isInstanceOf(AttemptFailedException.class);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"5,4,5", "7,5,21", "8,5,56", "9,6,84"})
+    void enumeratesTheIssuedSelection(int offered, int keep, int choices) {
+        var state = ProjectionStates.handSelection(2, offered, keep);
+        var observation = ObservationMapper.owed(SEAT, ProjectionStates.ME, state)
+                .orElseThrow()
+                .observation();
+        assertThat(CandidateGenerator.generate(observation)).hasSize(choices);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"5,6", "7,3", "7,7", "4,4", "10,6"})
+    void rejectsImpossibleOffers(int offered, int keep) {
+        var state = ProjectionStates.handSelection(2, offered, keep);
+        assertThatThrownBy(() -> ObservationMapper.owed(SEAT, ProjectionStates.ME, state))
+                .isInstanceOf(AttemptFailedException.class);
+    }
 
     @Test
     void pendingHandSelectionBecomesTheSevenToFiveWindow() {
@@ -67,7 +97,7 @@ class ObservationMapperTest {
     @Test
     void anAlreadyAcceptedHandSelectionOwesNothing() {
         var state = ProjectionStates.handSelection(1);
-        state.getMySubmissions().add(ProjectionStates.accepted(SubmissionWindow.HAND_SELECTION, 1, null));
+        state.getMySubmissions().add(ProjectionStates.accepted(SubmissionWindow.HAND_SELECTION, 1));
 
         assertThat(ObservationMapper.owed(SEAT, ProjectionStates.ME, state)).isEmpty();
     }
@@ -86,7 +116,7 @@ class ObservationMapperTest {
         assertThat(ObservationMapper.owed(SEAT, ProjectionStates.ME, state)).isEmpty();
 
         state.setMyEligibleDeclarationModes(Set.of(ActivistDeclarationMode.RALLY));
-        state.getMySubmissions().add(ProjectionStates.accepted(SubmissionWindow.DECLARATION, 1, null));
+        state.getMySubmissions().add(ProjectionStates.accepted(SubmissionWindow.DECLARATION, 1));
         assertThat(ObservationMapper.owed(SEAT, ProjectionStates.ME, state)).isEmpty();
     }
 

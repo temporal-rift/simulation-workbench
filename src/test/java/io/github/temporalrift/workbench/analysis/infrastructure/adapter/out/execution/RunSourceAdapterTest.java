@@ -91,21 +91,12 @@ class RunSourceAdapterTest {
                                         + "\"pendingPlayerIds\":[]}")
                                 .formatted(GAME)),
                 event(
-                        "CardPlayed",
-                        ("{\"gameId\":\"%s\",\"eraNumber\":1,\"roundNumber\":1,\"playerId\":\"%s\","
-                                        + "\"cardInstanceId\":\"%s\",\"cardType\":\"SCAN\",\"grade\":\"II\"}")
-                                .formatted(GAME, WEAVER, SCAN)),
-                event(
                         "SpecialRejected",
                         ("{\"gameId\":\"%s\",\"eraNumber\":1,\"playerId\":\"%s\",\"specialAction\":\"THREAD\","
                                         + "\"reason\":\"broken\"}")
                                 .formatted(GAME, WEAVER)),
-                event(
-                        "ScoresUpdated",
-                        ("{\"gameId\":\"%s\",\"eraNumber\":1,\"updates\":[{\"playerId\":\"%s\","
-                                        + "\"faction\":\"WEAVERS\",\"pointsDelta\":1,"
-                                        + "\"reason\":\"CHAIN_LINK_ADDED\",\"newTotal\":1}]}")
-                                .formatted(GAME, WEAVER)),
+                banked(1),
+                banked(1),
                 event("ParadoxCascaded", """
                         {"gameId":"%s","eraNumber":1,"affectedEventId":"%s",
                          "paradoxIds":["%s","%s"],"carryForwardProbabilityState":[]}
@@ -131,9 +122,8 @@ class RunSourceAdapterTest {
                                         new GameEvent.Card(new UUID(0, 103), SCAN_II),
                                         new GameEvent.Card(new UUID(0, 104), SCAN_II))),
                         new GameEvent.ActionRoundStarted(1, 1),
-                        new GameEvent.CardPlayed(1, 1, 1, SCAN, SCAN_II),
                         new GameEvent.SpecialRejected(1, 1, SpecialAction.THREAD),
-                        new GameEvent.ScoreRecorded(1, 1, "CHAIN_LINK_ADDED", 1),
+                        new GameEvent.MarksBanked(1, 1, 1),
                         new GameEvent.ParadoxCascaded(List.of(PROPHET, ERASER), CASE));
         assertThat(gameRecord.observations())
                 .containsExactly(new GameRecord.RoundObservation(
@@ -143,7 +133,7 @@ class RunSourceAdapterTest {
     }
 
     @Test
-    void anAcceptedSpecialActionRecordsWhetherItNamedAnOutcome() {
+    void individualSpecialActionsAreNotPublicPlanEvidence() {
         var events = List.of(
                 event(
                         "FactionAssigned",
@@ -164,10 +154,13 @@ class RunSourceAdapterTest {
                 .countingGame(RUN, adapter(null).cases(RUN).getFirst())
                 .orElseThrow();
 
-        assertThat(gameRecord.events())
-                .containsExactly(
-                        new GameEvent.SpecialPlayed(2, 1, SpecialAction.FORESIGHT, true),
-                        new GameEvent.SpecialPlayed(2, 2, SpecialAction.FORESIGHT, false));
+        assertThat(gameRecord.events()).isEmpty();
+    }
+
+    private static ObservedEvent banked(int total) {
+        return event("ObjectiveMarksBanked", """
+                {"gameId":"%s","eraNumber":1,"marks":[{"playerId":"%s","delta":1,"total":%d}]}
+                """.formatted(GAME, WEAVER, total));
     }
 
     @Test

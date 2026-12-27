@@ -58,10 +58,8 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.FinalScore;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.GameResult;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.GameWinner;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.MatchPoints;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.Phase;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerGameStateResponse;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.WinCondition;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.scoring.ScoringApi;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.scoring.model.PlayerScore;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.scoring.model.ScoresResponse;
@@ -558,74 +556,11 @@ class HttpGameSessionTest {
         assertThat(ending.winners()).singleElement().satisfies(winner -> {
             assertThat(winner.seatIndex()).isZero();
             assertThat(winner.faction()).isEqualTo(io.github.temporalrift.workbench.shared.game.Faction.ERASERS);
-            assertThat(winner.winType()).isEqualTo(WinType.SCORE_THRESHOLD);
+            assertThat(winner.winType()).isEqualTo(WinType.LAST_PLAYER_STANDING);
         });
         assertThat(ending.finalScores())
-                .extracting(score -> score.seatIndex() + ":" + score.faction() + ":" + score.score())
+                .extracting(score -> score.seatIndex() + ":" + score.faction() + ":" + score.objectiveMarks())
                 .containsExactly("0:ERASERS:30", "1:PROPHETS:20", "2:WEAVERS:10");
-    }
-
-    @Test
-    void aPlacementEndingRetainsExactMatchPointsBySeat() {
-        endGame(GameResult.EndReasonEnum.TIMELINE_STABILIZED, List.of(0), 3, 30, 20, 10);
-        states.values().forEach(state -> {
-            var scores = state.getResult().getFinalScores();
-            scores.get(0).setMatchPoints(new MatchPoints(5, 2));
-            scores.get(1).setMatchPoints(new MatchPoints(2, 1));
-            scores.get(2).setMatchPoints(new MatchPoints(0, 1));
-        });
-        var other = states.get(1).getResult();
-        other.getFinalScores().getFirst().setMatchPoints(new MatchPoints(10, 4));
-        other.setFinalScores(other.getFinalScores().reversed());
-        when(scoring.getScores(GAME)).thenReturn(ResponseEntity.ok(scores(30, 20, 10)));
-
-        var ending = session.ending().orElseThrow();
-
-        assertThat(ending.finalScores())
-                .extracting(score -> score.matchPoints().numerator() + "/"
-                        + score.matchPoints().denominator())
-                .containsExactly("5/2", "2/1", "0/1");
-    }
-
-    @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void aPlacementEndingWaitsForParticipantsToAgreeOnMatchPoints(boolean missing) {
-        endGame(GameResult.EndReasonEnum.TIMELINE_STABILIZED, List.of(0), 3, 30, 20, 10);
-        states.values()
-                .forEach(state -> state.getResult().getFinalScores().getFirst().setMatchPoints(new MatchPoints(5, 2)));
-        states.get(1).getResult().getFinalScores().getFirst().setMatchPoints(missing ? null : new MatchPoints(2, 1));
-
-        assertThat(session.ending()).isEmpty();
-    }
-
-    @Test
-    void aWinnerCarriesEveryConditionTheProjectionLists() {
-        endGame(GameResult.EndReasonEnum.WIN_CONDITION_MET, List.of(0), 3, 30, 20, 10);
-        states.values()
-                .forEach(state -> state.getResult()
-                        .getWinners()
-                        .getFirst()
-                        .setWinConditions(new java.util.LinkedHashSet<>(
-                                List.of(WinCondition.SCORE_THRESHOLD, WinCondition.FACTION_OBJECTIVE))));
-        when(scoring.getScores(GAME)).thenReturn(ResponseEntity.ok(scores(30, 20, 10)));
-
-        var ending = session.ending().orElseThrow();
-
-        assertThat(ending.winners().getFirst().winConditions())
-                .containsExactly(WinType.SCORE_THRESHOLD, WinType.FACTION_OBJECTIVE);
-    }
-
-    @Test
-    void aProjectionWithoutTheListFallsBackToTheWinType() {
-        endGame(GameResult.EndReasonEnum.WIN_CONDITION_MET, List.of(0), 3, 30, 20, 10);
-        states.values()
-                .forEach(state ->
-                        state.getResult().getWinners().getFirst().setWinType(GameWinner.WinTypeEnum.FACTION_OBJECTIVE));
-        when(scoring.getScores(GAME)).thenReturn(ResponseEntity.ok(scores(30, 20, 10)));
-
-        var ending = session.ending().orElseThrow();
-
-        assertThat(ending.winners().getFirst().winConditions()).containsExactly(WinType.FACTION_OBJECTIVE);
     }
 
     @Test
@@ -740,7 +675,7 @@ class HttpGameSessionTest {
     @Test
     void seatsThatDisagreeOnAWinnersTypeAreNotAuthoritativeYet() {
         endGame(GameResult.EndReasonEnum.WIN_CONDITION_MET, List.of(0), 3, 30, 20, 10);
-        states.get(1).getResult().getWinners().getFirst().setWinType(GameWinner.WinTypeEnum.FACTION_OBJECTIVE);
+        states.get(1).getResult().getWinners().getFirst().setWinType(null);
         when(scoring.getScores(GAME)).thenReturn(ResponseEntity.ok(scores(30, 20, 10)));
 
         assertThat(session.ending()).isEmpty();
@@ -776,9 +711,9 @@ class HttpGameSessionTest {
                     reason,
                     winners.stream().map(HttpGameSessionTest::winner).toList(),
                     List.of(
-                            new FinalScore(player(0), first),
-                            new FinalScore(player(1), second),
-                            new FinalScore(player(2), third)),
+                            new FinalScore(first, player(0)),
+                            new FinalScore(second, player(1)),
+                            new FinalScore(third, player(2))),
                     GameResult.RevealBoundaryEnum.FACTIONS_AND_SCORES_PUBLIC));
             setState(seat, state);
         }
@@ -795,7 +730,7 @@ class HttpGameSessionTest {
     private static GameWinner winner(int seat) {
         var winner = new GameWinner(player(seat));
         winner.setFaction(Faction.valueOf(FACTIONS.get(seat).name()));
-        winner.setWinType(GameWinner.WinTypeEnum.SCORE_THRESHOLD);
+        winner.setWinType(GameWinner.WinTypeEnum.LAST_PLAYER_STANDING);
         return winner;
     }
 
@@ -804,9 +739,9 @@ class HttpGameSessionTest {
                 GAME,
                 3,
                 List.of(
-                        new PlayerScore(player(0), "bot-0", first),
-                        new PlayerScore(player(1), "bot-1", second),
-                        new PlayerScore(player(2), "bot-2", third)));
+                        new PlayerScore(first, player(0), "bot-0"),
+                        new PlayerScore(second, player(1), "bot-1"),
+                        new PlayerScore(third, player(2), "bot-2")));
     }
 
     private void checkpoints(boolean drained, OffsetDateTime nextDeadline) {

@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -31,11 +30,8 @@ import org.springframework.web.client.ResourceAccessException;
 import io.github.temporalrift.workbench.execution.domain.run.WindowClosedException;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.ActionApi;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.ActionType;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.CardActionRequest;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.HandSelectionRequest;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.ParadoxResolutionCardRequest;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.SpecialActionRequest;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.SubmitActionRequest;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.ProjectionApi;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ActivistDeclarationMode;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.CardGrade;
@@ -44,18 +40,12 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.Phase;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PhaseContext;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerGameStateResponse;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmissionChoice;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmissionTargets;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmissionWindow;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmittedCard;
 import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
 import io.github.temporalrift.workbench.policy.domain.decision.Reconciliation;
 import io.github.temporalrift.workbench.policy.domain.decision.SubmissionOutcome;
 import io.github.temporalrift.workbench.policy.domain.decision.Target;
-import io.github.temporalrift.workbench.policy.domain.observation.CardCategory;
 import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow;
 import io.github.temporalrift.workbench.policy.domain.observation.DeclarationMode;
-import io.github.temporalrift.workbench.shared.game.SpecialAction;
 
 class HttpParticipantGatewayTest {
 
@@ -133,6 +123,22 @@ class HttpParticipantGatewayTest {
     }
 
     @Test
+    void aSixCardSelectionUsesTheNinthSlotAndRejectsAnUndersizedSelection() {
+        state(ProjectionStates.handSelection(2, 9, 6));
+        gateway.observe(1);
+        var kept = java.util.stream.LongStream.rangeClosed(103, 108)
+                .mapToObj(ProjectionStates::id)
+                .toList();
+        var undersized = new Candidate.KeepHand(kept.subList(0, 5));
+        assertThatThrownBy(() -> gateway.submit(1, undersized)).hasMessageContaining("private deal");
+        org.mockito.Mockito.verifyNoInteractions(action);
+        gateway.submit(1, new Candidate.KeepHand(kept));
+        var request = ArgumentCaptor.forClass(HandSelectionRequest.class);
+        verify(action).selectHand(eq(ProjectionStates.GAME), eq(2), request.capture());
+        assertThat(request.getValue().getKeptCardInstanceIds()).containsExactlyInAnyOrderElementsOf(kept);
+    }
+
+    @Test
     void handSelectionPostsExactlyTheKeptCardsToTheObservedEra() {
         state(ProjectionStates.handSelection(2));
         gateway.observe(1);
@@ -147,59 +153,12 @@ class HttpParticipantGatewayTest {
     }
 
     @Test
-    void cardTargetsMapToTheFieldsEachShapeRequires() {
-        state(ProjectionStates.actionRound(1, 2, List.of()));
+    void individualActionsFailWithoutContactingTheGameService() {
+        state(ProjectionStates.actionRound(1, 1, List.of()));
         gateway.observe(1);
-        var card = new UUID(0, 7);
-        var other = new UUID(0, 8);
-
-        gateway.submit(1, new Candidate.PlayCard(card, new Target.EventOutcome(EVENT, HIGH)));
-        gateway.submit(1, new Candidate.PlayCard(card, new Target.OutcomePair(EVENT, LOW, HIGH)));
-        gateway.submit(1, new Candidate.PlayCard(card, new Target.Events(List.of(EVENT))));
-        gateway.submit(1, new Candidate.PlayCard(card, new Target.Player(other)));
-        gateway.submit(1, new Candidate.PlayCard(card, new Target.Players(List.of(other, ProjectionStates.OTHER_B))));
-        gateway.submit(1, new Candidate.PlayCard(card, new Target.Disguise(CardCategory.INFORMATION)));
-
-        var requests = captureActions(6);
-        var eventOutcome = (CardActionRequest) requests.get(0);
-        assertThat(eventOutcome.getActionType()).isEqualTo(ActionType.CARD);
-        assertThat(eventOutcome.getCardInstanceId()).isEqualTo(card);
-        assertThat(eventOutcome.getTargetEventId()).isEqualTo(EVENT);
-        assertThat(eventOutcome.getTargetOutcomeId()).isEqualTo(HIGH);
-        assertThat(eventOutcome.getSourceOutcomeId()).isNull();
-        var pair = (CardActionRequest) requests.get(1);
-        assertThat(pair.getTargetEventId()).isEqualTo(EVENT);
-        assertThat(pair.getSourceOutcomeId()).isEqualTo(LOW);
-        assertThat(pair.getTargetOutcomeId()).isEqualTo(HIGH);
-        assertThat(((CardActionRequest) requests.get(2)).getTargetEventIds()).containsExactly(EVENT);
-        assertThat(((CardActionRequest) requests.get(2)).getTargetEventId()).isNull();
-        assertThat(((CardActionRequest) requests.get(3)).getTargetPlayerId()).isEqualTo(other);
-        assertThat(((CardActionRequest) requests.get(4)).getTargetPlayerIds())
-                .containsExactly(other, ProjectionStates.OTHER_B);
-        assertThat(((CardActionRequest) requests.get(5)).getDisguiseCategory().name())
-                .isEqualTo("INFORMATION");
-    }
-
-    @Test
-    void specialsAndPassesAreAddressedToTheObservedRound() {
-        state(ProjectionStates.actionRound(3, 2, List.of()));
-        gateway.observe(1);
-
-        gateway.submit(1, new Candidate.PlaySpecial(SpecialAction.ANNIHILATE, new Target.EventOutcome(EVENT, LOW)));
-        gateway.submit(1, new Candidate.PlaySpecial(SpecialAction.EXPOSE, new Target.Player(ProjectionStates.OTHER_A)));
-        gateway.submit(1, new Candidate.Pass());
-
-        verify(action, times(3)).submitAction(eq(ProjectionStates.GAME), eq(3), eq(2), any());
-        var requests = captureActions(3);
-        var annihilate = (SpecialActionRequest) requests.get(0);
-        assertThat(annihilate.getSpecialAction())
-                .isEqualTo(
-                        io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model
-                                .SpecialAction.ANNIHILATE);
-        assertThat(annihilate.getTargetEventId()).isEqualTo(EVENT);
-        assertThat(annihilate.getTargetOutcomeId()).isEqualTo(LOW);
-        assertThat(((SpecialActionRequest) requests.get(1)).getTargetPlayerId()).isEqualTo(ProjectionStates.OTHER_A);
-        assertThat(requests.get(2).getActionType()).isEqualTo(ActionType.PASS);
+        var pass = new Candidate.Pass();
+        assertThatThrownBy(() -> gateway.submit(1, pass)).hasMessageContaining("two-slot plan");
+        org.mockito.Mockito.verifyNoInteractions(action);
     }
 
     @Test
@@ -237,37 +196,64 @@ class HttpParticipantGatewayTest {
 
     @Test
     void aDefiniteRejectionCarriesTheServicesProblemCode() {
-        state(ProjectionStates.actionRound(1, 1, List.of()));
+        state(ProjectionStates.handSelection(1));
         gateway.observe(1);
-        when(action.submitAction(any(), any(), any(), any()))
+        when(action.selectHand(any(), any(), any()))
                 .thenThrow(
                         problem(HttpStatus.UNPROCESSABLE_CONTENT, "{\"code\":\"422-03\",\"detail\":\"bad target\"}"));
 
-        var outcome = gateway.submit(1, new Candidate.Pass());
+        var outcome = gateway.submit(
+                1,
+                new Candidate.KeepHand(List.of(
+                        new UUID(0, 100), new UUID(0, 101), new UUID(0, 102), new UUID(0, 103), new UUID(0, 104))));
 
         assertThat(outcome).isEqualTo(new SubmissionOutcome.Rejected("422-03"));
     }
 
     @Test
     void aRejectionWithoutABodyFallsBackToTheHttpStatus() {
-        state(ProjectionStates.actionRound(1, 1, List.of()));
+        state(ProjectionStates.handSelection(1));
         gateway.observe(1);
-        when(action.submitAction(any(), any(), any(), any())).thenThrow(problem(HttpStatus.CONFLICT, ""));
+        when(action.selectHand(any(), any(), any())).thenThrow(problem(HttpStatus.CONFLICT, ""));
 
-        assertThat(gateway.submit(1, new Candidate.Pass())).isEqualTo(new SubmissionOutcome.Rejected("409"));
+        assertThat(gateway.submit(
+                        1,
+                        new Candidate.KeepHand(List.of(
+                                new UUID(0, 100),
+                                new UUID(0, 101),
+                                new UUID(0, 102),
+                                new UUID(0, 103),
+                                new UUID(0, 104)))))
+                .isEqualTo(new SubmissionOutcome.Rejected("409"));
     }
 
     @Test
     void aLostResponseAndAServerErrorLeaveTheOutcomeUnknown() {
-        state(ProjectionStates.actionRound(1, 1, List.of()));
+        state(ProjectionStates.handSelection(1));
         gateway.observe(1);
-        when(action.submitAction(any(), any(), any(), any()))
+        when(action.selectHand(any(), any(), any()))
                 .thenThrow(new ResourceAccessException("connection reset"))
                 .thenThrow(HttpServerErrorException.create(
                         HttpStatus.BAD_GATEWAY, "", new HttpHeaders(), new byte[0], StandardCharsets.UTF_8));
 
-        assertThat(gateway.submit(1, new Candidate.Pass())).isInstanceOf(SubmissionOutcome.Unacknowledged.class);
-        assertThat(gateway.submit(1, new Candidate.Pass())).isInstanceOf(SubmissionOutcome.Unacknowledged.class);
+        assertThat(gateway.submit(
+                        1,
+                        new Candidate.KeepHand(List.of(
+                                new UUID(0, 100),
+                                new UUID(0, 101),
+                                new UUID(0, 102),
+                                new UUID(0, 103),
+                                new UUID(0, 104)))))
+                .isInstanceOf(SubmissionOutcome.Unacknowledged.class);
+        assertThat(gateway.submit(
+                        1,
+                        new Candidate.KeepHand(List.of(
+                                new UUID(0, 100),
+                                new UUID(0, 101),
+                                new UUID(0, 102),
+                                new UUID(0, 103),
+                                new UUID(0, 104)))))
+                .isInstanceOf(SubmissionOutcome.Unacknowledged.class);
     }
 
     @Test
@@ -277,40 +263,6 @@ class HttpParticipantGatewayTest {
         settled.set(false);
 
         assertThat(gateway.reconcile(1)).isInstanceOf(Reconciliation.Pending.class);
-    }
-
-    @Test
-    void reconciliationFindsAnAcceptedPassInTheSeatsOwnState() {
-        state(ProjectionStates.actionRound(1, 1, List.of()));
-        gateway.observe(1);
-        var after = ProjectionStates.actionRound(1, 1, List.of());
-        var accepted = ProjectionStates.accepted(SubmissionWindow.ACTION, 1, 1);
-        accepted.setChoice(SubmissionChoice.PASS);
-        after.getMySubmissions().add(accepted);
-        state(after);
-
-        assertThat(gateway.reconcile(1)).isEqualTo(new Reconciliation.Accepted(new Candidate.Pass()));
-    }
-
-    @Test
-    void reconciliationFindsAnAcceptedCardWithItsTargets() {
-        state(ProjectionStates.actionRound(1, 1, List.of()));
-        gateway.observe(1);
-        var after = ProjectionStates.actionRound(1, 1, List.of());
-        var accepted = ProjectionStates.accepted(SubmissionWindow.ACTION, 1, 1);
-        accepted.setChoice(SubmissionChoice.CARD);
-        accepted.setCard(new SubmittedCard(new UUID(0, 7), CardType.SWING, CardGrade.I));
-        var targets = new SubmissionTargets();
-        targets.setTargetEventId(EVENT);
-        targets.setSourceOutcomeId(LOW);
-        targets.setTargetOutcomeId(HIGH);
-        accepted.setTargets(targets);
-        after.getMySubmissions().add(accepted);
-        state(after);
-
-        assertThat(gateway.reconcile(1))
-                .isEqualTo(new Reconciliation.Accepted(
-                        new Candidate.PlayCard(new UUID(0, 7), new Target.OutcomePair(EVENT, LOW, HIGH))));
     }
 
     @Test
@@ -326,7 +278,7 @@ class HttpParticipantGatewayTest {
         when(projection.getGameState(any())).thenThrow(new ResourceAccessException("down"));
 
         assertThatThrownBy(() -> gateway.observe(1)).hasMessageContaining("could not be read");
-        verify(action, never()).submitAction(any(), any(), any(), any());
+        org.mockito.Mockito.verifyNoInteractions(action);
     }
 
     @Test
@@ -354,12 +306,6 @@ class HttpParticipantGatewayTest {
 
     private void state(PlayerGameStateResponse state) {
         when(projection.getGameState(ProjectionStates.GAME)).thenReturn(ResponseEntity.ok(state));
-    }
-
-    private List<SubmitActionRequest> captureActions(int times) {
-        var captor = ArgumentCaptor.forClass(SubmitActionRequest.class);
-        verify(action, times(times)).submitAction(any(), any(), any(), captor.capture());
-        return captor.getAllValues();
     }
 
     private static HttpClientErrorException problem(HttpStatus status, String body) {

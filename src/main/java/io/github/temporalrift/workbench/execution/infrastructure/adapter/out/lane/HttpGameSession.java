@@ -31,7 +31,6 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.control.model.ClockAdvance;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.control.model.ExecutionCheckpoint;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.GameResult;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.GameWinner;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.Phase;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerGameStateResponse;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.scoring.ScoringApi;
@@ -39,7 +38,6 @@ import io.github.temporalrift.workbench.policy.domain.port.out.ParticipantGatewa
 import io.github.temporalrift.workbench.shared.execution.FailureCode;
 import io.github.temporalrift.workbench.shared.game.EndReason;
 import io.github.temporalrift.workbench.shared.game.Faction;
-import io.github.temporalrift.workbench.shared.game.MatchPoints;
 
 /**
  * A real game observed and driven through participant operations and the services' execution barriers.
@@ -341,7 +339,7 @@ public class HttpGameSession implements GameSession {
                 return Optional.empty();
             }
             var scores = new HashMap<UUID, Integer>();
-            body.getScores().forEach(score -> scores.put(score.getPlayerId(), score.getScore()));
+            body.getScores().forEach(score -> scores.put(score.getPlayerId(), score.getObjectiveMarks()));
             return Optional.of(scores);
         } catch (RestClientException _) {
             return Optional.empty();
@@ -350,20 +348,14 @@ public class HttpGameSession implements GameSession {
 
     private static Map<UUID, Integer> scoresByPlayer(GameResult result) {
         var scores = new HashMap<UUID, Integer>();
-        result.getFinalScores().forEach(score -> scores.put(score.getPlayerId(), score.getScore()));
+        result.getFinalScores().forEach(score -> scores.put(score.getPlayerId(), score.getObjectiveMarks()));
         return scores;
     }
 
     private List<FinalScore> finalScores(GameResult result) {
         return result.getFinalScores().stream()
-                .map(score -> {
-                    var value = score.getMatchPoints();
-                    return new FinalScore(
-                            seatOf(score.getPlayerId()),
-                            factionOf(score.getPlayerId()),
-                            score.getScore(),
-                            value == null ? null : new MatchPoints(value.getNumerator(), value.getDenominator()));
-                })
+                .map(score -> FinalScore.banked(
+                        seatOf(score.getPlayerId()), factionOf(score.getPlayerId()), score.getObjectiveMarks()))
                 .sorted(Comparator.comparingInt(FinalScore::seatIndex))
                 .toList();
     }
@@ -386,22 +378,9 @@ public class HttpGameSession implements GameSession {
                             winner.getWinType() == null
                                     ? null
                                     : WinType.valueOf(winner.getWinType().name()),
-                            winConditions(winner));
+                            List.of());
                 })
                 .sorted(Comparator.comparingInt(Winner::seatIndex))
-                .toList();
-    }
-
-    /**
-     * The conditions the projection lists, or none when it did not send them and the win type decides. The contract
-     * requires at least one condition when the list is present, so an empty set means it was not sent.
-     */
-    private static List<WinType> winConditions(GameWinner winner) {
-        if (winner.getWinConditions() == null || winner.getWinConditions().isEmpty()) {
-            return List.of();
-        }
-        return winner.getWinConditions().stream()
-                .map(condition -> WinType.valueOf(condition.name()))
                 .toList();
     }
 
@@ -414,8 +393,7 @@ public class HttpGameSession implements GameSession {
     /** Each winner with its revealed faction and win type, so seats must agree on all three. */
     private static Set<String> winnerFacts(GameResult result) {
         return result.getWinners().stream()
-                .map(winner -> winner.getPlayerId() + "|" + winner.getFaction() + "|" + winner.getWinType() + "|"
-                        + winner.getWinConditions())
+                .map(winner -> winner.getPlayerId() + "|" + winner.getFaction() + "|" + winner.getWinType())
                 .collect(Collectors.toSet());
     }
 

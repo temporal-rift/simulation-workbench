@@ -24,7 +24,11 @@ public final class GameEndedParser {
         try {
             var payload = objectMapper.readValue(event.payload(), GameEndedPayload.class);
             var scores = new HashMap<UUID, Integer>();
-            payload.finalScores().forEach(score -> scores.put(score.playerId(), score.score()));
+            for (var seat : payload.finalScores()) {
+                if (scores.putIfAbsent(seat.playerId(), seat.objectiveMarks()) != null) {
+                    throw new IllegalArgumentException("Repeated player in terminal objective totals");
+                }
+            }
             return new GameEnded(EndReason.valueOf(payload.endReason()), scores);
         } catch (JacksonException | IllegalArgumentException e) {
             throw new AttemptFailedException(

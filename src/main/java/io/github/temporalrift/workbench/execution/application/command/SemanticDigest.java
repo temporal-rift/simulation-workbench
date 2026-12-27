@@ -33,10 +33,14 @@ final class SemanticDigest {
                 "decision|" + slot.id().window().label() + "|" + slot.id().seatIndex() + "|" + slot.request()));
         text.add("end|" + ending.endReason() + "|" + ending.eras());
         ending.winners().forEach(w -> text.add("winner|" + w.seatIndex() + "|" + w.faction() + "|" + w.winType()));
-        // A total-standings score keeps its earlier line, so the digest of a total-standings case does not move.
-        ending.finalScores()
-                .forEach(s -> text.add("score|" + s.seatIndex() + "|" + s.faction() + "|" + s.score()
-                        + (s.matchPoints() == null ? "" : "|" + s.matchPoints())));
+        ending.finalScores().forEach(s -> {
+            if (s.objectiveMarks() != null) {
+                text.add("marks|" + s.seatIndex() + "|" + s.faction() + "|" + s.objectiveMarks());
+            } else {
+                text.add("score|" + s.seatIndex() + "|" + s.faction() + "|" + s.score()
+                        + (s.matchPoints() == null ? "" : "|" + s.matchPoints()));
+            }
+        });
         return Sha256.hexUtf8(String.join("\n", text));
     }
 

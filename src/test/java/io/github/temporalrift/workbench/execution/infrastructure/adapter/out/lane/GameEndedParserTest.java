@@ -25,10 +25,22 @@ class GameEndedParserTest {
         var ended = GameEndedParser.parse(
                 mapper,
                 event("{\"gameId\":\"" + GAME + "\",\"endReason\":\"TIMELINE_STABILIZED\","
-                        + "\"finalScores\":[{\"playerId\":\"" + PLAYER + "\",\"faction\":\"WEAVERS\",\"score\":4}]}"));
+                        + "\"finalScores\":[{\"playerId\":\"" + PLAYER
+                        + "\",\"faction\":\"WEAVERS\",\"objectiveMarks\":4}]}"));
 
         assertThat(ended.endReason()).isEqualTo(EndReason.TIMELINE_STABILIZED);
         assertThat(ended.finalScores()).isEqualTo(Map.of(PLAYER, 4));
+    }
+
+    @Test
+    void rejectsDuplicatePlayerTotals() {
+        var row = """
+                {"playerId":"%s","faction":"WEAVERS","objectiveMarks":2}
+                """.formatted(PLAYER);
+        var duplicate = event("""
+                {"gameId":"%s","endReason":"TIMELINE_STABILIZED","finalScores":[%s,%s]}
+                """.formatted(GAME, row, row));
+        assertThatThrownBy(() -> GameEndedParser.parse(mapper, duplicate)).isInstanceOf(AttemptFailedException.class);
     }
 
     @Test

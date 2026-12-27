@@ -14,6 +14,7 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.Faction;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.HandCard;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.MySubmission;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ObjectiveMarkRules;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PendingHandSelection;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.Phase;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PhaseContext;
@@ -48,23 +49,29 @@ final class ProjectionStates {
                 ActiveEvent.CarryOverStateEnum.FRESH,
                 List.of(new EventOutcome(OUTCOME_LOW, "calm", 40), new EventOutcome(OUTCOME_HIGH, "storm", 60)));
         var state = new PlayerGameStateResponse(
+                new ObjectiveMarkRules(5, 1),
+                0,
                 GAME,
                 era,
                 phase,
                 new ArrayList<>(),
-                0,
                 new ArrayList<>(),
                 new ArrayList<>(List.of(event)),
                 new ArrayList<>(List.of(
-                        new PlayerInGame(ME, 0, true),
-                        new PlayerInGame(OTHER_A, 0, true),
-                        new PlayerInGame(OTHER_B, 0, true))));
+                        new PlayerInGame(0, ME, true),
+                        new PlayerInGame(0, OTHER_A, true),
+                        new PlayerInGame(0, OTHER_B, true))),
+                PlayerGameStateResponse.ActionModeEnum.TWO_SLOT);
         state.setMyFaction(Faction.ERASERS);
         state.setRevision(1);
         return state;
     }
 
     static PlayerGameStateResponse handSelection(int era) {
+        return handSelection(era, 7, 5);
+    }
+
+    static PlayerGameStateResponse handSelection(int era, int offered, int keep) {
         var state = base(Phase.HAND_SELECTION, era);
         var deal = new ArrayList<DealtHandCard>();
         var types = List.of(
@@ -75,11 +82,10 @@ final class ProjectionStates {
                 CardType.JAM,
                 CardType.DECOY,
                 CardType.NULLIFY);
-        for (var slot = 0; slot < 7; slot++) {
-            deal.add(new DealtHandCard(id(100 + slot), types.get(slot), CardGrade.II, slot + 1));
+        for (var slot = 0; slot < offered; slot++) {
+            deal.add(new DealtHandCard(id(100 + slot), types.get(slot % types.size()), CardGrade.II, slot + 1));
         }
-        state.setPendingHandSelection(new PendingHandSelection(
-                deal, PendingHandSelection.RequiredSelectionCountEnum.NUMBER_5, SELECTION_DEADLINE));
+        state.setPendingHandSelection(new PendingHandSelection(deal, keep, SELECTION_DEADLINE));
         return state;
     }
 
@@ -98,9 +104,7 @@ final class ProjectionStates {
         return new HandCard(id(n), type, grade, playable);
     }
 
-    static MySubmission accepted(SubmissionWindow window, int era, Integer round) {
-        var submission = new MySubmission(era, window, MySubmission.StatusEnum.ACCEPTED);
-        submission.setRoundNumber(round);
-        return submission;
+    static MySubmission accepted(SubmissionWindow window, int era) {
+        return new MySubmission(era, window, MySubmission.StatusEnum.ACCEPTED);
     }
 }

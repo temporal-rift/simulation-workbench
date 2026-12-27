@@ -19,21 +19,16 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.ActionType;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.ActivistDeclarationMode;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.ActivistDeclarationRequest;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.CardActionRequest;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.CardCategory;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.HandSelectionRequest;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.ParadoxResolutionCardRequest;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.PassActionRequest;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.SpecialAction;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.SpecialActionRequest;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.SubmitActionRequest;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.ProjectionApi;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.Phase;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerGameStateResponse;
 import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
 import io.github.temporalrift.workbench.policy.domain.decision.Reconciliation;
 import io.github.temporalrift.workbench.policy.domain.decision.SubmissionOutcome;
-import io.github.temporalrift.workbench.policy.domain.decision.Target;
+import io.github.temporalrift.workbench.policy.domain.observation.DealtCard;
+import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow;
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
 import io.github.temporalrift.workbench.policy.domain.port.out.ParticipantGateway;
@@ -146,8 +141,20 @@ public class HttpParticipantGateway implements ParticipantGateway {
     private void send(ActionApi action, ObservationMapper.Owed owed, Candidate candidate) {
         var era = owed.era();
         switch (candidate) {
-            case Candidate.KeepHand(var cardInstanceIds) ->
-                action.selectHand(gameId, era, new HandSelectionRequest(new LinkedHashSet<>(cardInstanceIds)));
+            case Candidate.KeepHand(var cardInstanceIds) -> {
+                var kept = new LinkedHashSet<>(cardInstanceIds);
+                if (!(owed.observation().window() instanceof DecisionWindow.HandSelection hand)
+                        || kept.size() != hand.keepCount()
+                        || kept.size() != cardInstanceIds.size()
+                        || !hand.deal().stream()
+                                .map(DealtCard::cardInstanceId)
+                                .toList()
+                                .containsAll(kept)) {
+                    throw new AttemptFailedException(
+                            FailureCode.CONTRACT_MISMATCH, "The selected cards do not match the observed private deal");
+                }
+                action.selectHand(gameId, era, new HandSelectionRequest(kept));
+            }
             case Candidate.Declare(var mode, var eventId, var outcomeId) ->
                 action.recordActivistDeclaration(
                         gameId,
@@ -155,12 +162,8 @@ public class HttpParticipantGateway implements ParticipantGateway {
                         new ActivistDeclarationRequest(
                                 ActivistDeclarationMode.valueOf(mode.name()), eventId, outcomeId));
             case Candidate.Decline _ -> action.declineDeclaration(gameId, era);
-            case Candidate.PlayCard(var cardInstanceId, var target) ->
-                action.submitAction(gameId, era, owed.round(), cardRequest(cardInstanceId, target));
-            case Candidate.PlaySpecial(var special, var target) ->
-                action.submitAction(gameId, era, owed.round(), specialRequest(special, target));
-            case Candidate.Pass _ ->
-                action.submitAction(gameId, era, owed.round(), new PassActionRequest(ActionType.PASS));
+            case Candidate.PlayCard _, Candidate.PlaySpecial _, Candidate.Pass _ ->
+                throw new AttemptFailedException(FailureCode.CONTRACT_MISMATCH, "A complete two-slot plan is required");
             case Candidate.PlayParadoxCard(var cardInstanceId, var target) ->
                 action.submitParadoxResolutionCard(
                         gameId,
@@ -175,36 +178,6 @@ public class HttpParticipantGateway implements ParticipantGateway {
                         gameId, era, new ParadoxResolutionCardRequest().actionType(ActionType.PASS));
             case Candidate.ConfirmReady _ -> throw new IllegalStateException("Terminal readiness sends nothing");
         }
-    }
-
-    private static SubmitActionRequest cardRequest(UUID cardInstanceId, Target target) {
-        var request = new CardActionRequest(cardInstanceId, ActionType.CARD);
-        switch (target) {
-            case Target.Disguise(var category) -> request.disguiseCategory(CardCategory.valueOf(category.name()));
-            case Target.EventOutcome(var eventId, var outcomeId) ->
-                request.targetEventId(eventId).targetOutcomeId(outcomeId);
-            case Target.OutcomePair(var eventId, var sourceOutcomeId, var targetOutcomeId) ->
-                request.targetEventId(eventId).sourceOutcomeId(sourceOutcomeId).targetOutcomeId(targetOutcomeId);
-            case Target.Events(var eventIds) -> request.targetEventIds(eventIds);
-            case Target.Player(var playerId) -> request.targetPlayerId(playerId);
-            case Target.Players(var playerIds) -> request.targetPlayerIds(playerIds);
-        }
-        return request;
-    }
-
-    private static SubmitActionRequest specialRequest(Enum<?> special, Target target) {
-        var request = new SpecialActionRequest(SpecialAction.valueOf(special.name()), ActionType.SPECIAL);
-        switch (target) {
-            case Target.EventOutcome(var eventId, var outcomeId) ->
-                request.targetEventId(eventId).targetOutcomeId(outcomeId);
-            case Target.Player(var playerId) -> request.targetPlayerId(playerId);
-            default ->
-                throw new AttemptFailedException(
-                        FailureCode.CONTRACT_MISMATCH,
-                        "A special action cannot take the target "
-                                + target.getClass().getSimpleName());
-        }
-        return request;
     }
 
     /** The seat's own current game state, as its authenticated bot reads it. */
