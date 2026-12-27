@@ -1,6 +1,5 @@
 package io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,14 +9,12 @@ import java.util.UUID;
 
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ActionSummary;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ChainState;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.MatchPoints;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.MySubmission;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.OpenParadox;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerGameStateResponse;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerInGame;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PublicDeclaration;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.RoundSummary;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmissionTargets;
 import io.github.temporalrift.workbench.policy.domain.observation.Band;
 import io.github.temporalrift.workbench.policy.domain.observation.Board;
 import io.github.temporalrift.workbench.policy.domain.observation.CardCategory;
@@ -25,7 +22,6 @@ import io.github.temporalrift.workbench.policy.domain.observation.DeclarationMod
 import io.github.temporalrift.workbench.policy.domain.observation.PublicBand;
 import io.github.temporalrift.workbench.shared.game.CardGrade;
 import io.github.temporalrift.workbench.shared.game.CardType;
-import io.github.temporalrift.workbench.shared.game.SpecialAction;
 import io.github.temporalrift.workbench.shared.window.WindowKind;
 
 /**
@@ -65,7 +61,8 @@ final class BoardMapper {
                                 .map(BoardMapper::paradox)
                                 .toList(),
                 ids(state.getCascadedEventIds()),
-                scores(state, playerId));
+                null,
+                marks(state, playerId));
     }
 
     /** A projected id set as a list in id order, so an observation does not depend on set iteration order. */
@@ -73,37 +70,13 @@ final class BoardMapper {
         return ids == null ? List.of() : ids.stream().sorted().toList();
     }
 
-    /**
-     * The public scores: the seat's own, and every other participant's, with each one's match points when the game is
-     * placed by era. The projection carries match points only under era placement, for every participant or none.
-     */
-    private static Board.Scores scores(PlayerGameStateResponse state, UUID playerId) {
-        if (state.getMyScore() == null) {
-            return null;
-        }
-        var others = state.getPlayers().stream()
-                .filter(player -> !player.getPlayerId().equals(playerId))
-                .toList();
-        var own = state.getPlayers().stream()
-                .filter(player -> player.getPlayerId().equals(playerId))
-                .findFirst()
-                .map(PlayerInGame::getMatchPoints)
-                .orElse(null);
-        var placed = own != null && others.stream().allMatch(player -> player.getMatchPoints() != null);
-        return new Board.Scores(
-                state.getMyScore(),
-                others.stream().map(PlayerInGame::getScore).toList(),
-                placed ? matchPoints(own) : null,
-                placed
-                        ? others.stream()
-                                .map(player -> matchPoints(player.getMatchPoints()))
-                                .toList()
-                        : null);
-    }
-
-    private static io.github.temporalrift.workbench.shared.game.MatchPoints matchPoints(MatchPoints projected) {
-        return new io.github.temporalrift.workbench.shared.game.MatchPoints(
-                projected.getNumerator(), projected.getDenominator());
+    private static Board.ObjectiveMarks marks(PlayerGameStateResponse state, UUID playerId) {
+        return new Board.ObjectiveMarks(
+                state.getMyObjectiveMarks(),
+                state.getPlayers().stream()
+                        .filter(player -> !player.getPlayerId().equals(playerId))
+                        .map(PlayerInGame::getObjectiveMarks)
+                        .toList());
     }
 
     private static Board.PublicDeclaration declaration(PublicDeclaration declaration) {
@@ -148,37 +121,23 @@ final class BoardMapper {
         var targets = submission.getTargets();
         return new Board.OwnSubmission(
                 window(submission),
-                submission.getRoundNumber(),
+                null,
                 card == null ? null : CardType.valueOf(card.getCardType().name()),
                 card == null ? null : CardGrade.valueOf(card.getGrade().name()),
-                submission.getSpecialAction() == null
-                        ? null
-                        : SpecialAction.valueOf(submission.getSpecialAction().name()),
+                null,
                 targets == null ? null : targets.getTargetEventId(),
                 targets == null ? null : targets.getTargetOutcomeId(),
-                targets == null ? null : targets.getSourceOutcomeId(),
-                targets == null ? List.of() : List.copyOf(targets.getTargetEventIds()),
-                targets == null ? List.of() : players(targets));
+                null,
+                List.of(),
+                List.of());
     }
 
     private static WindowKind window(MySubmission submission) {
         return switch (submission.getWindow()) {
             case HAND_SELECTION -> WindowKind.HAND_SELECTION;
             case DECLARATION -> WindowKind.DECLARATION;
-            case ACTION -> WindowKind.ACTION_ROUND;
             case PARADOX_RESOLUTION -> WindowKind.PARADOX_RESOLUTION;
         };
-    }
-
-    private static List<UUID> players(SubmissionTargets targets) {
-        var players = new ArrayList<UUID>();
-        if (targets.getTargetPlayerId() != null) {
-            players.add(targets.getTargetPlayerId());
-        }
-        targets.getTargetPlayerIds().stream()
-                .filter(player -> !players.contains(player))
-                .forEach(players::add);
-        return players;
     }
 
     private static Board.ChainView chain(ChainState chain) {

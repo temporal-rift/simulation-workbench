@@ -115,7 +115,10 @@ class BaselinePoliciesTest {
                         "chain",
                         "openParadoxes",
                         "cascadedEventIds",
-                        "scores");
+                        "scores",
+                        "objectiveMarks");
+        assertThat(Stream.of(Board.ObjectiveMarks.class.getRecordComponents()).map(RecordComponent::getName))
+                .containsExactly("own", "others");
         assertThat(components.stream().filter(name -> forbidden.stream().anyMatch(name::equals)))
                 .isEmpty();
     }

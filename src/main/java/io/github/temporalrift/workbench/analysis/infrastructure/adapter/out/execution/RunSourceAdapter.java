@@ -16,12 +16,10 @@ import java.util.stream.Stream;
 import io.github.temporalrift.asyncapi.actionevents.GeneratedChannelContract;
 import io.github.temporalrift.asyncapi.actionevents.GeneratedChannelContract.ActionRoundStartedPayload;
 import io.github.temporalrift.asyncapi.actionevents.GeneratedChannelContract.ActivistDeclarationRecordedPayload;
-import io.github.temporalrift.asyncapi.actionevents.GeneratedChannelContract.CardPlayedPayload;
 import io.github.temporalrift.asyncapi.actionevents.GeneratedChannelContract.DeclarationOptionsOfferedPayload;
 import io.github.temporalrift.asyncapi.actionevents.GeneratedChannelContract.ParadoxResolutionCardPlayedPayload;
 import io.github.temporalrift.asyncapi.actionevents.GeneratedChannelContract.ParadoxResolutionCardsOfferedPayload;
-import io.github.temporalrift.asyncapi.actionevents.GeneratedChannelContract.SpecialActionPlayedPayload;
-import io.github.temporalrift.asyncapi.scoringevents.GeneratedChannelContract.ScoresUpdatedPayload;
+import io.github.temporalrift.asyncapi.scoringevents.GeneratedChannelContract.ObjectiveMarksBankedPayload;
 import io.github.temporalrift.asyncapi.sessionevents.GeneratedChannelContract.FactionAssignedPayload;
 import io.github.temporalrift.asyncapi.sessionevents.GeneratedChannelContract.HandDealtPayload;
 import io.github.temporalrift.asyncapi.sessionevents.GeneratedChannelContract.HandSelectedPayload;
@@ -144,9 +142,24 @@ public class RunSourceAdapter implements RunSource {
                 .forEach(assigned -> Optional.ofNullable(seatByFaction.get(
                                 Faction.valueOf(assigned.faction().name())))
                         .ifPresent(seat -> seatByPlayer.put(assigned.playerId(), seat)));
-        var events = evidence.events().stream()
+        var events = new ArrayList<GameEvent>();
+        var totals = new HashMap<Integer, Map<Integer, Integer>>();
+        evidence.events().stream()
                 .flatMap(event -> gameEvents(event, seatByPlayer))
-                .toList();
+                .forEach(event -> {
+                    if (event instanceof GameEvent.MarksBanked(int seat, int era, int total)) {
+                        var previous = totals.computeIfAbsent(era, ignored -> new HashMap<>())
+                                .putIfAbsent(seat, total);
+                        if (previous != null) {
+                            if (previous != total) {
+                                throw new IllegalStateException(
+                                        "Conflicting objective totals for the same seat and era");
+                            }
+                            return;
+                        }
+                    }
+                    events.add(event);
+                });
         return new GameRecord(events, observations(evidence.steps()), submissions(evidence.steps()));
     }
 
@@ -186,18 +199,6 @@ public class RunSourceAdapter implements RunSource {
                 var started = read(event, ActionRoundStartedPayload.class);
                 yield Stream.of(new GameEvent.ActionRoundStarted(started.eraNumber(), started.roundNumber()));
             }
-            case ActionEvents.CARD_PLAYED_EVENT_TYPE -> {
-                var played = read(event, CardPlayedPayload.class);
-                yield seated(
-                        seats,
-                        played.playerId(),
-                        seat -> new GameEvent.CardPlayed(
-                                seat,
-                                played.eraNumber(),
-                                played.roundNumber(),
-                                played.cardInstanceId(),
-                                key(played.cardType().name(), played.grade().name())));
-            }
             case ActionEvents.PARADOX_RESOLUTION_CARDS_OFFERED_EVENT_TYPE -> {
                 var offered = read(event, ParadoxResolutionCardsOfferedPayload.class);
                 yield seated(
@@ -221,17 +222,6 @@ public class RunSourceAdapter implements RunSource {
                                 seat,
                                 played.eraNumber(),
                                 key(played.cardType().name(), played.grade().name())));
-            }
-            case ActionEvents.SPECIAL_ACTION_PLAYED_EVENT_TYPE -> {
-                var special = read(event, SpecialActionPlayedPayload.class);
-                yield seated(
-                        seats,
-                        special.playerId(),
-                        seat -> new GameEvent.SpecialPlayed(
-                                seat,
-                                special.eraNumber(),
-                                SpecialAction.valueOf(special.specialAction().name()),
-                                special.targetOutcomeId() != null));
             }
             case TimelineEvents.SPECIAL_REJECTED_EVENT_TYPE -> {
                 var rejected = read(event, SpecialRejectedPayload.class);
@@ -258,18 +248,13 @@ public class RunSourceAdapter implements RunSource {
                                 declared.eraNumber(),
                                 SpecialAction.valueOf(declared.mode().name())));
             }
-            case ScoringEvents.SCORES_UPDATED_EVENT_TYPE -> {
-                var updated = read(event, ScoresUpdatedPayload.class);
-                yield updated.updates().stream()
-                        .flatMap(update -> seated(
+            case ScoringEvents.OBJECTIVE_MARKS_BANKED_EVENT_TYPE -> {
+                var banked = read(event, ObjectiveMarksBankedPayload.class);
+                yield banked.marks().stream()
+                        .flatMap(mark -> seated(
                                 seats,
-                                update.playerId(),
-                                seat -> new GameEvent.ScoreRecorded(
-                                        seat,
-                                        updated.eraNumber(),
-                                        update.reason(),
-                                        update.pointsDelta(),
-                                        update.suppressedBy())));
+                                mark.playerId(),
+                                seat -> new GameEvent.MarksBanked(seat, banked.eraNumber(), mark.total())));
             }
             case TimelineEvents.PARADOX_DETECTED_EVENT_TYPE -> {
                 var detected = read(event, ParadoxDetectedPayload.class);
@@ -288,6 +273,46 @@ public class RunSourceAdapter implements RunSource {
                 var cascaded = read(event, ParadoxCascadedPayload.class);
                 yield Stream.of(
                         new GameEvent.ParadoxCascaded(List.copyOf(cascaded.paradoxIds()), cascaded.affectedEventId()));
+            }
+            default -> historicalEvents(event, seats);
+        };
+    }
+
+    // Only retained runs contain these payloads. The observer excludes them from new captures.
+    private Stream<GameEvent> historicalEvents(ObservedEvent event, Map<UUID, Integer> seats) {
+        return switch (event.eventType()) {
+            case "CardPlayed" -> {
+                var card = read(event, HistoricalCard.class);
+                yield seated(
+                        seats,
+                        card.playerId(),
+                        seat -> new GameEvent.CardPlayed(
+                                seat,
+                                card.eraNumber(),
+                                card.roundNumber(),
+                                card.cardInstanceId(),
+                                key(card.cardType(), card.grade())));
+            }
+            case "SpecialActionPlayed" -> {
+                var special = read(event, HistoricalSpecial.class);
+                yield seated(
+                        seats,
+                        special.playerId(),
+                        seat -> new GameEvent.SpecialPlayed(
+                                seat, special.eraNumber(), special.specialAction(), special.targetOutcomeId() != null));
+            }
+            case "ScoresUpdated" -> {
+                var scores = read(event, HistoricalScores.class);
+                yield scores.updates().stream()
+                        .flatMap(update -> seated(
+                                seats,
+                                update.playerId(),
+                                seat -> new GameEvent.ScoreRecorded(
+                                        seat,
+                                        scores.eraNumber(),
+                                        update.reason(),
+                                        update.pointsDelta(),
+                                        update.suppressedBy())));
             }
             default -> Stream.empty();
         };
@@ -320,6 +345,15 @@ public class RunSourceAdapter implements RunSource {
                         : Stream.empty())
                 .toList();
     }
+
+    private record HistoricalCard(
+            UUID playerId, int eraNumber, int roundNumber, UUID cardInstanceId, String cardType, String grade) {}
+
+    private record HistoricalSpecial(UUID playerId, int eraNumber, SpecialAction specialAction, UUID targetOutcomeId) {}
+
+    private record HistoricalScores(int eraNumber, List<HistoricalUpdate> updates) {}
+
+    private record HistoricalUpdate(UUID playerId, String reason, int pointsDelta, String suppressedBy) {}
 
     private record WindowSeat(int seatIndex, WindowRef window) {}
 
@@ -355,15 +389,12 @@ public class RunSourceAdapter implements RunSource {
         static final String ACTION_ROUND_STARTED_EVENT_TYPE = GeneratedChannelContract.ACTION_ROUND_STARTED_EVENT_TYPE;
         static final String ACTIVIST_DECLARATION_RECORDED_EVENT_TYPE = io.github.temporalrift.asyncapi.actionevents
                 .GeneratedChannelContract.ACTIVIST_DECLARATION_RECORDED_EVENT_TYPE;
-        static final String CARD_PLAYED_EVENT_TYPE = GeneratedChannelContract.CARD_PLAYED_EVENT_TYPE;
         static final String DECLARATION_OPTIONS_OFFERED_EVENT_TYPE = io.github.temporalrift.asyncapi.actionevents
                 .GeneratedChannelContract.DECLARATION_OPTIONS_OFFERED_EVENT_TYPE;
         static final String PARADOX_RESOLUTION_CARDS_OFFERED_EVENT_TYPE = io.github.temporalrift.asyncapi.actionevents
                 .GeneratedChannelContract.PARADOX_RESOLUTION_CARDS_OFFERED_EVENT_TYPE;
         static final String PARADOX_RESOLUTION_CARD_PLAYED_EVENT_TYPE = io.github.temporalrift.asyncapi.actionevents
                 .GeneratedChannelContract.PARADOX_RESOLUTION_CARD_PLAYED_EVENT_TYPE;
-        static final String SPECIAL_ACTION_PLAYED_EVENT_TYPE =
-                GeneratedChannelContract.SPECIAL_ACTION_PLAYED_EVENT_TYPE;
 
         private ActionEvents() {}
     }
@@ -371,8 +402,9 @@ public class RunSourceAdapter implements RunSource {
     /** Event types of the scoring events contract, usable as switch labels. */
     private static final class ScoringEvents {
 
-        static final String SCORES_UPDATED_EVENT_TYPE =
-                io.github.temporalrift.asyncapi.scoringevents.GeneratedChannelContract.SCORES_UPDATED_EVENT_TYPE;
+        static final String OBJECTIVE_MARKS_BANKED_EVENT_TYPE =
+                io.github.temporalrift.asyncapi.scoringevents.GeneratedChannelContract
+                        .OBJECTIVE_MARKS_BANKED_EVENT_TYPE;
 
         private ScoringEvents() {}
     }

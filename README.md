@@ -5,6 +5,16 @@ services in isolated lanes, compare rules variants with honest statistics, inspe
 reproduce a saved case. Gameplay stays authoritative in `game-service` and `timeline-service`; bots use the
 same authenticated participant commands and entitled participant views as human players.
 
+## Execution availability
+
+New games require a policy that submits both slots as one plan. The policies currently shipped with
+Workbench cannot do that. New attempts and transcript reproductions stop before creating a game.
+Placement settings are retired. Previously recorded standings remain historical evidence.
+
+The private deal supplies the number of cards to keep. A seat can choose four to six distinct cards
+from five to nine offered cards, up to the size of its deal. The standard deal remains five of seven.
+Public objective totals are cumulative per seat and era. Repeated deliveries do not add marks.
+
 ## Kafka observers
 
 For HTTP lanes, use the authenticated observation overlay in Infrastructure. Set

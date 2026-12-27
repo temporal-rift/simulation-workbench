@@ -9,6 +9,9 @@ import io.github.temporalrift.workbench.shared.game.SpecialAction;
 /** An authoritative fact a game published, already attributed to the seat it concerns. */
 public sealed interface GameEvent {
 
+    /** Public cumulative mark count for a seat at an era boundary. */
+    record MarksBanked(int seat, int era, int total) implements GameEvent {}
+
     /** A card instance of a hand. */
     record Card(UUID cardInstanceId, CardKey key) {
 

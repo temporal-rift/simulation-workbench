@@ -177,7 +177,10 @@ public final class KafkaGameEventObserver implements GameEventObserver {
         var polled = new HashMap<TopicPartition, Long>();
         for (var message : messages) {
             if (isThisGame(message)) {
-                events.add(event(message));
+                var observed = event(message);
+                if (observed.retainable()) {
+                    events.add(observed);
+                }
             }
             polled.merge(new TopicPartition(message.topic(), message.partition()), message.offset() + 1, Math::max);
         }

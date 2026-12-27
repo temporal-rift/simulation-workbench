@@ -80,6 +80,7 @@ public final class CaseDriver {
             CaseLane lane,
             AttemptGuard guard) {
         var seats = seatPolicies(logicalCase);
+        requirePlayable(rules, seats);
         var deadline = clock.instant().plus(Duration.ofSeconds(plan.caseWallTimeoutSeconds()));
         evidence.pin(logicalCase.caseId(), plan.manifestDigest(), plan.manifestJson(), clock.instant());
         var context = context(logicalCase, logicalCase.caseId(), attempt.attemptId(), plan, rules);
@@ -115,14 +116,17 @@ public final class CaseDriver {
             CaseRules rules,
             CaseLane lane,
             AttemptGuard guard) {
-        var deadline = clock.instant().plus(Duration.ofSeconds(plan.caseWallTimeoutSeconds()));
-        var session = lane.open(context(logicalCase, reproduction.scopeId(), reproduction.attemptId(), plan, rules));
-        var player = decisions.windowPlayer(session.participants());
         var policy = new TranscriptPolicy(reproduction.transcript());
         var policySeed = Long.parseUnsignedLong(logicalCase.seed());
         var seats = logicalCase.seats().stream()
                 .map(seat -> new SeatPolicy(seat.seatIndex(), REPLAY_POLICY_ID, policy, policySeed))
                 .toList();
+        requirePlayable(rules, seats);
+        var deadline = clock.instant().plus(Duration.ofSeconds(plan.caseWallTimeoutSeconds()));
+        var context = context(logicalCase, reproduction.scopeId(), reproduction.attemptId(), plan, rules);
+        evidence.purge(reproduction.scopeId());
+        var session = lane.open(context);
+        var player = decisions.windowPlayer(session.participants());
 
         var ending = playToEnd(session, player, seats, plan, guard, deadline, (seat, codes) -> {
             throw new TranscriptDivergedException(divergence(
@@ -220,6 +224,20 @@ public final class CaseDriver {
             return new Divergence.UnexpectedWindow(step, seatIndex, window);
         }
         return new Divergence.CommandRejected(step, seatIndex, window, refused, codes);
+    }
+
+    static void requirePlayable(CaseRules rules, List<SeatPolicy> seats) {
+        if (rules.properties().keySet().stream().anyMatch(key -> key.startsWith("game.rules.standings."))) {
+            throw new AttemptFailedException(
+                    FailureCode.CONTRACT_MISMATCH, "Placement rules are retired and cannot be used for new games");
+        }
+        for (var seat : seats) {
+            if (!seat.policy().supportsRoundPlans()) {
+                throw new AttemptFailedException(
+                        FailureCode.CONTRACT_MISMATCH,
+                        "Policy " + seat.policyId() + " cannot submit two-slot round plans");
+            }
+        }
     }
 
     private List<SeatPolicy> seatPolicies(LogicalCase logicalCase) {

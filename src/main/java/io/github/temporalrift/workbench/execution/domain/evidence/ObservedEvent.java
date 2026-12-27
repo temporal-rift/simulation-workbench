@@ -22,6 +22,23 @@ public record ObservedEvent(
         int version,
         String payload) {
 
+    /** Private plans and objective evaluations stay out of newly recorded observer evidence. */
+    public boolean retainable() {
+        return switch (eventType) {
+            case "CardPlayed",
+                    "SpecialActionPlayed",
+                    "ScoresUpdated",
+                    "ActorRoundPlanLocked",
+                    "RoundPlanLocked",
+                    "ForesightReservationChanged",
+                    "ForesightWritingStateChanged",
+                    "ForesightRevealed",
+                    "WeaverConnectionStatePublished",
+                    "EraResolutionCompleted" -> false;
+            default -> true;
+        };
+    }
+
     public ObservedEvent {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(eventId, "eventId");

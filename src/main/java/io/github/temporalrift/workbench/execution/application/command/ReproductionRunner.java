@@ -99,7 +99,6 @@ public class ReproductionRunner implements RunReproductionUseCase {
     private void execute(Reproduction reproduction, ReproductionInputs inputs, String owner, CaseLane lane) {
         var scope = reproduction.reproductionId();
         try (lane) {
-            evidence.purge(scope);
             var replayed = driver.replay(
                     inputs.logicalCase(),
                     new CaseDriver.Reproduction(scope, reproduction.attemptId(), inputs.transcript()),

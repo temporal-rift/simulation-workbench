@@ -88,7 +88,7 @@ class KafkaGameEventObserverDrainTest {
     private static ConsumerRecord<String, byte[]> message(long offset, boolean identified) {
         var message = new ConsumerRecord<>(TOPIC, 0, offset, GAME.toString(), "{}".getBytes(StandardCharsets.UTF_8));
         message.headers().add("gameId", GAME.toString().getBytes(StandardCharsets.UTF_8));
-        message.headers().add("eventType", "ScoresUpdated".getBytes(StandardCharsets.UTF_8));
+        message.headers().add("eventType", "ObjectiveMarksBanked".getBytes(StandardCharsets.UTF_8));
         if (identified) {
             message.headers().add("eventId", UUID.randomUUID().toString().getBytes(StandardCharsets.UTF_8));
         }

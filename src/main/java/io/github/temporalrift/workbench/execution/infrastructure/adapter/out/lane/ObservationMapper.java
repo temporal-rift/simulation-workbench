@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import io.github.temporalrift.workbench.execution.domain.run.AttemptFailedException;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ActiveEvent;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.DealtHandCard;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.MySubmission;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerGameStateResponse;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerInGame;
@@ -39,8 +40,6 @@ import io.github.temporalrift.workbench.shared.window.WindowRef;
  * or execution control is consulted.
  */
 final class ObservationMapper {
-
-    private static final int HAND_KEEP_COUNT = 5;
 
     private ObservationMapper() {}
 
@@ -104,13 +103,31 @@ final class ObservationMapper {
     }
 
     private static Owed handSelection(int seatIndex, UUID playerId, PlayerGameStateResponse state) {
-        var deal = state.getPendingHandSelection().getCards().stream()
+        var pending = state.getPendingHandSelection();
+        var keep = pending.getRequiredSelectionCount();
+        var cards = pending.getCards();
+        if (keep == null
+                || keep < 4
+                || keep > 6
+                || cards == null
+                || cards.size() < 5
+                || cards.size() > 9
+                || keep > cards.size()
+                || cards.stream().anyMatch(card -> card == null || card.getCardInstanceId() == null)
+                || cards.stream()
+                                .map(DealtHandCard::getCardInstanceId)
+                                .distinct()
+                                .count()
+                        != cards.size()) {
+            throw new AttemptFailedException(FailureCode.CONFIGURATION_DRIFT, "Invalid pending hand selection");
+        }
+        var deal = cards.stream()
                 .map(card -> dealt(
                         card.getCardInstanceId(),
                         card.getCardType().name(),
                         card.getGrade().name()))
                 .toList();
-        var window = new DecisionWindow.HandSelection(state.getEraNumber(), deal, HAND_KEEP_COUNT);
+        var window = new DecisionWindow.HandSelection(state.getEraNumber(), deal, keep);
         return new Owed(
                 observation(seatIndex, playerId, state, window, state.getActiveEvents()), state.getEraNumber(), 0);
     }

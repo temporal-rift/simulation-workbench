@@ -17,9 +17,7 @@ final class Submissions {
     static Optional<MySubmission> find(List<MySubmission> submissions, WindowRef window) {
         return submissionWindow(window.kind())
                 .flatMap(submitted -> submissions.stream()
-                        .filter(entry -> entry.getWindow() == submitted
-                                && entry.getEraNumber() == window.era()
-                                && (window.round() == null || window.round().equals(entry.getRoundNumber())))
+                        .filter(entry -> entry.getWindow() == submitted && entry.getEraNumber() == window.era())
                         .findFirst());
     }
 
@@ -32,7 +30,7 @@ final class Submissions {
         return switch (kind) {
             case HAND_SELECTION -> Optional.of(SubmissionWindow.HAND_SELECTION);
             case DECLARATION -> Optional.of(SubmissionWindow.DECLARATION);
-            case ACTION_ROUND -> Optional.of(SubmissionWindow.ACTION);
+            case ACTION_ROUND -> Optional.empty();
             case PARADOX_RESOLUTION -> Optional.of(SubmissionWindow.PARADOX_RESOLUTION);
             case TERMINAL_READINESS -> Optional.empty();
         };

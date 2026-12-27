@@ -14,13 +14,10 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.CardGrade;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.CardType;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ChainState;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.MatchPoints;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerInGame;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PublicBandEvent;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PublicBandOutcome;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PublicDeclaration;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.RoundSummary;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SpecialAction;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmissionTargets;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmissionWindow;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmittedCard;
@@ -55,16 +52,14 @@ class BoardMapperTest {
         shifter.setActionCategory(CardCategory.PROBABILITY_SHIFTER);
         shifter.setActionFamily(ActionFamily.CARD);
         state.setLastRoundSummary(new RoundSummary(2, List.of(shifter)));
-        var thread = ProjectionStates.accepted(SubmissionWindow.ACTION, 2, 1);
-        thread.setSpecialAction(SpecialAction.THREAD);
+        var resolution = ProjectionStates.accepted(SubmissionWindow.PARADOX_RESOLUTION, 2);
         var targets = new SubmissionTargets();
         targets.setTargetEventId(ProjectionStates.EVENT);
         targets.setTargetOutcomeId(ProjectionStates.OUTCOME_HIGH);
-        thread.setTargets(targets);
-        var push = ProjectionStates.accepted(SubmissionWindow.ACTION, 2, 2);
-        push.setCard(new SubmittedCard(ProjectionStates.id(0x77), CardType.PUSH, CardGrade.II));
-        var earlierEra = ProjectionStates.accepted(SubmissionWindow.ACTION, 1, 1);
-        state.getMySubmissions().addAll(List.of(thread, push, earlierEra));
+        resolution.setTargets(targets);
+        resolution.setCard(new SubmittedCard(ProjectionStates.id(0x77), CardType.STABILIZE, CardGrade.II));
+        state.getMySubmissions()
+                .addAll(List.of(resolution, ProjectionStates.accepted(SubmissionWindow.DECLARATION, 1)));
         state.setChain(new ChainState(ChainState.StatusEnum.ACTIVE, 2));
 
         var observation = ObservationMapper.owed(SEAT, ProjectionStates.ME, state)
@@ -85,15 +80,10 @@ class BoardMapperTest {
         assertThat(board.lastRoundSummary().actions())
                 .singleElement()
                 .satisfies(action -> assertThat(action.showsShifterCard()).isTrue());
-        assertThat(board.ownSubmissions()).hasSize(2);
-        assertThat(board.ownSubmissions().getFirst()).satisfies(own -> {
-            assertThat(own.window()).isEqualTo(WindowKind.ACTION_ROUND);
-            assertThat(own.round()).isEqualTo(1);
-            assertThat(own.special()).isEqualTo(io.github.temporalrift.workbench.shared.game.SpecialAction.THREAD);
+        assertThat(board.ownSubmissions()).singleElement().satisfies(own -> {
+            assertThat(own.window()).isEqualTo(WindowKind.PARADOX_RESOLUTION);
             assertThat(own.outcomeId()).isEqualTo(ProjectionStates.OUTCOME_HIGH);
         });
-        assertThat(board.ownSubmissions().get(1).card())
-                .isEqualTo(io.github.temporalrift.workbench.shared.game.CardType.PUSH);
         assertThat(board.chain()).isEqualTo(new Board.ChainView(Board.ChainStatus.ACTIVE, 2));
         assertThat(board.openParadoxes()).isEmpty();
     }
@@ -115,47 +105,15 @@ class BoardMapperTest {
     }
 
     @Test
-    void thePublicScoresReachTheBoardAsTheSeatsOwnAndTheOthers() {
+    void publicMarksRemainSeparateFromHistoricalScores() {
         var state = ProjectionStates.actionRound(2, 2, List.of());
-        state.setMyScore(17);
-        state.getPlayers().forEach(player -> player.setScore(9));
-
-        var scores = ObservationMapper.owed(SEAT, ProjectionStates.ME, state)
-                .orElseThrow()
-                .observation()
-                .board()
-                .scores();
-
-        assertThat(scores.own()).isEqualTo(17);
-        assertThat(scores.others()).isNotEmpty().containsOnly(9);
-        assertThat(scores.leads()).isTrue();
-        assertThat(state.getPlayers()).extracting(PlayerInGame::getScore).containsOnly(9);
-        assertThat(scores.ownMatchPoints()).isNull();
-        assertThat(scores.othersMatchPoints()).isNull();
-    }
-
-    @Test
-    void underEraPlacementEverySeatsMatchPointsReachTheBoardBesideItsTotal() {
-        var state = ProjectionStates.actionRound(2, 2, List.of());
-        state.setMyScore(12);
-        state.getPlayers().forEach(player -> {
-            player.setScore(ProjectionStates.ME.equals(player.getPlayerId()) ? 12 : 9);
-            player.setMatchPoints(
-                    ProjectionStates.ME.equals(player.getPlayerId()) ? new MatchPoints(2, 1) : new MatchPoints(5, 2));
-        });
-
-        var scores = ObservationMapper.owed(SEAT, ProjectionStates.ME, state)
-                .orElseThrow()
-                .observation()
-                .board()
-                .scores();
-
-        assertThat(scores.ownMatchPoints())
-                .isEqualTo(new io.github.temporalrift.workbench.shared.game.MatchPoints(2, 1));
-        assertThat(scores.othersMatchPoints())
-                .containsOnly(new io.github.temporalrift.workbench.shared.game.MatchPoints(5, 2));
-        assertThat(scores.leads(true)).isTrue();
-        assertThat(scores.leads(false)).isFalse();
+        state.setMyObjectiveMarks(2);
+        state.getPlayers()
+                .forEach(player -> player.setObjectiveMarks(ProjectionStates.ME.equals(player.getPlayerId()) ? 2 : 1));
+        var board = BoardMapper.board(state, ProjectionStates.ME);
+        assertThat(board.objectiveMarks().own()).isEqualTo(2);
+        assertThat(board.objectiveMarks().others()).containsExactly(1, 1);
+        assertThat(board.scores()).isNull();
     }
 
     @Test
