@@ -177,8 +177,8 @@ class RunSourceAdapterTest {
                         .formatted(GAME, WEAVER));
         assertThat(List.of(card, scores)).noneMatch(ObservedEvent::retainable);
         var source = adapter(new CaseEvidence(List.of(), List.of(weaverAssigned(), card, scores)));
-        var record = source.countingGame(RUN, source.cases(RUN).getFirst()).orElseThrow();
-        assertThat(record.events())
+        var gameRecord = source.countingGame(RUN, source.cases(RUN).getFirst()).orElseThrow();
+        assertThat(gameRecord.events())
                 .containsExactly(
                         new GameEvent.CardPlayed(1, 1, 1, SCAN, SCAN_II),
                         new GameEvent.ScoreRecorded(1, 1, "CHAIN_LINK_ADDED", 1));
