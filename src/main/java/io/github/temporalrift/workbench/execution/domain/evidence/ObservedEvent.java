@@ -25,7 +25,10 @@ public record ObservedEvent(
     /** Private plans and objective evaluations stay out of newly recorded observer evidence. */
     public boolean retainable() {
         return switch (eventType) {
-            case "ActorRoundPlanLocked",
+            case "CardPlayed",
+                    "SpecialActionPlayed",
+                    "ScoresUpdated",
+                    "ActorRoundPlanLocked",
                     "RoundPlanLocked",
                     "ForesightReservationChanged",
                     "ForesightWritingStateChanged",

@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import io.github.temporalrift.workbench.execution.domain.run.AttemptFailedException;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ActiveEvent;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.DealtHandCard;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.MySubmission;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerGameStateResponse;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerInGame;
@@ -114,7 +115,7 @@ final class ObservationMapper {
                 || keep > cards.size()
                 || cards.stream().anyMatch(card -> card == null || card.getCardInstanceId() == null)
                 || cards.stream()
-                                .map(card -> card.getCardInstanceId())
+                                .map(DealtHandCard::getCardInstanceId)
                                 .distinct()
                                 .count()
                         != cards.size()) {

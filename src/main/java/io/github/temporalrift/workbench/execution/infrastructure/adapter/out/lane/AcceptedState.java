@@ -25,8 +25,7 @@ final class AcceptedState {
     private AcceptedState() {}
 
     /** The seat's accepted submission for the observed window, if the state holds one. */
-    static Optional<Candidate> accepted(
-            DecisionWindow window, int round, UUID playerId, PlayerGameStateResponse state) {
+    static Optional<Candidate> accepted(DecisionWindow window, UUID playerId, PlayerGameStateResponse state) {
         return switch (window) {
             case DecisionWindow.HandSelection w -> hand(state, w.era());
             case DecisionWindow.Declaration w -> declaration(state, w.era(), playerId);

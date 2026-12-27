@@ -50,7 +50,6 @@ import io.github.temporalrift.workbench.policy.domain.observation.DeclarationMod
 class HttpParticipantGatewayTest {
 
     private static final UUID EVENT = ProjectionStates.EVENT;
-    private static final UUID LOW = ProjectionStates.OUTCOME_LOW;
     private static final UUID HIGH = ProjectionStates.OUTCOME_HIGH;
 
     private final ProjectionApi projection = mock(ProjectionApi.class);

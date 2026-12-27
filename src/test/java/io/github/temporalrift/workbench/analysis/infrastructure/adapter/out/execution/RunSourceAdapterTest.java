@@ -1,6 +1,7 @@
 package io.github.temporalrift.workbench.analysis.infrastructure.adapter.out.execution;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.util.List;
@@ -133,7 +134,7 @@ class RunSourceAdapterTest {
     }
 
     @Test
-    void individualSpecialActionsAreNotPublicPlanEvidence() {
+    void anAcceptedSpecialActionRecordsWhetherItNamedAnOutcome() {
         var events = List.of(
                 event(
                         "FactionAssigned",
@@ -150,11 +151,52 @@ class RunSourceAdapterTest {
                                         + "\"faction\":\"PROPHETS\",\"specialAction\":\"FORESIGHT\"}")
                                 .formatted(GAME, PROPHET)));
 
+        assertThat(events.subList(1, 3)).noneMatch(ObservedEvent::retainable);
         var gameRecord = adapter(new CaseEvidence(List.of(), events))
                 .countingGame(RUN, adapter(null).cases(RUN).getFirst())
                 .orElseThrow();
 
-        assertThat(gameRecord.events()).isEmpty();
+        assertThat(gameRecord.events())
+                .containsExactly(
+                        new GameEvent.SpecialPlayed(2, 1, SpecialAction.FORESIGHT, true),
+                        new GameEvent.SpecialPlayed(2, 2, SpecialAction.FORESIGHT, false));
+    }
+
+    @Test
+    void historicalCardsAndPointsRemainReadableButCannotEnterNewCaptures() {
+        var card = event(
+                "CardPlayed",
+                ("{\"gameId\":\"%s\",\"eraNumber\":1,\"roundNumber\":1,\"playerId\":\"%s\","
+                                + "\"cardInstanceId\":\"%s\",\"cardType\":\"SCAN\",\"grade\":\"II\"}")
+                        .formatted(GAME, WEAVER, SCAN));
+        var scores = event(
+                "ScoresUpdated",
+                ("{\"gameId\":\"%s\",\"eraNumber\":1,\"updates\":[{\"playerId\":\"%s\","
+                                + "\"faction\":\"WEAVERS\",\"pointsDelta\":1,"
+                                + "\"reason\":\"CHAIN_LINK_ADDED\",\"newTotal\":1}]}")
+                        .formatted(GAME, WEAVER));
+        assertThat(List.of(card, scores)).noneMatch(ObservedEvent::retainable);
+        var source = adapter(new CaseEvidence(List.of(), List.of(weaverAssigned(), card, scores)));
+        var record = source.countingGame(RUN, source.cases(RUN).getFirst()).orElseThrow();
+        assertThat(record.events())
+                .containsExactly(
+                        new GameEvent.CardPlayed(1, 1, 1, SCAN, SCAN_II),
+                        new GameEvent.ScoreRecorded(1, 1, "CHAIN_LINK_ADDED", 1));
+    }
+
+    @Test
+    void conflictingTotalsCannotOverwriteTheSameSeatAndEra() {
+        var source = adapter(new CaseEvidence(List.of(), List.of(weaverAssigned(), banked(1), banked(2))));
+        var game = source.cases(RUN).getFirst();
+        assertThatThrownBy(() -> source.countingGame(RUN, game))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Conflicting objective totals");
+    }
+
+    private static ObservedEvent weaverAssigned() {
+        return event(
+                "FactionAssigned",
+                "{\"gameId\":\"%s\",\"playerId\":\"%s\",\"faction\":\"WEAVERS\"}".formatted(GAME, WEAVER));
     }
 
     private static ObservedEvent banked(int total) {

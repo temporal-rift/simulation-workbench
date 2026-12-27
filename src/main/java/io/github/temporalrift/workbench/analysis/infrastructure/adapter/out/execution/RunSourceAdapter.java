@@ -147,11 +147,11 @@ public class RunSourceAdapter implements RunSource {
         evidence.events().stream()
                 .flatMap(event -> gameEvents(event, seatByPlayer))
                 .forEach(event -> {
-                    if (event instanceof GameEvent.MarksBanked banked) {
-                        var previous = totals.computeIfAbsent(banked.era(), ignored -> new HashMap<>())
-                                .putIfAbsent(banked.seat(), banked.total());
+                    if (event instanceof GameEvent.MarksBanked(int seat, int era, int total)) {
+                        var previous = totals.computeIfAbsent(era, ignored -> new HashMap<>())
+                                .putIfAbsent(seat, total);
                         if (previous != null) {
-                            if (previous != banked.total()) {
+                            if (previous != total) {
                                 throw new IllegalStateException(
                                         "Conflicting objective totals for the same seat and era");
                             }
@@ -274,6 +274,46 @@ public class RunSourceAdapter implements RunSource {
                 yield Stream.of(
                         new GameEvent.ParadoxCascaded(List.copyOf(cascaded.paradoxIds()), cascaded.affectedEventId()));
             }
+            default -> historicalEvents(event, seats);
+        };
+    }
+
+    // Only retained runs contain these payloads. The observer excludes them from new captures.
+    private Stream<GameEvent> historicalEvents(ObservedEvent event, Map<UUID, Integer> seats) {
+        return switch (event.eventType()) {
+            case "CardPlayed" -> {
+                var card = read(event, HistoricalCard.class);
+                yield seated(
+                        seats,
+                        card.playerId(),
+                        seat -> new GameEvent.CardPlayed(
+                                seat,
+                                card.eraNumber(),
+                                card.roundNumber(),
+                                card.cardInstanceId(),
+                                key(card.cardType(), card.grade())));
+            }
+            case "SpecialActionPlayed" -> {
+                var special = read(event, HistoricalSpecial.class);
+                yield seated(
+                        seats,
+                        special.playerId(),
+                        seat -> new GameEvent.SpecialPlayed(
+                                seat, special.eraNumber(), special.specialAction(), special.targetOutcomeId() != null));
+            }
+            case "ScoresUpdated" -> {
+                var scores = read(event, HistoricalScores.class);
+                yield scores.updates().stream()
+                        .flatMap(update -> seated(
+                                seats,
+                                update.playerId(),
+                                seat -> new GameEvent.ScoreRecorded(
+                                        seat,
+                                        scores.eraNumber(),
+                                        update.reason(),
+                                        update.pointsDelta(),
+                                        update.suppressedBy())));
+            }
             default -> Stream.empty();
         };
     }
@@ -305,6 +345,15 @@ public class RunSourceAdapter implements RunSource {
                         : Stream.empty())
                 .toList();
     }
+
+    private record HistoricalCard(
+            UUID playerId, int eraNumber, int roundNumber, UUID cardInstanceId, String cardType, String grade) {}
+
+    private record HistoricalSpecial(UUID playerId, int eraNumber, SpecialAction specialAction, UUID targetOutcomeId) {}
+
+    private record HistoricalScores(int eraNumber, List<HistoricalUpdate> updates) {}
+
+    private record HistoricalUpdate(UUID playerId, String reason, int pointsDelta, String suppressedBy) {}
 
     private record WindowSeat(int seatIndex, WindowRef window) {}
 

@@ -133,7 +133,7 @@ public class HttpParticipantGateway implements ParticipantGateway {
         }
         var participant = participant(seatIndex);
         var state = state(participant);
-        return AcceptedState.accepted(owed.observation().window(), owed.round(), participant.playerId(), state)
+        return AcceptedState.accepted(owed.observation().window(), participant.playerId(), state)
                 .<Reconciliation>map(Reconciliation.Accepted::new)
                 .orElseGet(Reconciliation.NotAccepted::new);
     }

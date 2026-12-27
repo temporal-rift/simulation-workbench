@@ -123,7 +123,9 @@ public final class CaseDriver {
                 .toList();
         requirePlayable(rules, seats);
         var deadline = clock.instant().plus(Duration.ofSeconds(plan.caseWallTimeoutSeconds()));
-        var session = lane.open(context(logicalCase, reproduction.scopeId(), reproduction.attemptId(), plan, rules));
+        var context = context(logicalCase, reproduction.scopeId(), reproduction.attemptId(), plan, rules);
+        evidence.purge(reproduction.scopeId());
+        var session = lane.open(context);
         var player = decisions.windowPlayer(session.participants());
 
         var ending = playToEnd(session, player, seats, plan, guard, deadline, (seat, codes) -> {
