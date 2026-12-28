@@ -430,8 +430,7 @@ class BatchExecutionIT {
                 .hasSize(3)
                 .allSatisfy(view -> assertThat(view.logicalCase().state()).isEqualTo(CaseState.SUCCEEDED));
         assertThat(views)
-                .extracting(view ->
-                        view.attempts().stream().map(attempt -> attempt.state()).toList())
+                .extracting(view -> view.attempts().stream().map(Attempt::state).toList())
                 .containsExactlyInAnyOrder(
                         List.of(AttemptState.FAILED, AttemptState.SUCCEEDED),
                         List.of(AttemptState.SUCCEEDED),
