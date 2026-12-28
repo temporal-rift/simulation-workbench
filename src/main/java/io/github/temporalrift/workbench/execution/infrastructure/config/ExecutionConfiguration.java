@@ -385,14 +385,20 @@ public class ExecutionConfiguration {
     }
 
     @Bean
+    CaseDriver.Admission gameAdmission() {
+        return (_, rules, seats) -> CaseDriver.requirePlayable(rules, seats);
+    }
+
+    @Bean
     CaseDriver caseDriver(
+            CaseDriver.Admission admission,
             DecisionRuntime decisions,
             CommandLedger commands,
             CaseLedger cases,
             EvidenceLedger evidence,
             Clock clock,
             ExecutionSettings settings) {
-        return new CaseDriver(decisions, commands, cases, evidence, clock, settings);
+        return new CaseDriver(admission, decisions, commands, cases, evidence, clock, settings);
     }
 
     @Bean

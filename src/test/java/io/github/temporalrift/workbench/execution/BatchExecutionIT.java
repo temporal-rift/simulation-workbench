@@ -417,7 +417,28 @@ class BatchExecutionIT {
     }
 
     @Test
-    void retryableFailuresUseAFreshAttemptUntilTheBudgetIsSpent() {
+    void oneRetryableOpeningFailureStillCompletesAllThreeCases() {
+        failFirstOpenings(1);
+        var runId = start(ExperimentManifests.threePlayerSingleSet());
+
+        drain();
+
+        var views = caseIds(runId).stream()
+                .map(caseId -> getCase.handle(runId, caseId))
+                .toList();
+        assertThat(views)
+                .hasSize(3)
+                .allSatisfy(view -> assertThat(view.logicalCase().state()).isEqualTo(CaseState.SUCCEEDED));
+        assertThat(views)
+                .extracting(view -> view.attempts().stream().map(Attempt::state).toList())
+                .containsExactlyInAnyOrder(
+                        List.of(AttemptState.FAILED, AttemptState.SUCCEEDED),
+                        List.of(AttemptState.SUCCEEDED),
+                        List.of(AttemptState.SUCCEEDED));
+        assertThat(getRun.handle(runId).counts().succeeded()).isEqualTo(3);
+    }
+
+    private void failFirstOpenings(int count) {
         var failures = new AtomicInteger();
         lanes.script(new ScriptedLanes.Script() {
             @Override
@@ -427,11 +448,16 @@ class BatchExecutionIT {
 
             @Override
             public void onOpen(CaseLane.CaseContext context) {
-                if (failures.getAndIncrement() < 3) {
+                if (failures.getAndIncrement() < count) {
                     throw new AttemptFailedException(FailureCode.RUNNER_TIMEOUT, "no ending in time");
                 }
             }
         });
+    }
+
+    @Test
+    void retryableFailuresUseAFreshAttemptUntilTheBudgetIsSpent() {
+        failFirstOpenings(3);
         var runId = start(ExperimentManifests.threePlayerSingleSet());
 
         drain();

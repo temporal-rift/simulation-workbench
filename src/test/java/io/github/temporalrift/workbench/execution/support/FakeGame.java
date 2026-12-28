@@ -129,6 +129,9 @@ public class FakeGame implements GameSession {
             if (candidate instanceof Candidate.ConfirmReady) {
                 return new SubmissionOutcome.Accepted();
             }
+            if (!(candidate instanceof Candidate.KeepHand)) {
+                throw new AssertionError("The scripted game accepts only hand selection and terminal readiness");
+            }
             var refusal = script.rejection(context, seatIndex);
             if (refusal != null) {
                 return new SubmissionOutcome.Rejected(refusal);

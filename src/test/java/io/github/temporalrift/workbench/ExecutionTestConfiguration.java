@@ -11,6 +11,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
+import io.github.temporalrift.workbench.execution.application.command.CaseDriver;
 import io.github.temporalrift.workbench.execution.application.command.ExecutionSettings;
 import io.github.temporalrift.workbench.execution.domain.port.out.CommandLedger;
 import io.github.temporalrift.workbench.execution.domain.port.out.EvidenceLedger;
@@ -42,6 +43,16 @@ public class ExecutionTestConfiguration {
     @Primary
     ScriptedLanes scriptedLanes(CommandLedger ledger, EvidenceLedger evidence, Clock clock) {
         return new ScriptedLanes(ledger, evidence, clock, List.of(DEFAULT_BUNDLE, DEFAULT_BUNDLE, CANDIDATE_BUNDLE));
+    }
+
+    @Bean
+    @Primary
+    CaseDriver.Admission scriptedAdmission() {
+        return (lane, rules, seats) -> {
+            if (!ScriptedLanes.handSelectionOnly(lane)) {
+                CaseDriver.requirePlayable(rules, seats);
+            }
+        };
     }
 
     /** Reads the experiments for the runner, with rules for variants that name them by digest alone. */
