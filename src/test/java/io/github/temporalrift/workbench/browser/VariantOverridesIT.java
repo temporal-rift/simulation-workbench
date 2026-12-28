@@ -19,8 +19,8 @@ import io.github.temporalrift.workbench.experiment.VariantRulesFixtures;
 @BrowserIntegrationTest
 class VariantOverridesIT extends DesignerBrowserTest {
 
-    private static final String THRESHOLD = "game.rules.win-score-threshold";
-    private static final String SWITCH = "game.rules.scoring.expose-requires-declared-event";
+    private static final String SEAL_LIMIT = "game.rules.seal-max-uses-per-game";
+    private static final String SWITCH = "game.rules.paradox.detonate-contests-stabilize";
     private static final Pattern DIGEST = Pattern.compile("^[a-f0-9]{64}$");
 
     @Test
@@ -29,7 +29,7 @@ class VariantOverridesIT extends DesignerBrowserTest {
         lanes.serve(new BundleDigests(baseline.digest(), "b".repeat(64)));
         signInAndOpen(TestIssuer.DESIGNER, "/experiments/new");
         button("Start from Rules variant comparison").click();
-        page.getByLabel("Experiment name").fill("threshold 22 against baseline");
+        page.getByLabel("Experiment name").fill("seal limit 3 against baseline");
         page.getByRole(AriaRole.COMBOBOX, new Page.GetByRoleOptions().setName("Bundle"))
                 .nth(1)
                 .selectOption(new SelectOption().setIndex(1));
@@ -38,9 +38,13 @@ class VariantOverridesIT extends DesignerBrowserTest {
         overrides(2)
                 .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Add override"))
                 .click();
+        page.getByRole(
+                        AriaRole.COMBOBOX,
+                        new Page.GetByRoleOptions().setName("Parameter 1").setExact(true))
+                .selectOption(SEAL_LIMIT);
         var value = page.getByRole(AriaRole.COMBOBOX, new Page.GetByRoleOptions().setName("Value of parameter 1"));
-        assertThat(page.getByText("Baseline 20, from 16 to 26 in steps of 1.")).isVisible();
-        value.fill("22");
+        assertThat(page.getByText("Baseline 2, from 1 to 3 in steps of 1.")).isVisible();
+        value.fill("3");
 
         // The digest of the rules the override makes, not the baseline's.
         var digest = overrides(2).locator("code");
@@ -50,11 +54,11 @@ class VariantOverridesIT extends DesignerBrowserTest {
         // A value outside the range is refused by the service, on the row that holds it.
         value.fill("27");
         assertThat(value).hasAttribute("aria-invalid", "true");
-        assertThat(page.getByText(Pattern.compile("win-score-threshold must be from 16 to 26: 27")))
+        assertThat(page.getByText(Pattern.compile("seal-max-uses-per-game must be from 1 to 3: 27")))
                 .isVisible();
 
         // Fixed, the variant freezes with the rules its digest names.
-        value.fill("22");
+        value.fill("3");
         assertThat(value).not().hasAttribute("aria-invalid", "true");
         assertThat(digest).hasText(DIGEST);
         button("Preview matrix").click();
@@ -64,7 +68,7 @@ class VariantOverridesIT extends DesignerBrowserTest {
         assertThat(page.getByRole(
                         AriaRole.HEADING,
                         new Page.GetByRoleOptions()
-                                .setName("threshold 22 against baseline")
+                                .setName("seal limit 3 against baseline")
                                 .setExact(true)))
                 .isVisible();
 
@@ -74,8 +78,8 @@ class VariantOverridesIT extends DesignerBrowserTest {
         Assertions.assertThat(manifest.at("/variants/0/effectiveRulesDigest").asString())
                 .isEqualTo(baseline.digest());
         Assertions.assertThat(
-                        manifest.at("/variants/1/overrides").get(THRESHOLD).asInt())
-                .isEqualTo(22);
+                        manifest.at("/variants/1/overrides").get(SEAL_LIMIT).asInt())
+                .isEqualTo(3);
         Assertions.assertThat(manifest.at("/variants/1/parameterSpaceVersion").asInt())
                 .isEqualTo(VariantRulesFixtures.spaces().all().getLast().version());
         Assertions.assertThat(jdbc.queryForObject(
@@ -91,7 +95,7 @@ class VariantOverridesIT extends DesignerBrowserTest {
         lanes.serve(new BundleDigests(baseline.digest(), "b".repeat(64)));
         signInAndOpen(TestIssuer.DESIGNER, "/experiments/new");
         button("Start from Rules variant comparison").click();
-        page.getByLabel("Experiment name").fill("expose without declaration");
+        page.getByLabel("Experiment name").fill("uncontested stabilization");
         page.getByRole(AriaRole.COMBOBOX, new Page.GetByRoleOptions().setName("Bundle"))
                 .nth(1)
                 .selectOption(new SelectOption().setIndex(1));
@@ -124,7 +128,7 @@ class VariantOverridesIT extends DesignerBrowserTest {
         assertThat(page.getByRole(
                         AriaRole.HEADING,
                         new Page.GetByRoleOptions()
-                                .setName("expose without declaration")
+                                .setName("uncontested stabilization")
                                 .setExact(true)))
                 .isVisible();
 

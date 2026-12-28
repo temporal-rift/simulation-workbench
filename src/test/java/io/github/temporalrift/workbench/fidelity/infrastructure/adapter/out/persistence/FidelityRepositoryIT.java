@@ -63,7 +63,7 @@ class FidelityRepositoryIT {
                                 VariantLabel.LOW,
                                 "b".repeat(64),
                                 new TreeMap<>(Map.of(
-                                        "game.rules.win-score-threshold", ParameterValue.of(new BigDecimal("16")),
+                                        "game.rules.seal-max-uses-per-game", ParameterValue.of(new BigDecimal("1")),
                                         "game.rules.probability.amplify-multiplier.I",
                                                 ParameterValue.of(new BigDecimal("1.25")))))),
                 NOW);

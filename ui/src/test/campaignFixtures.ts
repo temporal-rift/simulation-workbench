@@ -48,7 +48,7 @@ export function logEntry(overrides: Partial<CampaignLogEntry> = {}): CampaignLog
     sequence: 1,
     round: 0,
     candidateId: 'c-0001',
-    overrides: { 'game.rules.win-score-threshold': 22 },
+    overrides: { 'game.rules.seal-max-uses-per-game': 3 },
     effectiveRulesDigest: digest('d'),
     seeds: [],
     gamesSpent: 0,

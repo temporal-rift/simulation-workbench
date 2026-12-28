@@ -56,10 +56,10 @@ class ExperimentFactoryServiceTest {
         var changed = factory.previewVariant(
                 VariantRulesFixtures.ARTIFACT_DIGEST,
                 VariantRulesFixtures.SPACE_VERSION,
-                Map.of("game.rules.win-score-threshold", ParameterValue.of(BigDecimal.valueOf(22))));
+                Map.of("game.rules.seal-max-uses-per-game", ParameterValue.of(BigDecimal.valueOf(3))));
 
         assertThat(baseline.overrides()).isEmpty();
-        assertThat(changed.overrides()).containsOnlyKeys("game.rules.win-score-threshold");
+        assertThat(changed.overrides()).containsOnlyKeys("game.rules.seal-max-uses-per-game");
         assertThat(changed.effectiveRulesDigest()).isNotEqualTo(baseline.effectiveRulesDigest());
     }
 
@@ -76,7 +76,7 @@ class ExperimentFactoryServiceTest {
                 new GetParameterAxesQueryHandler(VariantRulesFixtures.variantRules()),
                 create,
                 new ParameterSpaceQueryHandler(VariantRulesFixtures.spaces()));
-        var overrides = Map.of("game.rules.win-score-threshold", ParameterValue.of(BigDecimal.valueOf(22)));
+        var overrides = Map.of("game.rules.seal-max-uses-per-game", ParameterValue.of(BigDecimal.valueOf(3)));
 
         assertThatThrownBy(() -> withoutTheKey.previewVariant(
                         VariantRulesFixtures.ARTIFACT_DIGEST, VariantRulesFixtures.SPACE_VERSION, overrides))
@@ -93,7 +93,7 @@ class ExperimentFactoryServiceTest {
         assertThat(axes).isNotEmpty();
         assertThat(axes).extracting(ExperimentFactory.ParameterAxis::key).isSorted();
         assertThat(axes)
-                .filteredOn(axis -> axis.key().equals("game.rules.win-score-threshold"))
+                .filteredOn(axis -> axis.key().equals("game.rules.seal-max-uses-per-game"))
                 .singleElement()
                 .satisfies(axis -> assertThat(((ExperimentFactory.NumberAxis) axis).baseline())
                         .isBetween(
@@ -111,7 +111,7 @@ class ExperimentFactoryServiceTest {
 
     @Test
     void anOverrideOutsideTheParameterSpaceIsRefused() {
-        var outOfRange = Map.of("game.rules.win-score-threshold", ParameterValue.of(BigDecimal.TEN));
+        var outOfRange = Map.of("game.rules.seal-max-uses-per-game", ParameterValue.of(BigDecimal.TEN));
         assertThatThrownBy(() -> factory.previewVariant(
                         VariantRulesFixtures.ARTIFACT_DIGEST, VariantRulesFixtures.SPACE_VERSION, outOfRange))
                 .isInstanceOf(ExperimentRefusedException.class);

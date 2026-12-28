@@ -31,7 +31,7 @@ public final class SimulatorBuilds {
     private static final String CONTENT_ARTIFACT_DIGEST = "d".repeat(64);
 
     private static final Path RULES = Path.of("src/test/resources/simulator/baseline-rules.yml");
-    private static final Path RULES_DOCUMENT = Path.of("src/test/resources/rules/baseline-effective-rules.json");
+    private static final Path RULES_DOCUMENT = Path.of("src/test/resources/rules/served-effective-rules.json");
     private static final String PLACEHOLDER_REVISIONS = "0000000,0000000,0000000";
     private static final Pattern REVISION = Pattern.compile("[0-9a-f]{7,64}");
 

@@ -99,7 +99,7 @@ class FidelityControllerIT {
                                 VariantLabel.LOW,
                                 "b".repeat(64),
                                 new TreeMap<>(Map.of(
-                                        "game.rules.win-score-threshold", ParameterValue.of(new BigDecimal("16")))))),
+                                        "game.rules.seal-max-uses-per-game", ParameterValue.of(new BigDecimal("1")))))),
                 NOW);
         return new FidelityCheckView(check, new FidelityCounts(0, 0, 0, 0, 0));
     }
@@ -138,8 +138,8 @@ class FidelityControllerIT {
                 .andExpect(jsonPath("$.simulator.services.gameService.imageDigest")
                         .value(FidelityFixtures.SIMULATOR_IMAGE))
                 .andExpect(jsonPath("$.variants[0].label").value("baseline"))
-                .andExpect(jsonPath("$.variants[1].overrides['game.rules.win-score-threshold']")
-                        .value(16))
+                .andExpect(jsonPath("$.variants[1].overrides['game.rules.seal-max-uses-per-game']")
+                        .value(1))
                 .andExpect(jsonPath("$.counts.total").value(0))
                 .andExpect(jsonPath("$.experimentId").value((Object) null))
                 .andExpect(jsonPath("$.runId").value((Object) null))

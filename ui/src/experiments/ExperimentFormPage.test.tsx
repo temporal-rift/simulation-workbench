@@ -25,8 +25,8 @@ async function previewTheDraft(user: ReturnType<typeof userEvent.setup>) {
 
 describe('overriding parameters of a variant', () => {
   const VARIANT_RULES = /^\/api\/v1\/variant-rules-previews$/
-  const threshold = 'game.rules.win-score-threshold'
-  const switchKey = 'game.rules.scoring.expose-requires-declared-event'
+  const sealLimit = 'game.rules.seal-max-uses-per-game'
+  const switchKey = 'game.rules.paradox.detonate-contests-stabilize'
 
   async function addAnOverride(user: ReturnType<typeof userEvent.setup>) {
     const buttons = await screen.findAllByRole('button', { name: 'Add override' })
@@ -40,14 +40,14 @@ describe('overriding parameters of a variant', () => {
 
     const value = await addAnOverride(user)
 
-    expect(screen.getByRole('combobox', { name: 'Parameter 1' })).toHaveValue(threshold)
-    expect(value).toHaveValue('20')
-    expect(value).toHaveAccessibleDescription('Baseline 20, from 16 to 26 in steps of 1.')
+    expect(screen.getByRole('combobox', { name: 'Parameter 1' })).toHaveValue(sealLimit)
+    expect(value).toHaveValue('2')
+    expect(value).toHaveAccessibleDescription('Baseline 2, from 1 to 3 in steps of 1.')
     await user.clear(value)
-    await user.type(value, '22')
+    await user.type(value, '3')
     await waitFor(() => expect(screen.getByText('Rules digest of variant 2').nextElementSibling).not.toHaveTextContent('Checking'))
     const previews = service.requests.filter((request) => VARIANT_RULES.test(request.path))
-    expect(previews.at(-1)?.body).toMatchObject({ parameterSpaceVersion: 1, overrides: { [threshold]: 22 } })
+    expect(previews.at(-1)?.body).toMatchObject({ parameterSpaceVersion: 1, overrides: { [sealLimit]: 3 } })
   })
 
   it('shows the digest of the rules a variant makes, and freezes the manifest carrying it', async () => {
@@ -55,7 +55,7 @@ describe('overriding parameters of a variant', () => {
     await renderApp('/experiments/new', service)
     const value = await addAnOverride(user)
     await user.clear(value)
-    await user.type(value, '22')
+    await user.type(value, '3')
     const digest = await waitFor(() => {
       const shown = screen.getByText('Rules digest of variant 2').nextElementSibling!.textContent!
       expect(shown).toMatch(/^[a-f0-9]{64}$/)
@@ -70,7 +70,7 @@ describe('overriding parameters of a variant', () => {
     const sent = service.requests.filter((request) => request.method === 'POST' && EXPERIMENTS.test(request.path)).at(-1)!.body as {
       variants: { effectiveRulesDigest: string; overrides?: Record<string, number>; parameterSpaceVersion?: number }[]
     }
-    expect(sent.variants[1]).toMatchObject({ effectiveRulesDigest: digest, overrides: { [threshold]: 22 }, parameterSpaceVersion: 1 })
+    expect(sent.variants[1]).toMatchObject({ effectiveRulesDigest: digest, overrides: { [sealLimit]: 3 }, parameterSpaceVersion: 1 })
     expect(digest).not.toBe(manifest().variants[1]!.effectiveRulesDigest)
   })
 
@@ -105,8 +105,8 @@ describe('overriding parameters of a variant', () => {
   })
 
   it('picks a choice from its named values and types a list, and previews both as the values they are', async () => {
-    const protection = 'game.rules.tapestry.protection'
-    const awards = 'game.rules.standings.awards'
+    const protection = 'test.mode'
+    const awards = 'test.weights'
     const user = userEvent.setup()
     await renderApp('/experiments/new', service)
     await addAnOverride(user)
@@ -114,9 +114,9 @@ describe('overriding parameters of a variant', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Parameter 1' }), protection)
     const mode = screen.getByRole('combobox', { name: 'Value of parameter 1' })
     expect(mode.tagName).toBe('SELECT')
-    expect(within(mode).getAllByRole('option').map((option) => option.getAttribute('value'))).toEqual(['CONFLICT_STANDS', 'ABSORBS', 'BLOCKS_ERASURE'])
-    expect(mode).toHaveAccessibleDescription('Baseline CONFLICT_STANDS, one of CONFLICT_STANDS, ABSORBS, BLOCKS_ERASURE.')
-    await user.selectOptions(mode, 'BLOCKS_ERASURE')
+    expect(within(mode).getAllByRole('option').map((option) => option.getAttribute('value'))).toEqual(['FIRST', 'SECOND', 'THIRD'])
+    expect(mode).toHaveAccessibleDescription('Baseline FIRST, one of FIRST, SECOND, THIRD.')
+    await user.selectOptions(mode, 'THIRD')
 
     await user.click(screen.getAllByRole('button', { name: 'Add override' })[1]!)
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Parameter 2' }), awards)
@@ -130,24 +130,24 @@ describe('overriding parameters of a variant', () => {
 
     await waitFor(() => {
       const previews = service.requests.filter((request) => VARIANT_RULES.test(request.path))
-      expect(previews.at(-1)?.body).toMatchObject({ overrides: { [protection]: 'BLOCKS_ERASURE', [awards]: [3, 1, 0] } })
+      expect(previews.at(-1)?.body).toMatchObject({ overrides: { [protection]: 'THIRD', [awards]: [3, 1, 0] } })
     })
   })
 
-  it('starts overrides at the selected scoring bundle values', async () => {
-    const format = 'game.rules.standings.format'
-    const credit = 'game.rules.scoring.exclusive-credit-groups.eraser-credit'
-    const group = ['ANNIHILATED_OUTCOME', 'CORRUPTED_OPPONENT_CARD', 'ANNIHILATION_WASTED']
+  it('starts overrides at the selected bundle values', async () => {
+    const format = 'test.format'
+    const credit = 'test.group'
+    const group = ['A', 'B', 'C']
     const bundle = service.laneBundles[1]!
-    service.bundleRules[bundle.rulesArtifact.digest] = { [format]: 'ERA_PLACEMENT', [credit]: group }
+    service.bundleRules[bundle.rulesArtifact.digest] = { [format]: 'EXTENDED', [credit]: group }
     const user = userEvent.setup()
     await renderApp('/experiments/new', service)
     await addAnOverride(user)
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Parameter 1' }), format)
-    expect(screen.getByRole('combobox', { name: 'Value of parameter 1' })).toHaveValue('ERA_PLACEMENT')
+    expect(screen.getByRole('combobox', { name: 'Value of parameter 1' })).toHaveValue('EXTENDED')
     expect(screen.getByRole('combobox', { name: 'Value of parameter 1' }))
-      .toHaveAccessibleDescription('Baseline ERA_PLACEMENT, one of TOTAL, ERA_PLACEMENT.')
+      .toHaveAccessibleDescription('Baseline EXTENDED, one of BASIC, EXTENDED.')
 
     await user.click(screen.getAllByRole('button', { name: 'Add override' })[1]!)
     await user.selectOptions(screen.getByRole('combobox', { name: 'Parameter 2' }), credit)
@@ -160,7 +160,7 @@ describe('overriding parameters of a variant', () => {
   })
 
   it('blocks freeze when a previewed absent list becomes malformed', async () => {
-    const credit = 'game.rules.scoring.exclusive-credit-groups.eraser-credit'
+    const credit = 'test.group'
     const user = userEvent.setup()
     await renderApp('/experiments/new', service)
     await addAnOverride(user)
@@ -186,11 +186,11 @@ describe('overriding parameters of a variant', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Parameter 1' }), switchKey)
     expect(screen.getByRole('combobox', { name: 'Value of parameter 1' }).tagName).toBe('SELECT')
     // The row is keyed by its parameter, so choosing another one gives a new row.
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Parameter 1' }), threshold)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Parameter 1' }), sealLimit)
 
     const value = screen.getByRole('combobox', { name: 'Value of parameter 1' })
     expect(value.tagName).toBe('INPUT')
-    expect(value).toHaveValue('20')
+    expect(value).toHaveValue('2')
   })
 
   it('shows the refusal on the row of an out-of-range value, and keeps the matrix from being previewed', async () => {
@@ -202,7 +202,7 @@ describe('overriding parameters of a variant', () => {
     await user.type(value, '27')
 
     await waitFor(() => expect(value).toHaveAttribute('aria-invalid', 'true'))
-    expect(value).toHaveAccessibleDescription(/must be from 16 to 26: 27/)
+    expect(value).toHaveAccessibleDescription(/must be from 1 to 3: 27/)
     await user.click(screen.getByRole('button', { name: 'Preview matrix' }))
     expect(await screen.findByText('Fix the highlighted fields before previewing the matrix.')).toBeInTheDocument()
     expect(service.count('POST', PREVIEWS)).toBe(0)
@@ -214,7 +214,7 @@ describe('overriding parameters of a variant', () => {
     await addAnOverride(user)
 
     const list = document.querySelector('datalist')!
-    expect([...list.querySelectorAll('option')].map((option) => option.getAttribute('value'))).toEqual(gridValues({ type: 'NUMBER', key: threshold, services: ['game-service'], baseline: 20, min: 16, max: 26, step: 1 }))
+    expect([...list.querySelectorAll('option')].map((option) => option.getAttribute('value'))).toEqual(gridValues({ type: 'NUMBER', key: sealLimit, services: ['game-service'], baseline: 2, min: 1, max: 3, step: 1 }))
     const parameter = screen.getByRole('combobox', { name: 'Parameter 1' })
     await user.click(screen.getAllByRole('button', { name: 'Add override' })[1]!)
     const options = within(await screen.findByRole('combobox', { name: 'Parameter 2' })).getAllByRole('option')

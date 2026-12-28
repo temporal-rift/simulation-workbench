@@ -32,10 +32,8 @@ run on parameter space 4 showed two:
 - While Tapestry does not absorb the Annihilate, a second Thread is always wasted and Reweave stays allowed with
   Tapestry armed.
 
-While the contest is on, as the configuration server serves it, the Detonate branch cannot fire: cascading always costs
-the detonator, so the bot never plays Detonate and no line sees that branch. Parameter space 4 does not declare the
-contest or the Detonate cost, so nothing searches them; parameter space 5 declares both, and a campaign on it measures
-the branch. Until then the uncontested branch is defensive and unmeasured.
+The catalog exposes the Detonate contest switch. It offers no point adjustment for Detonate.
+A preview with the switch disabled does not establish that a policy exercised that branch.
 
 The table's score values come from the case's announced rules, which every player knows; the observation carries them
 as table rules. The projection a player reads does not say how many events have cascaded, so the bot does not weigh

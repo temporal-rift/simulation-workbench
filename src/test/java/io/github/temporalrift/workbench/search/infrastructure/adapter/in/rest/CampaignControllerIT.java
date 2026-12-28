@@ -77,7 +77,7 @@ class CampaignControllerIT {
 
     private static final String BODY = """
             {
-              "name": "threshold-halving-01",
+              "name": "sealLimit-halving-01",
               "baseline": {
                 "rulesArtifact": {"digest": "%s"},
                 "contentArtifact": {"digest": "%s"}
@@ -105,7 +105,7 @@ class CampaignControllerIT {
 
     private static final String MINIMAL = """
             {
-              "name": "threshold-halving-01",
+              "name": "sealLimit-halving-01",
               "baseline": {
                 "rulesArtifact": {"digest": "%s"},
                 "contentArtifact": {"digest": "%s"}
@@ -184,7 +184,7 @@ class CampaignControllerIT {
                 .put("artifactDigest", "c".repeat(64));
         policy.putObject("parameters");
         var definition = new CampaignDefinition(
-                "threshold-halving-01",
+                "sealLimit-halving-01",
                 baseline,
                 1,
                 1,
@@ -220,7 +220,7 @@ class CampaignControllerIT {
         send("/api/v1/campaigns", BODY, WRITE)
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.campaignId").value(CAMPAIGN.toString()))
-                .andExpect(jsonPath("$.name").value("threshold-halving-01"))
+                .andExpect(jsonPath("$.name").value("sealLimit-halving-01"))
                 .andExpect(jsonPath("$.kind").value("RULES_SEARCH"))
                 .andExpect(jsonPath("$.state").value("QUEUED"))
                 .andExpect(jsonPath("$.budgetSeconds").doesNotExist())
@@ -280,7 +280,7 @@ class CampaignControllerIT {
         when(create.handle(any())).thenReturn(campaign());
         var withoutPolicies = """
                 {
-                  "name": "threshold-halving-01",
+                  "name": "sealLimit-halving-01",
                   "baseline": {
                     "rulesArtifact": {"digest": "%s"},
                     "contentArtifact": {"digest": "%s"}
@@ -392,7 +392,7 @@ class CampaignControllerIT {
     @Test
     void theLogShowsEveryDecisionWithItsEvidenceAndRedraws() throws Exception {
         var overrides = new TreeMap<String, ParameterValue>();
-        overrides.put("game.rules.win-score-threshold", ParameterValue.of(new BigDecimal("22")));
+        overrides.put("game.rules.seal-max-uses-per-game", ParameterValue.of(new BigDecimal("3")));
         var generated = new LogEntry(
                 1,
                 0,
@@ -468,8 +468,8 @@ class CampaignControllerIT {
                 .andExpect(jsonPath("$.items[1].evaluation.verdict").value("REJECTED"))
                 .andExpect(jsonPath("$.items[1].evaluation.score").value((Object) null))
                 .andExpect(jsonPath("$.items[1].seeds[1]").value("12"))
-                .andExpect(jsonPath("$.items[1].overrides['game.rules.win-score-threshold']")
-                        .value(22));
+                .andExpect(jsonPath("$.items[1].overrides['game.rules.seal-max-uses-per-game']")
+                        .value(3));
     }
 
     @Test

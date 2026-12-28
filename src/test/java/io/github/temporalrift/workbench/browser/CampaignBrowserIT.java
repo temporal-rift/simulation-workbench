@@ -88,7 +88,7 @@ class CampaignBrowserIT extends DesignerBrowserTest {
         assertThat(log.getByRole(AriaRole.ROW)).hasCount(3);
         assertThat(log.getByText("Generated")).isVisible();
         assertThat(log.getByText("A gate line fails (G-01)")).isVisible();
-        assertThat(log.getByText("win-score-threshold = 22").first()).isVisible();
+        assertThat(log.getByText("seal-max-uses-per-game = 3").first()).isVisible();
     }
 
     @Test
@@ -157,7 +157,7 @@ class CampaignBrowserIT extends DesignerBrowserTest {
         var queued = Campaign.queued(UUID.randomUUID(), definition, 4, now);
         campaigns.create(UUID.randomUUID(), "h".repeat(64), queued, now);
         var overrides = new TreeMap<String, ParameterValue>();
-        overrides.put("game.rules.win-score-threshold", ParameterValue.of(new BigDecimal("22")));
+        overrides.put("game.rules.seal-max-uses-per-game", ParameterValue.of(new BigDecimal("3")));
         var candidate = new Candidate("c-0001", 0, List.of(1), overrides, "d".repeat(64), 0);
         var generated = new LogEntry(
                 1,

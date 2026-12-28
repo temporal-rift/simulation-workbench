@@ -21,7 +21,7 @@ class VariantMaterializerTest {
 
     private static final String PUSH_II = "game.rules.probability.push-shift.II";
     private static final String SUPPRESS_II = "game.rules.probability.suppress-shift.II";
-    private static final String THRESHOLD = "game.rules.win-score-threshold";
+    private static final String SEAL_LIMIT = "game.rules.seal-max-uses-per-game";
     private static final String PARADOX_WEIGHT = "game.rules.card-category-weights.PARADOX";
 
     private final EffectiveRules baseline = VariantRulesFixtures.baseline();
@@ -41,24 +41,17 @@ class VariantMaterializerTest {
     }
 
     private static final String EARLIEST_ROUND = "game.rules.annihilate-earliest-round";
-    private static final String SHIELD = "game.rules.scoring.written-outcome-shields-annihilation";
-    private static final String ERASED_WEIGHT = "game.rules.probability.erased-weight-to-written-outcome";
-
-    private final ParameterSpace spaceTwo = VariantRulesFixtures.spaces().all().getFirst();
-
-    private VariantMaterializer.Materialized materializeInSpaceTwo(Object... keysAndValues) {
-        return VariantMaterializer.materialize(baseline, spaceTwo, overrides(keysAndValues));
-    }
+    private static final String DETONATE = "game.rules.paradox.detonate-contests-stabilize";
 
     @Test
     void aBooleanOverrideReplacesTheBaselineFlagAndLeavesTheRestOfTheRulesAlone() {
-        var materialized = materializeInSpaceTwo(SHIELD, false);
+        var materialized = materialize(DETONATE, false);
 
-        assertThat(materialized.rules().flag(SHIELD)).contains(false);
-        assertThat(materialized.overrides()).containsExactly(Map.entry(SHIELD, ParameterValue.of(false)));
+        assertThat(materialized.rules().flag(DETONATE)).contains(false);
+        assertThat(materialized.overrides()).containsExactly(Map.entry(DETONATE, ParameterValue.of(false)));
         assertThat(materialized.digest()).isNotEqualTo(baseline.digest());
         baseline.properties().forEach((key, value) -> {
-            if (!key.equals(SHIELD)) {
+            if (!key.equals(DETONATE)) {
                 assertThat(materialized.rules().properties()).containsEntry(key, value);
             }
         });
@@ -66,7 +59,7 @@ class VariantMaterializerTest {
 
     @Test
     void aBooleanOverrideEqualToTheBaselineIsDropped() {
-        var materialized = materializeInSpaceTwo(SHIELD, true, ERASED_WEIGHT, true);
+        var materialized = materialize(DETONATE, true);
 
         assertThat(materialized.overrides()).isEmpty();
         assertThat(materialized.rules()).isEqualTo(baseline);
@@ -74,51 +67,45 @@ class VariantMaterializerTest {
 
     @Test
     void numericAndBooleanOverridesApplyTogether() {
-        var materialized = materializeInSpaceTwo(EARLIEST_ROUND, 1, ERASED_WEIGHT, false);
+        var materialized = materialize(EARLIEST_ROUND, 1, DETONATE, false);
 
         assertThat(materialized.rules().number(EARLIEST_ROUND)).contains(new BigDecimal("1"));
-        assertThat(materialized.rules().flag(ERASED_WEIGHT)).contains(false);
-        assertThat(materialized.overrides().keySet()).containsExactly(EARLIEST_ROUND, ERASED_WEIGHT);
+        assertThat(materialized.rules().flag(DETONATE)).contains(false);
+        assertThat(materialized.overrides().keySet()).containsExactly(EARLIEST_ROUND, DETONATE);
     }
 
     @Test
     void aNumberForABooleanParameterIsTheWrongType() {
-        var refusal = catchRefusal(() -> materializeInSpaceTwo(SHIELD, 1));
+        var refusal = catchRefusal(() -> materialize(DETONATE, 1));
 
         assertThat(refusal.reason()).isEqualTo(VariantRulesReason.WRONG_TYPE);
-        assertThat(refusal.overrideKey()).contains(SHIELD);
+        assertThat(refusal.overrideKey()).contains(DETONATE);
     }
 
     @Test
     void aBooleanForANumericParameterIsTheWrongType() {
-        var refusal = catchRefusal(() -> materializeInSpaceTwo(THRESHOLD, true));
+        var refusal = catchRefusal(() -> materialize(SEAL_LIMIT, true));
 
         assertThat(refusal.reason()).isEqualTo(VariantRulesReason.WRONG_TYPE);
-        assertThat(refusal.overrideKey()).contains(THRESHOLD);
+        assertThat(refusal.overrideKey()).contains(SEAL_LIMIT);
     }
 
     @Test
     void anEarliestRoundOutsideOneToThreeIsOutOfRange() {
-        assertThat(catchRefusal(() -> materializeInSpaceTwo(EARLIEST_ROUND, 4)).reason())
+        assertThat(catchRefusal(() -> materialize(EARLIEST_ROUND, 4)).reason())
                 .isEqualTo(VariantRulesReason.OUT_OF_RANGE);
-        assertThat(catchRefusal(() -> materializeInSpaceTwo(EARLIEST_ROUND, 0)).reason())
+        assertThat(catchRefusal(() -> materialize(EARLIEST_ROUND, 0)).reason())
                 .isEqualTo(VariantRulesReason.OUT_OF_RANGE);
     }
 
     @Test
-    void theSameNumericOverridesGiveTheSameRulesInSpaceOneAndSpaceTwo() {
-        assertThat(materializeInSpaceTwo(THRESHOLD, 22, PUSH_II, 25).digest())
-                .isEqualTo(materialize(THRESHOLD, 22, PUSH_II, 25).digest());
-    }
-
-    @Test
-    void aBaselineWithoutTheBalanceRulesCannotCarrySpaceTwo() {
+    void aBaselineMissingTheParadoxRuleIsRefused() {
         var withoutFlags = new TreeMap<>(baseline.properties());
-        withoutFlags.remove(SHIELD);
+        withoutFlags.remove(DETONATE);
         var incomplete = new EffectiveRules(withoutFlags);
-        var overrides = overrides(THRESHOLD, 22);
+        var overrides = overrides(SEAL_LIMIT, 3);
 
-        var refusal = catchRefusal(() -> VariantMaterializer.materialize(incomplete, spaceTwo, overrides));
+        var refusal = catchRefusal(() -> VariantMaterializer.materialize(incomplete, space, overrides));
 
         assertThat(refusal.reason()).isEqualTo(VariantRulesReason.UNKNOWN_BASELINE);
     }
@@ -166,7 +153,7 @@ class VariantMaterializerTest {
 
     @Test
     void anOverrideEqualToTheBaselineIsDropped() {
-        var materialized = materialize(THRESHOLD, 20);
+        var materialized = materialize(SEAL_LIMIT, 2);
 
         assertThat(materialized.overrides()).isEmpty();
         assertThat(materialized.digest()).isEqualTo(baseline.digest());
@@ -191,8 +178,8 @@ class VariantMaterializerTest {
 
     @Test
     void theSameInputsGiveTheSameRulesInAnyKeyOrder() {
-        var forward = materialize(THRESHOLD, 22, PUSH_II, 25, "game.rules.cards-per-deal", 8);
-        var reverse = materialize("game.rules.cards-per-deal", 8, PUSH_II, 25, THRESHOLD, 22);
+        var forward = materialize(SEAL_LIMIT, 3, PUSH_II, 25, "game.rules.cards-per-deal", 8);
+        var reverse = materialize("game.rules.cards-per-deal", 8, PUSH_II, 25, SEAL_LIMIT, 3);
 
         assertThat(reverse.rules()).isEqualTo(forward.rules());
         assertThat(reverse.digest()).isEqualTo(forward.digest());
@@ -216,25 +203,17 @@ class VariantMaterializerTest {
     }
 
     @Test
-    void exposeUsesOnlyTheRevealReason() {
-        var materialized = materialize("game.rules.scoring.score-deltas.EXPOSE_SIGNATURE_REVEALED", 3);
-
-        assertThat(materialized.rules().number("game.rules.scoring.score-deltas.EXPOSE_CHANGED_PLAYER_BEHAVIOR"))
-                .isEmpty();
-    }
-
-    @Test
     void aValueAboveTheRangeIsOutOfRange() {
-        var refusal = refusal(THRESHOLD, 27);
+        var refusal = refusal(SEAL_LIMIT, 27);
 
         assertThat(refusal.reason()).isEqualTo(VariantRulesReason.OUT_OF_RANGE);
-        assertThat(refusal.overrideKey()).contains(THRESHOLD);
+        assertThat(refusal.overrideKey()).contains(SEAL_LIMIT);
         assertThat(refusal.constraintId()).isEmpty();
     }
 
     @Test
     void aValueBelowTheRangeIsOutOfRange() {
-        assertThat(refusal(THRESHOLD, 15).reason()).isEqualTo(VariantRulesReason.OUT_OF_RANGE);
+        assertThat(refusal(SEAL_LIMIT, 0).reason()).isEqualTo(VariantRulesReason.OUT_OF_RANGE);
     }
 
     @Test
@@ -287,7 +266,7 @@ class VariantMaterializerTest {
 
     @Test
     void theFirstRefusalIsTheFirstKeyInAscendingOrder() {
-        var refusal = refusal(THRESHOLD, 27, "game.rules.cards-per-hand", 9);
+        var refusal = refusal(SEAL_LIMIT, 27, "game.rules.cards-per-hand", 9);
 
         assertThat(refusal.reason()).isEqualTo(VariantRulesReason.OUT_OF_RANGE);
         assertThat(refusal.overrideKey()).contains("game.rules.cards-per-hand");
@@ -295,29 +274,29 @@ class VariantMaterializerTest {
 
     @Test
     void anOverrideIsCheckedBeforeAnyConstraint() {
-        var refusal = refusal(PARADOX_WEIGHT, 20, THRESHOLD, 27);
+        var refusal = refusal(PARADOX_WEIGHT, 20, SEAL_LIMIT, 27);
 
         assertThat(refusal.reason()).isEqualTo(VariantRulesReason.OUT_OF_RANGE);
     }
 
     @Test
     void theFirstViolatedConstraintByIdIsReported() {
-        var refusal = refusal(THRESHOLD, 16);
+        var refusal = refusal(PARADOX_WEIGHT, 20, "game.rules.cards-per-deal", 9);
 
-        assertThat(refusal.constraintId()).contains("C-02");
-        assertThat(refusal.overrideKey()).contains(THRESHOLD);
+        assertThat(refusal.constraintId()).contains("C-08");
+        assertThat(refusal.overrideKey()).contains("game.rules.cards-per-deal");
     }
 
     @Test
     void aBaselineThatLacksAParameterIsUnusable() {
         var properties = new TreeMap<>(baseline.properties());
-        properties.remove(THRESHOLD);
+        properties.remove(SEAL_LIMIT);
 
         var refusal = catchRefusal(
                 () -> VariantMaterializer.materialize(new EffectiveRules(properties), space, overrides(PUSH_II, 25)));
 
         assertThat(refusal.reason()).isEqualTo(VariantRulesReason.UNKNOWN_BASELINE);
-        assertThat(refusal.getMessage()).contains(THRESHOLD);
+        assertThat(refusal.getMessage()).contains(SEAL_LIMIT);
     }
 
     @Test
@@ -340,17 +319,17 @@ class VariantMaterializerTest {
 
     @Test
     void theRefusalNamesTheOffendingValueWithoutKnowingItsPlace() {
-        var refusal = refusal(THRESHOLD, 27);
+        var refusal = refusal(SEAL_LIMIT, 27);
 
         var error = refusal.at(
                 io.github.temporalrift.workbench.experiment.domain.ExperimentErrorCode.INVALID_EXPERIMENT,
                 "variants[0].");
 
-        assertThat(error.field()).contains("variants[0].overrides." + THRESHOLD);
+        assertThat(error.field()).contains("variants[0].overrides." + SEAL_LIMIT);
         assertThat(error.reason()).contains(VariantRulesReason.OUT_OF_RANGE);
         assertThatThrownBy(() -> {
                     throw error;
                 })
-                .hasMessageContaining(THRESHOLD);
+                .hasMessageContaining(SEAL_LIMIT);
     }
 }

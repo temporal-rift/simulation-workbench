@@ -73,18 +73,18 @@ class ExperimentSourceAdapterTest {
         assertThat(rules.digest()).isEqualTo(baseline.digest());
         assertThat(rules.properties())
                 .containsOnlyKeys(baseline.properties().keySet().toArray(String[]::new));
-        assertThat(rules.properties()).containsEntry("game.rules.win-score-threshold", new BigDecimal("20"));
+        assertThat(rules.properties()).containsEntry("game.rules.seal-max-uses-per-game", new BigDecimal("2"));
     }
 
     @Test
-    void theRulesOfASpaceTwoVariantCarryItsNumericAndBooleanOverridesToEveryService() {
+    void theRulesOfAVariantCarryItsNumericAndBooleanOverridesToEveryService() {
         var space = VariantRulesFixtures.spaces().all().getFirst();
         var rules = VariantMaterializer.materialize(
                         VariantRulesFixtures.baseline(),
                         space,
                         Map.of(
                                 "game.rules.annihilate-earliest-round", ParameterValue.of(BigDecimal.ONE),
-                                "game.rules.probability.erased-weight-to-written-outcome", ParameterValue.of(false)))
+                                "game.rules.paradox.detonate-contests-stabilize", ParameterValue.of(false)))
                 .rules();
         when(catalog.variantRules(EXPERIMENT, "candidate")).thenReturn(Optional.of(rules));
 
@@ -93,13 +93,13 @@ class ExperimentSourceAdapterTest {
         assertThat(served.digest()).isEqualTo(rules.digest());
         assertThat(served.properties())
                 .containsEntry("game.rules.annihilate-earliest-round", BigDecimal.ONE)
-                .containsEntry("game.rules.probability.erased-weight-to-written-outcome", false)
-                .containsEntry("game.rules.scoring.written-outcome-shields-annihilation", true);
+                .containsEntry("game.rules.paradox.detonate-contests-stabilize", false)
+                .containsEntry("game.rules.cards-per-hand", new BigDecimal("5"));
     }
 
     @Test
     void invalidTableRulesAreRefusedBeforeExecution() {
-        var key = "game.rules.paradox.chain-conflict";
+        var key = "game.rules.paradox.detonate-contests-stabilize";
         var changes = new java.util.TreeMap<String, tools.jackson.databind.JsonNode>();
         changes.put(key, JsonNodeFactory.instance.stringNode("yes"));
         var rules = VariantRulesFixtures.baseline().with(changes);
