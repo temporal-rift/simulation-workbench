@@ -39,6 +39,12 @@ public final class CaseDriver {
     /** Replay decisions come from the pinned transcript, not from a policy, and are published under this id. */
     private static final String REPLAY_POLICY_ID = "transcript";
 
+    @FunctionalInterface
+    public interface Admission {
+        void verify(CaseLane lane, CaseRules rules, List<SeatPolicy> seats);
+    }
+
+    private final Admission admission;
     private final DecisionRuntime decisions;
     private final CommandLedger commands;
     private final CaseLedger cases;
@@ -47,12 +53,14 @@ public final class CaseDriver {
     private final Instant logicalEpoch;
 
     public CaseDriver(
+            Admission admission,
             DecisionRuntime decisions,
             CommandLedger commands,
             CaseLedger cases,
             EvidenceLedger evidence,
             Clock clock,
             ExecutionSettings settings) {
+        this.admission = java.util.Objects.requireNonNull(admission);
         this.decisions = decisions;
         this.commands = commands;
         this.cases = cases;
@@ -80,7 +88,7 @@ public final class CaseDriver {
             CaseLane lane,
             AttemptGuard guard) {
         var seats = seatPolicies(logicalCase);
-        requirePlayable(rules, seats);
+        admission.verify(lane, rules, seats);
         var deadline = clock.instant().plus(Duration.ofSeconds(plan.caseWallTimeoutSeconds()));
         evidence.pin(logicalCase.caseId(), plan.manifestDigest(), plan.manifestJson(), clock.instant());
         var context = context(logicalCase, logicalCase.caseId(), attempt.attemptId(), plan, rules);
@@ -121,7 +129,7 @@ public final class CaseDriver {
         var seats = logicalCase.seats().stream()
                 .map(seat -> new SeatPolicy(seat.seatIndex(), REPLAY_POLICY_ID, policy, policySeed))
                 .toList();
-        requirePlayable(rules, seats);
+        admission.verify(lane, rules, seats);
         var deadline = clock.instant().plus(Duration.ofSeconds(plan.caseWallTimeoutSeconds()));
         var context = context(logicalCase, reproduction.scopeId(), reproduction.attemptId(), plan, rules);
         evidence.purge(reproduction.scopeId());
@@ -226,7 +234,7 @@ public final class CaseDriver {
         return new Divergence.CommandRejected(step, seatIndex, window, refused, codes);
     }
 
-    static void requirePlayable(CaseRules rules, List<SeatPolicy> seats) {
+    public static void requirePlayable(CaseRules rules, List<SeatPolicy> seats) {
         if (rules.properties().keySet().stream().anyMatch(key -> key.startsWith("game.rules.standings."))) {
             throw new AttemptFailedException(
                     FailureCode.CONTRACT_MISMATCH, "Placement rules are retired and cannot be used for new games");

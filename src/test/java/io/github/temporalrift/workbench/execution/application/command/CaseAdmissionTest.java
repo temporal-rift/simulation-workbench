@@ -28,7 +28,14 @@ class CaseAdmissionTest {
     void incompatibleReplayPreservesInterruptedEvidenceAndNeverOpensTheLane() {
         var evidence = mock(EvidenceLedger.class);
         var lane = mock(CaseLane.class);
-        var driver = new CaseDriver(null, null, null, evidence, Clock.systemUTC(), mock(ExecutionSettings.class));
+        var driver = new CaseDriver(
+                (_, rules, seats) -> CaseDriver.requirePlayable(rules, seats),
+                null,
+                null,
+                null,
+                evidence,
+                Clock.systemUTC(),
+                mock(ExecutionSettings.class));
         var game = mock(LogicalCase.class);
         when(game.seed()).thenReturn("1");
         when(game.seats()).thenReturn(List.of(new SeatPlan(0, Faction.WEAVERS, "random", "1")));

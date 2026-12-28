@@ -352,6 +352,11 @@ public class ScriptedLanes implements LaneProvider {
         return new GameSession.AuthoritativeEnding(reason, List.of(), scores, 2);
     }
 
+    /** FakeGame asks only for a hand and terminal readiness, never an action round. */
+    public static boolean handSelectionOnly(CaseLane lane) {
+        return lane instanceof ScriptedLane;
+    }
+
     private final class ScriptedLane implements CaseLane {
 
         private final LaneRoster.Tenancy tenancy;
