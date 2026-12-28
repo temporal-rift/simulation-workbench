@@ -26,25 +26,7 @@ game:
       5: 5
     cards-per-hand: 5
     cards-per-deal: 7
-    win-score-threshold: 20
     seal-max-uses-per-game: 2
-    victory:
-      activist-consecutive-declarations: 3
-      activist-consecutive-eras-by-player-count:
-        5: true
-      eraser-annihilations: 4
-      eraser-annihilations-by-player-count:
-        5: 4
-      final-era-objective-discount: 0
-      normal-victory: true
-      prophet-written-resolutions: 4
-      prophet-written-resolutions-by-player-count:
-        5: 3
-      revisionist-successful-eras: 3
-      revisionist-successful-eras-by-player-count:
-        5: 3
-      score-tiebreak: true
-      weaver-chain-length: 3
     annihilate-earliest-round: 2
     faction-bet-latest-round: 2
     reconnect-grace-period-seconds: 30
@@ -68,21 +50,8 @@ game:
       III: 10
     foresight:
       writings-per-era: 1
-    tapestry:
-      protection: CONFLICT_STANDS
-    standings:
-      format: TOTAL
-      awards:
-        - 2
-        - 1
     paradox:
-      chain-conflict: true
-      fate-contradiction: true
       detonate-contests-stabilize: true
-    stabilization:
-      faction-claims: false
-      prophet-written-resolutions: 3
-      weaver-active-chain-links: 2
     once-era-budgeted-specials:
       - ANNIHILATE
       - SEAL
@@ -91,44 +60,12 @@ game:
       - REWEAVE
       - REWRITE
     hand-deal-forced-types: []
-    scoring:
-      written-outcome-shields-annihilation: true
-      expose-requires-declared-event: true
-      annihilation-requires-consequence: true
-      erased-outcome-voids-bets: true
-      mimic-requires-copied-transfer: false
-      score-deltas:
-        DECLARED_OUTCOME_VOIDED: 0
-        SECRET_OUTCOME_VOIDED: 0
-        WRITTEN_OUTCOME_VOIDED: 0
-        CHAIN_LINK_VOIDED: 0
-        ANNIHILATED_OUTCOME: 3
-        CHAIN_LINK_MISSED: -1
-        CORRUPTED_OPPONENT_CARD: 2
-        EVENT_RESOLVED_AS_WRITTEN: 4
-        FULFILLMENT_SUCCEEDED: 8
-        EVENT_RESOLVED_DIFFERENTLY_THAN_WRITTEN: -2
-        SECRET_OUTCOME_MISSED: -1
-        SECRET_OUTCOME_WON: 4
-        MIMIC_NEVER_TRACED: 6
-        MIMIC_CONTRIBUTED_TO_WIN: 2
-        CHAIN_LINK_ADDED: 2
-        CHAIN_COMPLETED: 10
-        CHAIN_BROKEN: -3
-        DECLARED_OUTCOME_WON_WITH_RALLY: 6
-        DECLARED_OUTCOME_WON: 5
-        EXPOSE_SIGNATURE_REVEALED: 2
-        PARADOX_CASCADE_PENALTY: -2
-        DECLARED_OUTCOME_MISSED_WITH_RALLY: -2
-        DECLARED_OUTCOME_MISSED: -1
-        PARADOX_STABILIZED: 0
-        PARADOX_DETONATED: -1
-        ANNIHILATION_WASTED: 0
-    max-eras: 2
+    max-eras: 5
+    objective-marks:
+      minimum-offered-inward-cards: 2
     probability:
       floor: 0
       ceiling: 90
-      erased-weight-to-written-outcome: true
       push-shift:
         I: 10
         II: 20
@@ -149,7 +86,7 @@ game:
       band-medium-max: 60
       momentum-bonus: 10
       rally-multiplier: 1.5
-      thread-shift: 0
+      objective-mark-thread-shift: 5
   catalog:
     events:
       - eventId: 12606191-eafe-4d1c-a014-b676bf094db0

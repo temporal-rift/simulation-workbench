@@ -366,7 +366,7 @@ class HttpCaseLaneTest {
         var request = requests.getValue();
         assertThat(request.getRulesDigest()).isEqualTo(RULES_DIGEST);
         assertThat(request.getRules().getSchemaVersion()).isEqualTo(EffectiveRules.SchemaVersionEnum.NUMBER_1);
-        assertThat(request.getRules().getProperties()).containsOnlyKeys("game.rules.win-score-threshold");
+        assertThat(request.getRules().getProperties()).containsOnlyKeys("game.rules.seal-max-uses-per-game");
     }
 
     @Test
@@ -494,7 +494,7 @@ class HttpCaseLaneTest {
                 "42",
                 DIGEST,
                 new CaseRules(
-                        new TreeMap<>(Map.of("game.rules.win-score-threshold", new BigDecimal("22"))), RULES_DIGEST),
+                        new TreeMap<>(Map.of("game.rules.seal-max-uses-per-game", new BigDecimal("3"))), RULES_DIGEST),
                 List.of(
                         new SeatPlan(0, Faction.ERASERS, "random", "1.0.0"),
                         new SeatPlan(1, Faction.PROPHETS, "random", "1.0.0"),

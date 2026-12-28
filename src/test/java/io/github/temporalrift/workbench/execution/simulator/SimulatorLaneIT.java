@@ -24,7 +24,6 @@ import io.github.temporalrift.workbench.execution.infrastructure.serialization.O
 import io.github.temporalrift.workbench.experiment.ExperimentManifests;
 import io.github.temporalrift.workbench.experiment.VariantRulesFixtures;
 import io.github.temporalrift.workbench.experiment.application.port.in.CreateExperimentUseCase;
-import io.github.temporalrift.workbench.policy.domain.observation.Board;
 import io.github.temporalrift.workbench.shared.rules.ParameterValue;
 
 /**
@@ -89,8 +88,8 @@ class SimulatorLaneIT {
     }
 
     @Test
-    void chainConflictOffReachesEveryBotObservationWithoutAnOpenChainConflict() {
-        var key = "game.rules.paradox.chain-conflict";
+    void disablingTheDetonateContestReachesEveryBotObservation() {
+        var key = "game.rules.paradox.detonate-contests-stabilize";
         var version = VariantRulesFixtures.SPACE_VERSION;
         var effectiveRules = VariantRulesFixtures.variantRules()
                 .preview(VariantRulesFixtures.ARTIFACT_DIGEST, version, Map.of(key, ParameterValue.of(false)));
@@ -115,9 +114,7 @@ class SimulatorLaneIT {
                 """, String.class, run);
         assertThat(observations).isNotEmpty().allSatisfy(text -> {
             var observation = ObservationJson.parse(text);
-            assertThat(observation.tableRules().chainConflictOn()).isFalse();
-            assertThat(observation.board().openParadoxes())
-                    .noneMatch(paradox -> paradox.kind() == Board.ParadoxKind.CHAIN_CONFLICT);
+            assertThat(observation.tableRules().detonateContestsStabilize()).isFalse();
         });
     }
 }

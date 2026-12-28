@@ -32,7 +32,7 @@ describe('a passed check', () => {
     expect(screen.getByRole('table', { name: 'Real lane' })).toBeInTheDocument()
     const variants = screen.getByRole('table', { name: 'Variants played' })
     expect(within(variants).getByText('baseline')).toBeInTheDocument()
-    expect(within(variants).getByText('= 16', { exact: false })).toBeInTheDocument()
+    expect(within(variants).getByRole('row', { name: /low/ })).toHaveTextContent('game.rules.seal-max-uses-per-game = 1')
   })
 
   it('lists its cases', async () => {

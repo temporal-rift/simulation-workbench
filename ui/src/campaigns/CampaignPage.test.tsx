@@ -200,7 +200,7 @@ describe('the decision log', () => {
     expect(within(rows[3]!).getByText(/Still fails a gate when the search ended \(G-05\)/)).toBeInTheDocument()
     expect(within(rows[3]!).getByText('REJECTED, score 27.5, gate miss 0.4')).toBeInTheDocument()
     expect(within(rows[0]!).getByText('Generated')).toBeInTheDocument()
-    expect(within(rows[0]!).getByText('win-score-threshold = 22')).toBeInTheDocument()
+    expect(within(rows[0]!).getByText('seal-max-uses-per-game = 3')).toBeInTheDocument()
     expect(within(rows[1]!).getByText(/A gate line fails \(G-01\)/)).toBeInTheDocument()
     expect(within(rows[2]!).getByText(/Dominated by/)).toBeInTheDocument()
     expect(within(rows[2]!).getByText('baseline')).toBeInTheDocument()

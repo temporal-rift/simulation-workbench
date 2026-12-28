@@ -35,8 +35,8 @@ export function check(overrides: Partial<FidelityCheck> = {}): FidelityCheck {
     runId: FIDELITY_IDS.run,
     variants: [
       { label: 'baseline', effectiveRulesDigest: digest('a'), overrides: {} },
-      { label: 'low', effectiveRulesDigest: digest('c'), overrides: { 'game.rules.win-score-threshold': 16 } },
-      { label: 'high', effectiveRulesDigest: digest('d'), overrides: { 'game.rules.win-score-threshold': 26 } },
+      { label: 'low', effectiveRulesDigest: digest('c'), overrides: { 'game.rules.seal-max-uses-per-game': 1 } },
+      { label: 'high', effectiveRulesDigest: digest('d'), overrides: { 'game.rules.seal-max-uses-per-game': 3 } },
     ],
     counts: { total: 330, matched: 100, diverged: 0, unreproducible: 0, pending: 230 },
     failure: null,

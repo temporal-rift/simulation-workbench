@@ -125,22 +125,20 @@ class CampaignExperimentsAdapterTest {
     }
 
     @Test
-    void theGridHoldsTheTwoShieldSwitchesAsBooleanAxes() {
+    void theGridOffersTheParadoxContestAsABooleanAxis() {
         var grid = ADAPTER.grid(definition(VariantRulesFixtures.ARTIFACT_DIGEST, VariantRulesFixtures.SPACE_VERSION));
 
         assertThat(grid.axes())
                 .filteredOn(ParameterGrid.FlagAxis.class::isInstance)
                 .extracting(ParameterGrid.Axis::key)
-                .contains(
-                        "game.rules.scoring.written-outcome-shields-annihilation",
-                        "game.rules.probability.erased-weight-to-written-outcome");
+                .containsExactly("game.rules.paradox.detonate-contests-stabilize");
         assertThat(grid.overridesOf(grid.baselinePoint())).isEmpty();
     }
 
     @Test
     void aBooleanOverrideValidatesAndFreezesIntoACandidateRules() {
         var definition = definition(VariantRulesFixtures.ARTIFACT_DIGEST, VariantRulesFixtures.SPACE_VERSION);
-        var key = "game.rules.scoring.written-outcome-shields-annihilation";
+        var key = "game.rules.paradox.detonate-contests-stabilize";
 
         var validated = ADAPTER.validation(definition).validate(Map.of(key, ParameterValue.of(false)));
 

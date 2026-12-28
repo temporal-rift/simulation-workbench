@@ -24,7 +24,7 @@ describe('the report of a check', () => {
     expect(report).toContain('| 330 | 330 | 0 | 0 | 0 |')
     expect(report).toContain('| Simulator | gameService | `abcdef1` |')
     expect(report).toContain('| Real lane | readService | `abcdef3` |')
-    expect(report).toContain('| low | `' + 'c'.repeat(64) + '` | `game.rules.win-score-threshold` = 16 |')
+    expect(report).toContain('| low | `' + 'c'.repeat(64) + '` | `game.rules.seal-max-uses-per-game` = 1 |')
     expect(report).toContain('| baseline | `' + 'a'.repeat(64) + '` | none |')
     expect(report).not.toContain('Cases that did not match')
   })

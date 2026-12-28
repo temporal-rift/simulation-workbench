@@ -689,7 +689,7 @@ class BatchExecutionIT {
     @Test
     void bothVariantsPlayInTurnOnTheOneLaneEachInAContextWithItsOwnRules() {
         lanes.serve(new BundleDigests(VariantRulesFixtures.baseline().digest(), "b".repeat(64)));
-        var raised = overridden("raised", "22");
+        var raised = overridden("raised", "3");
         var baseline = VariantRulesFixtures.variant(
                 "baseline", VariantRulesFixtures.baseline().digest(), "{}");
         var manifest = (ObjectNode) ExperimentManifests.threePlayerSingleSet().deepCopy();
@@ -712,14 +712,14 @@ class BatchExecutionIT {
         assertThat(lanes.contexts().calls()).hasSize(6).allMatch(RecordingContexts.Call::succeeded);
     }
 
-    private ObjectNode overridden(String label, String threshold) {
+    private ObjectNode overridden(String label, String sealLimit) {
         var digest = previewRules
                 .handle(new PreviewVariantRulesUseCase.Query(
                         VariantRulesFixtures.ARTIFACT_DIGEST,
                         VariantRulesFixtures.SPACE_VERSION,
-                        Map.of("game.rules.win-score-threshold", ParameterValue.of(new BigDecimal(threshold)))))
+                        Map.of("game.rules.seal-max-uses-per-game", ParameterValue.of(new BigDecimal(sealLimit)))))
                 .effectiveRulesDigest();
-        return VariantRulesFixtures.variant(label, digest, "{\"game.rules.win-score-threshold\":" + threshold + "}");
+        return VariantRulesFixtures.variant(label, digest, "{\"game.rules.seal-max-uses-per-game\":" + sealLimit + "}");
     }
 
     private UUID start(JsonNode manifest) {
