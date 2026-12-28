@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import io.github.temporalrift.workbench.execution.domain.evidence.DecisionTranscript;
@@ -60,7 +61,7 @@ public final class CaseDriver {
             EvidenceLedger evidence,
             Clock clock,
             ExecutionSettings settings) {
-        this.admission = java.util.Objects.requireNonNull(admission);
+        this.admission = Objects.requireNonNull(admission);
         this.decisions = decisions;
         this.commands = commands;
         this.cases = cases;
