@@ -36,14 +36,17 @@ class DecisionWindowServiceTest {
         gateway.rejectFirst = 2;
         var outcomes = new ArrayList<String>();
         var timings = new DecisionTimings() {
+            @Override
             public PolicyDecision time(String policyId, Supplier<PolicyDecision> decision) {
                 return decision.get();
             }
 
+            @Override
             public void rejected(String policyId, Faction faction, String code) {
                 outcomes.add(code);
             }
 
+            @Override
             public void passed(String policyId, Faction faction, boolean forced) {
                 outcomes.add(forced ? "forced" : "chosen");
             }

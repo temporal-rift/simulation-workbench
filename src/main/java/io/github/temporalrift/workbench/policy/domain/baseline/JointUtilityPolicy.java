@@ -57,6 +57,11 @@ final class JointUtilityPolicy implements BotPolicy {
                 best.consider(cards, special, utility);
             }
         }
+        considerForecasts(round, cards, utility, best);
+        return best.plan == null ? new PolicyDecision.Exhausted() : new PolicyDecision.Chosen(best.plan);
+    }
+
+    private static void considerForecasts(ActionRound round, List<PlayCard> cards, PlanUtility utility, BestPlan best) {
         for (var offer : round.specials()) {
             if (offer.action() == SpecialAction.FORESIGHT
                     && !offer.unavailable()
@@ -70,7 +75,6 @@ final class JointUtilityPolicy implements BotPolicy {
                 best.consider(cards, new PlaySpecial(offer.action(), target), utility);
             }
         }
-        return best.plan == null ? new PolicyDecision.Exhausted() : new PolicyDecision.Chosen(best.plan);
     }
 
     private static boolean offered(ActionRound round, PlaySpecial special) {

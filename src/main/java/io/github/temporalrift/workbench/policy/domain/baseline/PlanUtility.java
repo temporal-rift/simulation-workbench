@@ -70,8 +70,8 @@ final class PlanUtility {
         return switch (card.target()) {
             case Target.EventOutcome pair -> !events.get(pair.eventId()).stalled();
             case Target.OutcomePair pair -> !events.get(pair.eventId()).stalled();
-            case Target.Events list ->
-                list.eventIds().stream().noneMatch(id -> events.get(id).stalled());
+            case Target.Events(var ids) ->
+                ids.stream().noneMatch(id -> events.get(id).stalled());
             default -> true;
         };
     }
@@ -113,12 +113,12 @@ final class PlanUtility {
         if (special == null) {
             return 0;
         }
-        if (!(special.target() instanceof Target.EventOutcome pair)) {
+        if (!(special.target() instanceof Target.EventOutcome(var eventId, var outcomeId))) {
             return special.target() instanceof Target.Reservation ? 80 : 30;
         }
-        var event = events.get(pair.eventId());
-        var outcome = outcomes.get(pair.outcomeId());
-        int rank = board.rank(pair.outcomeId());
+        var event = events.get(eventId);
+        var outcome = outcomes.get(outcomeId);
+        int rank = board.rank(outcomeId);
         return switch (special.action()) {
             case REWRITE -> OBJECTIVE - 2 * openingGap(event, outcome);
             case ANNIHILATE -> soleLeader(event, outcome) ? OBJECTIVE + rank : 10;
@@ -126,8 +126,8 @@ final class PlanUtility {
             case THREAD -> OBJECTIVE + rank + matchBonus(event);
             case REWEAVE -> moveValue(event, rank);
             case TAPESTRY -> DIRECT_SUPPORT;
-            case SEAL -> board.isLow(pair.outcomeId()) ? -OBJECTIVE : rank;
-            case FULFILLMENT -> board.isHigh(pair.outcomeId()) ? DIRECT_SUPPORT : 20;
+            case SEAL -> board.isLow(outcomeId) ? -OBJECTIVE : rank;
+            case FULFILLMENT -> board.isHigh(outcomeId) ? DIRECT_SUPPORT : 20;
             case MIMIC -> 60;
             default -> 10;
         };

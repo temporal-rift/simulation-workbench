@@ -12,7 +12,7 @@ import io.github.temporalrift.workbench.shared.game.Faction;
 /** Only publish catalog identities, faction names and bounded protocol codes. */
 public class MicrometerDecisionTimings implements DecisionTimings {
     private static final String POLICY = "policy";
-    private static final Pattern PROBLEM_CODE = Pattern.compile("4[0-9]{2}(-[0-9]{2})?");
+    private static final Pattern PROBLEM_CODE = Pattern.compile("4\\d{2}(-\\d{2})?");
 
     @Override
     public void rejected(String policyId, Faction faction, String code) {
