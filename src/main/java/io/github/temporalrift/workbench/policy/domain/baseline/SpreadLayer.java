@@ -21,7 +21,7 @@ import io.github.temporalrift.workbench.shared.game.SpecialAction;
 /**
  * How {@code faction-spread} spreads its bets. For each bet action it draws the one event the action may keep, by a
  * seeded draw over the era's live events weighted by each event favorite's known weight, and excludes the action's
- * other candidates, so the recipe that follows can only aim the action at the favorite of the drawn event. The
+ * other candidates. Rewrite targets the strongest eligible trailer within the drawn event. The
  * Prophet's Foresight may name the event's runner-up instead, and the Eraser's Annihilate is drawn over every event.
  */
 final class SpreadLayer {
@@ -122,12 +122,21 @@ final class SpreadLayer {
             var target = (Target.EventOutcome) candidate.target();
             open.add(target.outcomeId());
         }
-        var pool = pool(observation, live, open, entropy);
+        boolean rewrite = candidates.getFirst().action() == SpecialAction.REWRITE;
+        var pool = pool(observation, live, open, entropy, rewrite);
         if (pool.isEmpty()) {
             return Optional.empty();
         }
         var chosen = weighted(pool, entropy, params);
         var outcome = chosen.favorite();
+        if (rewrite) {
+            return favorite(
+                            chosen.event().outcomes().stream()
+                                    .filter(option -> open.contains(option.outcomeId()))
+                                    .toList(),
+                            entropy)
+                    .map(option -> new Drawn(chosen.event().eventId(), option.outcomeId()));
+        }
         if (mayNameRunnerUp && namesRunnerUp(entropy, params)) {
             var runnerUp = favorite(
                     chosen.event().outcomes().stream()
@@ -154,7 +163,7 @@ final class SpreadLayer {
         }
         var open = new HashSet<UUID>();
         declarations.forEach(declaration -> open.add(declaration.outcomeId()));
-        var pool = pool(observation, event -> !event.stalled(), open, entropy);
+        var pool = pool(observation, event -> !event.stalled(), open, entropy, false);
         if (pool.isEmpty()) {
             return Optional.empty();
         }
@@ -175,16 +184,23 @@ final class SpreadLayer {
         }
     }
 
-    /** The live events whose favorite the action can still name, in the observation's event order. */
+    /** Weight by the favorite even when Rewrite must name a different outcome. */
     private static List<Entry> pool(
-            EntitledObservation observation, Predicate<EventView> live, Set<UUID> open, PolicyEntropy entropy) {
+            EntitledObservation observation,
+            Predicate<EventView> live,
+            Set<UUID> open,
+            PolicyEntropy entropy,
+            boolean rewrite) {
         var pool = new ArrayList<Entry>();
         for (var event : observation.events()) {
             if (!live.test(event)) {
                 continue;
             }
             var favorite = favorite(event.outcomes(), entropy);
-            if (favorite.isPresent() && open.contains(favorite.get().outcomeId())) {
+            if (favorite.isPresent()
+                    && (rewrite
+                            ? event.outcomes().stream().anyMatch(option -> open.contains(option.outcomeId()))
+                            : open.contains(favorite.get().outcomeId()))) {
                 pool.add(new Entry(event, favorite.get()));
             }
         }

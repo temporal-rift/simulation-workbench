@@ -100,8 +100,12 @@ way under both. It is `faction-greedy` (same recipe, paradox layer, chain contes
   weight; ties are drawn by seed.
 - *Spread bets.* For Thread, Rewrite, Foresight, Reweave and the Rally/Momentum declaration, the target event is a
   seeded draw among the era's live events (not stalled, the action still open, not wasted or refused, and for Thread and
-  Reweave not the event of a confirmed chain link), weighted by each event favorite's known weight; the bet names
-  that event's favorite.
+  Reweave not the event of a confirmed chain link), weighted by each event favorite's known weight.
+  Most bets name that favorite. Rewrite and Foresight have their own targeting rules.
+- *Rewrite.* All bots require a lower printed weight than another outcome in the same event.
+  This excludes ties for first place. Spread ranks the remaining targets within the drawn event.
+  The service checks the actual opening. After a rejection the bot tries a different Rewrite target
+  or leaves the slot open, even when it can change the card.
 - *Prophet runner-up.* On the drawn event, Foresight names the favorite with probability 1/2 and the event's second
   outcome otherwise.
 - *Eraser target.* Annihilate targets a seeded draw among event favorites weighted by known weight; the contest of a

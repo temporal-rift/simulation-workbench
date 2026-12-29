@@ -51,6 +51,19 @@ class FactionSpreadPolicyTest {
     private final FactionGreedyPolicy greedy = new FactionGreedyPolicy();
 
     @Test
+    void rewriteExcludesEveryTiedLeaderAndSkipsAllEqualEvents() {
+        var view = round(
+                Faction.REVISIONISTS,
+                List.of(event(EVENT_1, 45, 45, 10), event(EVENT_2, 33, 33, 33)),
+                Board.EMPTY,
+                List.of(special(SpecialAction.REWRITE)));
+        var expected =
+                new Candidate.PlaySpecial(SpecialAction.REWRITE, new Target.EventOutcome(EVENT_1, outcome(EVENT_1, 2)));
+        assertThat(choose(spread, view, 1)).isEqualTo(expected);
+        assertThat(choose(greedy, view, 1)).isEqualTo(expected);
+    }
+
+    @Test
     void aRewriteIsSpreadOverEventsByTheirFavoritesWeight() {
         var observation =
                 round(Faction.REVISIONISTS, threeEvents(), Board.EMPTY, List.of(special(SpecialAction.REWRITE)));
@@ -63,27 +76,27 @@ class FactionSpreadPolicyTest {
     }
 
     @Test
-    void aRewriteNamesTheFavoriteOfTheDrawnEvent() {
+    void aRewriteNamesTheStrongestTrailerOfTheDrawnEvent() {
         var observation =
                 round(Faction.REVISIONISTS, threeEvents(), Board.EMPTY, List.of(special(SpecialAction.REWRITE)));
-        var favorites = Set.of(outcome(EVENT_1, 0), outcome(EVENT_2, 0), outcome(EVENT_3, 0));
+        var trailers = Set.of(outcome(EVENT_1, 1), outcome(EVENT_2, 1), outcome(EVENT_3, 1));
 
         for (var seed = 0; seed < 300; seed++) {
             var target = (Target.EventOutcome) ((Candidate.PlaySpecial) choose(spread, observation, seed)).target();
 
-            assertThat(favorites).contains(target.outcomeId());
+            assertThat(trailers).contains(target.outcomeId());
         }
     }
 
     @Test
-    void greedyStillRewritesTheTopOutcome() {
+    void greedyRewritesTheStrongestEligibleTrailer() {
         var observation =
                 round(Faction.REVISIONISTS, threeEvents(), Board.EMPTY, List.of(special(SpecialAction.REWRITE)));
 
         for (var seed = 0; seed < 300; seed++) {
             var target = (Target.EventOutcome) ((Candidate.PlaySpecial) choose(greedy, observation, seed)).target();
 
-            assertThat(target.outcomeId()).isEqualTo(outcome(EVENT_1, 0));
+            assertThat(target.outcomeId()).isEqualTo(outcome(EVENT_3, 1));
         }
     }
 
@@ -165,7 +178,7 @@ class FactionSpreadPolicyTest {
         var observation =
                 round(Faction.REVISIONISTS, threeEvents(), Board.EMPTY, List.of(special(SpecialAction.REWRITE)));
         var refused =
-                new Candidate.PlaySpecial(SpecialAction.REWRITE, new Target.EventOutcome(EVENT_1, outcome(EVENT_1, 0)));
+                new Candidate.PlaySpecial(SpecialAction.REWRITE, new Target.EventOutcome(EVENT_1, outcome(EVENT_1, 1)));
 
         for (var seed = 0; seed < 300; seed++) {
             var decision = spread.decide(observation, Set.of(refused), entropy(observation, seed));

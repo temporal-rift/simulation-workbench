@@ -13,9 +13,9 @@ import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
  */
 class BundleBehaviorPinningTest {
 
-    private static final String RANDOM = "2e08a2d3bb270ef435fda701663ebdc101a5749fbcd22f48ff7ffa1efef8d36f";
-    private static final String FACTION_GREEDY = "70b55161dc954eaecea024af549e5e43aca20dbe62b3e8135f5b8a1ec6154e00";
-    private static final String FACTION_SPREAD = "00d7e57ed6612222a1333410e387b050a387cec67a8cd935a50d75a54773d00d";
+    private static final String RANDOM = "8c6b66da05b38f62fd029f0086f46cb012ecd655da1f8e205bad3d04186aa492";
+    private static final String FACTION_GREEDY = "a134c0cc6626b38c5ec56f219d119f603828e796cf7883c7341d2f69da7f1c0a";
+    private static final String FACTION_SPREAD = "866640e7fdb51eb55c9da184f675703b2401af7ea15b30604e73ae6c011d88ed";
 
     @Test
     void theCorpusKeepsItsSize() {

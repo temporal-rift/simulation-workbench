@@ -34,7 +34,7 @@ record RoundPlanPolicy(BotPolicy strategy) implements BotPolicy {
                 .filter(s -> !s.unavailable() && inWindow(s.action(), round))
                 .toList();
         var specialView = view(observation, round, List.of(), specials);
-        var exhausted = new HashSet<Candidate>();
+        var exhausted = refusedRewrites(excluded);
         while (true) {
             var decision = strategy.decide(specialView, exhausted, entropy);
             var choice = decision instanceof PolicyDecision.Chosen(var selected) ? selected : new Candidate.Pass();
@@ -79,6 +79,17 @@ record RoundPlanPolicy(BotPolicy strategy) implements BotPolicy {
         var cardChoice = strategy.decide(cardView, excludedCards(excluded, special), entropy);
         var card = cardChoice instanceof PolicyDecision.Chosen(Candidate.PlayCard value) ? value : null;
         return new Candidate.RoundPlan(card, special);
+    }
+
+    private static Set<Candidate> refusedRewrites(Set<Candidate> excluded) {
+        var refused = new HashSet<Candidate>();
+        for (var rejected : excluded) {
+            if (rejected instanceof Candidate.RoundPlan(_, Candidate.PlaySpecial ability)
+                    && ability.action() == SpecialAction.REWRITE) {
+                refused.add(ability);
+            }
+        }
+        return refused;
     }
 
     private static Set<Candidate> excludedCards(Set<Candidate> excluded, Candidate.PlaySpecial special) {

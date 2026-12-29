@@ -85,6 +85,10 @@ public final class CandidateGenerator {
         }
         var board = observation.board();
         return switch (action) {
+            case REWRITE ->
+                observation.events().stream()
+                        .filter(view -> view.eventId().equals(event))
+                        .anyMatch(view -> trailing(view, outcome));
             case FULFILLMENT ->
                 board.ownSubmissions().stream()
                         .anyMatch(own -> own.special() == SpecialAction.FORESIGHT
@@ -94,6 +98,15 @@ public final class CandidateGenerator {
                 board.chain() == null || !board.chain().confirmedEventIds().contains(event);
             default -> true;
         };
+    }
+
+    // Rewrite is evaluated against the opening. Scans and bands may describe a later state.
+    private static boolean trailing(EventView event, UUID outcome) {
+        int top = event.outcomes().stream()
+                .mapToInt(OutcomeView::printedWeight)
+                .max()
+                .orElse(0);
+        return event.outcomes().stream().anyMatch(o -> o.outcomeId().equals(outcome) && o.printedWeight() < top);
     }
 
     private static void paradox(

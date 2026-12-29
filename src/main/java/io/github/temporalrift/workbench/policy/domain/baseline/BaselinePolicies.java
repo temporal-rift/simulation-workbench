@@ -24,10 +24,10 @@ public final class BaselinePolicies {
      * paradox layer and the recipe are shared by {@code faction-greedy} and {@code faction-spread}, so a change there
      * bumps both.
      */
-    static final String RANDOM_REVISION = "2";
+    static final String RANDOM_REVISION = "3";
 
-    static final String FACTION_GREEDY_REVISION = "3";
-    static final String FACTION_SPREAD_REVISION = "3";
+    static final String FACTION_GREEDY_REVISION = "4";
+    static final String FACTION_SPREAD_REVISION = "4";
 
     public static final PolicyBundle RANDOM = bundle(
             RANDOM_ID,
