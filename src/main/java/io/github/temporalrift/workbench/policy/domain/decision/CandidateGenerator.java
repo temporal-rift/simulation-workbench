@@ -144,7 +144,8 @@ public final class CandidateGenerator {
             case PLAYER -> players.stream().<Target>map(Target.Player::new).toList();
             case PLAYER_LIST ->
                 subsets(players, count).stream()
-                        .<Target>map(Target.Players::new)
+                        .<Target>flatMap(
+                                ids -> List.<Target>of(new Target.Players(ids), new Target.Players(ids, true)).stream())
                         .toList();
         };
     }

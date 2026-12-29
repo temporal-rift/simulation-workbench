@@ -56,6 +56,7 @@ public class HttpCaseLane implements CaseLane {
     private final CommandLedger ledger;
     private final EvidenceLedger evidence;
     private final GameEventObservers observers;
+    private final ObjectiveAttribution attribution;
     private final List<GameEventObserver> opened = new CopyOnWriteArrayList<>();
     private final Clock clock;
     private final HttpGameSession.Pacing pacing;
@@ -73,6 +74,7 @@ public class HttpCaseLane implements CaseLane {
         this.ledger = services.commands();
         this.evidence = services.evidence();
         this.observers = services.observers();
+        this.attribution = services.attribution();
         this.clock = clock;
         this.pacing = pacing;
         this.tenancy = tenancy;
@@ -127,7 +129,13 @@ public class HttpCaseLane implements CaseLane {
                 ScoringApi.class, lane.gameServiceUrl(), lane.bots().getFirst().token());
         var sessionRef = new AtomicReference<HttpGameSession>();
         var raw = new HttpParticipantGateway(
-                gameId, participants, () -> sessionRef.get().isSettled(), pacing.waits(), rules);
+                gameId,
+                participants,
+                () -> sessionRef.get().isSettled(),
+                pacing.waits(),
+                rules,
+                (seat, state) ->
+                        attribution.record(context.seats().get(seat.seatIndex()).policyId(), seat.playerId(), state));
         var recorder = new StepRecorder(
                 evidence,
                 context.caseId(),

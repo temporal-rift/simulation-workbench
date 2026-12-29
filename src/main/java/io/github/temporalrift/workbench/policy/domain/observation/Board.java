@@ -27,7 +27,19 @@ public record Board(
         Scores scores,
         ObjectiveMarks objectiveMarks) {
 
-    /** Public totals pinned to the current objective rules. */
+    /** Replace private choices while preserving all public facts. */
+    public Board withSubmissions(List<OwnSubmission> submissions) {
+        return new Board(
+                declarations,
+                lastRoundSummary,
+                submissions,
+                chain,
+                openParadoxes,
+                cascadedEventIds,
+                scores,
+                objectiveMarks);
+    }
+
     public record ObjectiveMarks(int own, List<Integer> others) {
         public ObjectiveMarks {
             others = List.copyOf(others);

@@ -36,6 +36,7 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.LaneEndpoints;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.LaneRoster;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.LaneWaits;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.ObjectiveAttribution;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.ResetScheduler;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.RosterBackedLaneProvider;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.Sleeper;
@@ -65,6 +66,7 @@ public final class SimulatorLanePool extends RosterBackedLaneProvider {
             LaneEndpoints.Barrier barrier,
             Sleeper sleeper,
             LaneWaits waits,
+            ObjectiveAttribution attribution,
             BundleDigests bundle,
             BundleProvenance provenance) {}
 
@@ -107,6 +109,7 @@ public final class SimulatorLanePool extends RosterBackedLaneProvider {
             LaneEndpoints.Barrier barrier,
             Sleeper sleeper,
             LaneWaits waits,
+            ObjectiveAttribution attribution,
             ResetScheduler scheduler) {}
 
     private SimulatorLanePool(
@@ -167,6 +170,7 @@ public final class SimulatorLanePool extends RosterBackedLaneProvider {
                 with.barrier(),
                 with.sleeper(),
                 with.waits(),
+                with.attribution(),
                 deployment.bundle(),
                 provenance);
         var served = ServedBundle.counted(slotIds.stream()

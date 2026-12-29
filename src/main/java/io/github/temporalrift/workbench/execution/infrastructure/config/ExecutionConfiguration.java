@@ -88,6 +88,7 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.LaneWaits;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.MeteredLaneContexts;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.MeteredLaneResets;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.ObjectiveAttribution;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.ResetScheduler;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.RestApiClients;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.Sleeper;
@@ -210,6 +211,7 @@ public class ExecutionConfiguration {
                             barrier,
                             Sleeper.thread(),
                             waits,
+                            ObjectiveAttribution.counters(registry),
                             ResetScheduler.on(laneResetExecutor))));
         }
         return providers.size() == 1 ? providers.getFirst() : new CompositeLaneProvider(providers);

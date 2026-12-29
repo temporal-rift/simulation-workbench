@@ -31,6 +31,7 @@ import io.github.temporalrift.workbench.execution.domain.run.CaseRules;
 import io.github.temporalrift.workbench.execution.domain.run.LaneNotCleanException;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.LaneEndpoints;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.LaneWaits;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.ObjectiveAttribution;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.RestApiClients;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.Sleeper;
 import io.github.temporalrift.workbench.execution.support.InMemoryCommandLedger;
@@ -291,6 +292,7 @@ class SimulatorSlotReuseTest {
                         new LaneEndpoints.Barrier(Duration.ofMillis(1), Duration.ofSeconds(1)),
                         Sleeper.thread(),
                         new LaneWaits(new SimpleMeterRegistry()),
+                        ObjectiveAttribution.NONE,
                         scheduler));
     }
 

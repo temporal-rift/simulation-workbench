@@ -17,6 +17,7 @@ public final class CandidateCodec {
     private static final String SEPARATOR = ":";
     private static final String LIST_SEPARATOR = ",";
     private static final String NO_TARGET = "-";
+    private static final String PREVIEW = "preview";
     private static final String PLAN_PREFIX = "plan:";
     private static final int KEEP_ALL_FIELDS = -1;
 
@@ -92,13 +93,17 @@ public final class CandidateCodec {
     private static String encode(Target target) {
         return switch (target) {
             case null -> NO_TARGET;
+            case Target.Preview(var writing) ->
+                writing == null ? PREVIEW : join(PREVIEW, writing.eventId(), writing.outcomeId());
+            case Target.Reservation(var event, var index) -> join("reserve", event, index);
             case Target.Disguise(var category) -> join("disguise", category.name());
             case Target.EventOutcome(var eventId, var outcomeId) -> join("outcome", eventId, outcomeId);
             case Target.OutcomePair(var eventId, var sourceOutcomeId, var targetOutcomeId) ->
                 join("pair", eventId, sourceOutcomeId, targetOutcomeId);
             case Target.Events(var eventIds) -> "events" + SEPARATOR + ids(eventIds);
             case Target.Player(var playerId) -> join("player", playerId);
-            case Target.Players(var playerIds) -> "players" + SEPARATOR + ids(playerIds);
+            case Target.Players(var playerIds, var special) ->
+                (special ? "abilities" : "players") + SEPARATOR + ids(playerIds);
         };
     }
 
@@ -108,6 +113,12 @@ public final class CandidateCodec {
         }
         var parts = text.split(SEPARATOR, KEEP_ALL_FIELDS);
         return switch (parts[0]) {
+            case PREVIEW ->
+                new Target.Preview(
+                        parts.length == 1
+                                ? null
+                                : new Target.EventOutcome(UUID.fromString(parts[1]), UUID.fromString(parts[2])));
+            case "reserve" -> new Target.Reservation(UUID.fromString(parts[1]), Integer.parseInt(parts[2]));
             case "disguise" -> new Target.Disguise(CardCategory.valueOf(parts[1]));
             case "outcome" -> new Target.EventOutcome(UUID.fromString(parts[1]), UUID.fromString(parts[2]));
             case "pair" ->
@@ -115,6 +126,7 @@ public final class CandidateCodec {
             case "events" -> new Target.Events(uuids(parts[1]));
             case "player" -> new Target.Player(UUID.fromString(parts[1]));
             case "players" -> new Target.Players(uuids(parts[1]));
+            case "abilities" -> new Target.Players(uuids(parts[1]), true);
             default -> throw new IllegalArgumentException("Unknown target kind");
         };
     }

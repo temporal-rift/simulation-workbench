@@ -215,14 +215,16 @@ final class FactionRecipePolicy implements BotPolicy {
                 cardInstanceIds.stream()
                         .mapToLong(id ->
                                 (long) params.card(faction, cards.get(id).type())
-                                                .affinity()
-                                        * AFFINITY_SCALE)
+                                                        .affinity()
+                                                * AFFINITY_SCALE
+                                        + cards.get(id).grade().ordinal())
                         .sum();
             case Candidate.Declare(var mode, var eventId, var outcomeId) ->
                 DECLARATION_SCORE + (mode == DeclarationMode.MOMENTUM ? MOMENTUM_BONUS : 0) + reading.rank(outcomeId);
             case Candidate.PlayCard(var cardInstanceId, var target) -> {
                 var preference = params.card(faction, cards.get(cardInstanceId).type());
                 yield preference.affinity() * (long) AFFINITY_SCALE
+                        + cards.get(cardInstanceId).grade().ordinal() * 10L
                         + lean(preference.bias(), target, reading)
                         + adjustment(destination(candidate, cards), reading);
             }

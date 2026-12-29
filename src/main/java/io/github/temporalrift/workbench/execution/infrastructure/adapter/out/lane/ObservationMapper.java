@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import io.github.temporalrift.workbench.execution.domain.run.AttemptFailedException;
@@ -187,20 +188,59 @@ final class ObservationMapper {
             }
         }
         var reasons = unavailableReasons(state);
-        if (state.getMyWriting() != null) {
+        var forecast = forecast(state);
+        if (forecast != null) {
+            exhausted.remove(SpecialAction.FORESIGHT);
+            reasons.remove(SpecialAction.FORESIGHT);
+        } else if (state.getMyWriting() != null) {
             exhausted.add(SpecialAction.FORESIGHT);
         }
         var specials = new ArrayList<PlayableSpecial>();
         for (var special : state.getMySpecialActions()) {
             var action = SpecialAction.valueOf(special.name());
             if (!CardRules.isDeclarationOnly(action) && !exhausted.contains(action)) {
-                specials.add(new PlayableSpecial(action, CardRules.shape(action), reasons.get(action)));
+                specials.add(new PlayableSpecial(
+                        action,
+                        CardRules.shape(action),
+                        reasons.get(action),
+                        action == SpecialAction.FORESIGHT ? forecast : null));
             }
         }
         return specials;
     }
 
-    /** The reason the table reports each special unavailable this round; specials reported available have none. */
+    /** Only modes offered to this seat may be used. Reservation indices follow the preview order. */
+    private static PlayableSpecial.Forecast forecast(PlayerGameStateResponse state) {
+        var modes = state.getMySpecialAvailability().stream()
+                .filter(a -> a.getSpecialAction().name().equals("FORESIGHT")
+                        && Boolean.TRUE.equals(a.getIsAvailableThisRound()))
+                .filter(a -> a.getForesightModes() != null)
+                .flatMap(a -> a.getForesightModes().stream())
+                .toList();
+        if (modes.contains(ForesightMode.WRITE_AND_PREVIEW) && state.getMyWriting() == null) {
+            return new PlayableSpecial.Forecast(true, null, -1);
+        }
+        if (modes.contains(ForesightMode.PREVIEW_ONLY) && state.getMyWriting() != null) {
+            return new PlayableSpecial.Forecast(false, null, -1);
+        }
+        var preview = state.getMyForesightPreview();
+        if (preview == null || !modes.contains(ForesightMode.RESERVE)) {
+            return null;
+        }
+        int best = -1;
+        PlayableSpecial.Forecast reservation = null;
+        for (var event : preview.getRevealedEvents()) {
+            for (int i = 0; i < event.getOutcomes().size(); i++) {
+                int weight = event.getOutcomes().get(i).getInitialProbability();
+                if (weight > best) {
+                    best = weight;
+                    reservation = new PlayableSpecial.Forecast(false, event.getCatalogEventId(), i);
+                }
+            }
+        }
+        return reservation;
+    }
+
     private static Map<SpecialAction, String> unavailableReasons(PlayerGameStateResponse state) {
         var reasons = new EnumMap<SpecialAction, String>(SpecialAction.class);
         for (var availability : state.getMySpecialAvailability()) {
@@ -244,17 +284,23 @@ final class ObservationMapper {
         }
         var scanned = scannedWeights(state.getMyRevealedIntel());
         var bands = BoardMapper.bands(state);
+        var connection = state.getWeaverConnection();
+        var matches = connection == null ? Set.<UUID>of() : connection.getOpeningMatchingEventIds();
         var events = activeEvents.stream()
                 .map(event -> new EventView(
                         event.getEventId(),
                         event.getOutcomes().stream()
+                                .filter(outcome -> !Boolean.FALSE.equals(outcome.getOpeningEligible()))
                                 .map(outcome -> new OutcomeView(
                                         outcome.getOutcomeId(),
-                                        outcome.getInitialProbability(),
+                                        outcome.getOpeningWeight() == null
+                                                ? outcome.getInitialProbability()
+                                                : outcome.getOpeningWeight(),
                                         scanned.get(outcome.getOutcomeId()),
                                         bands.get(outcome.getOutcomeId())))
                                 .toList(),
-                        event.getCarryOverState() == ActiveEvent.CarryOverStateEnum.STALLED))
+                        event.getCarryOverState() == ActiveEvent.CarryOverStateEnum.STALLED,
+                        matches.contains(event.getEventId())))
                 .toList();
         var others = state.getPlayers().stream()
                 .map(PlayerInGame::getPlayerId)

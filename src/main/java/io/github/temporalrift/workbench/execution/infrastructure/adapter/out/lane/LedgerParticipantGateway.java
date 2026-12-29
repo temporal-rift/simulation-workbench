@@ -33,6 +33,7 @@ public class LedgerParticipantGateway implements ParticipantGateway {
     private final UUID caseId;
     private final UUID attemptId;
     private final Clock clock;
+    private final ConfirmedPlans confirmed = new ConfirmedPlans();
     private final Map<Integer, EntitledObservation> observed = new ConcurrentHashMap<>();
 
     public LedgerParticipantGateway(
@@ -52,7 +53,7 @@ public class LedgerParticipantGateway implements ParticipantGateway {
 
     @Override
     public EntitledObservation observe(int seatIndex) {
-        var observation = delegate.observe(seatIndex);
+        var observation = confirmed.restore(delegate.observe(seatIndex));
         observed.put(seatIndex, observation);
         return observation;
     }
@@ -67,11 +68,15 @@ public class LedgerParticipantGateway implements ParticipantGateway {
         }
         var slot = slot(seatIndex);
         var intent = ledger.begin(slot, attemptId, CandidateCodec.encode(candidate), clock.instant());
-        return switch (intent) {
+        var result = switch (intent) {
             case CommandIntent.AlreadyAccepted _ -> new SubmissionOutcome.Accepted();
             case CommandIntent.InDoubt _ -> new SubmissionOutcome.Unacknowledged();
             case CommandIntent.Send _ -> send(slot, seatIndex, candidate);
         };
+        if (result instanceof SubmissionOutcome.Accepted) {
+            confirmed.remember(observed.get(seatIndex), candidate);
+        }
+        return result;
     }
 
     @Override
@@ -87,6 +92,7 @@ public class LedgerParticipantGateway implements ParticipantGateway {
                 // Terminal readiness has no decision slot, but its step is resolved all the same.
                 if (!(acceptedCandidate instanceof Candidate.ConfirmReady)) {
                     ledger.resolve(slot, new SlotResolution.Recovered(), clock.instant());
+                    confirmed.remember(observation, acceptedCandidate);
                 }
                 recorder.resolved(seatIndex, slot.window(), StepOutcome.ACCEPTED);
             }

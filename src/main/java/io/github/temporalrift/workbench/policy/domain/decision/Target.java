@@ -24,7 +24,15 @@ public sealed interface Target {
 
     record Player(UUID playerId) implements Target {}
 
-    record Players(List<UUID> playerIds) implements Target {
+    record Preview(EventOutcome writing) implements Target {}
+
+    record Reservation(UUID catalogEventId, int outcomeIndex) implements Target {}
+
+    record Players(List<UUID> playerIds, boolean special) implements Target {
+        public Players(List<UUID> playerIds) {
+            this(playerIds, false);
+        }
+
         public Players {
             playerIds = List.copyOf(playerIds);
         }

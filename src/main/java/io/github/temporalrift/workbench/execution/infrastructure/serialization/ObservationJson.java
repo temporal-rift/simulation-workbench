@@ -119,6 +119,9 @@ public final class ObservationJson {
         @JsonInclude(JsonInclude.Include.NON_NULL)
         String unavailableReason();
 
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        PlayableSpecial.Forecast forecast();
+
         /** Derived from {@code unavailableReason}; never written. */
         @JsonIgnore
         boolean unavailable();
@@ -128,6 +131,9 @@ public final class ObservationJson {
     private interface StalledWhenTrue {
         @JsonInclude(JsonInclude.Include.NON_DEFAULT)
         boolean stalled();
+
+        @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+        boolean openingMatch();
     }
 
     /** A board without cascaded events or scores keeps the text it had before they existed. */

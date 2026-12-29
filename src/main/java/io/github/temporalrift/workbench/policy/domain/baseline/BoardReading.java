@@ -16,6 +16,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.EntitledObserv
 import io.github.temporalrift.workbench.policy.domain.observation.EventView;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.shared.game.Faction;
+import io.github.temporalrift.workbench.shared.game.SpecialAction;
 import io.github.temporalrift.workbench.shared.window.WindowKind;
 
 /**
@@ -147,19 +148,25 @@ final class BoardReading {
                 .toList();
         for (var own : actions) {
             var special = own.special();
+            if (special == SpecialAction.TAPESTRY) {
+                tapestryArmed = true;
+            }
+            if (special == SpecialAction.FULFILLMENT) {
+                fulfilledEvents.add(own.eventId());
+            }
             if (special == null || own.outcomeId() == null) {
                 continue;
             }
             switch (special) {
                 case FORESIGHT -> write(own);
-                case FULFILLMENT -> fulfilledEvents.add(own.eventId());
+
                 case REWRITE -> rewriteOutcome = Objects.requireNonNullElse(rewriteOutcome, own.outcomeId());
                 case THREAD -> {
                     threaded = true;
                     threadOutcome = own.outcomeId();
                 }
                 case REWEAVE -> threadOutcome = own.outcomeId();
-                case TAPESTRY -> tapestryArmed = true;
+
                 default -> {
                     // No other special makes a commitment.
                 }
