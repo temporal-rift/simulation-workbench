@@ -13,8 +13,8 @@ import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
  */
 class BundleBehaviorPinningTest {
 
-    private static final String RANDOM = "49c2f2d078b0c017eaa7c074d5f347243f7715bc59ac88b39e18a315f88985cd";
-    private static final String FACTION_GREEDY = "47b7c6c265d38ffcd37502d7b7f68e825240534ce96d1a5f8bd66783c5c22a19";
+    private static final String RANDOM = "2e08a2d3bb270ef435fda701663ebdc101a5749fbcd22f48ff7ffa1efef8d36f";
+    private static final String FACTION_GREEDY = "70b55161dc954eaecea024af549e5e43aca20dbe62b3e8135f5b8a1ec6154e00";
     private static final String FACTION_SPREAD = "00d7e57ed6612222a1333410e387b050a387cec67a8cd935a50d75a54773d00d";
 
     @Test

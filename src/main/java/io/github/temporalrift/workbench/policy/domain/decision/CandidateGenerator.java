@@ -14,6 +14,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.EntitledObserv
 import io.github.temporalrift.workbench.policy.domain.observation.EventView;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
+import io.github.temporalrift.workbench.shared.game.SpecialAction;
 
 /**
  * Enumerates every candidate of an observation's window in one canonical total order (rank, then
@@ -71,9 +72,28 @@ public final class CandidateGenerator {
         }
         for (var special : window.specials()) {
             for (var target : targets(special.shape(), 1, observation)) {
-                out.add(new Candidate.PlaySpecial(special.action(), target));
+                if (eligibleTarget(observation, special.action(), target)) {
+                    out.add(new Candidate.PlaySpecial(special.action(), target));
+                }
             }
         }
+    }
+
+    private static boolean eligibleTarget(EntitledObservation observation, SpecialAction action, Target target) {
+        if (!(target instanceof Target.EventOutcome(var event, var outcome))) {
+            return true;
+        }
+        var board = observation.board();
+        return switch (action) {
+            case FULFILLMENT ->
+                board.ownSubmissions().stream()
+                        .anyMatch(own -> own.special() == SpecialAction.FORESIGHT
+                                && event.equals(own.eventId())
+                                && outcome.equals(own.outcomeId()));
+            case THREAD, REWEAVE ->
+                board.chain() == null || !board.chain().confirmedEventIds().contains(event);
+            default -> true;
+        };
     }
 
     private static void paradox(

@@ -17,9 +17,11 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ActorRoundPlanDeclaration;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.CardGrade;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.CardType;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ChainState;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.EligibleResolutionCard;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.EventOutcome;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ForesightMode;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.OutcomeTarget;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.Phase;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PhaseContext;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerGameStateResponse;
@@ -30,7 +32,9 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SpecialActionUnavailableReason;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SpecialBudget;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmissionWindow;
+import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
 import io.github.temporalrift.workbench.policy.domain.decision.CandidateGenerator;
+import io.github.temporalrift.workbench.policy.domain.decision.Target;
 import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
@@ -40,6 +44,38 @@ import io.github.temporalrift.workbench.shared.window.WindowKind;
 import io.github.temporalrift.workbench.shared.window.WindowRef;
 
 class ObservationMapperTest {
+
+    @Test
+    void weavingCannotReuseAConfirmedEvent() {
+        var state = ProjectionStates.actionRound(1, 2, List.of());
+        state.setMySpecialActions(List.of(SpecialAction.THREAD, SpecialAction.REWEAVE));
+        var chain = new ChainState(ChainState.StatusEnum.ACTIVE, 1);
+        chain.setConfirmedEventIds(Set.of(ProjectionStates.EVENT));
+        state.setChain(chain);
+        var observed = ObservationMapper.owed(SEAT, ProjectionStates.ME, state)
+                .orElseThrow()
+                .observation();
+        assertThat(CandidateGenerator.generate(observed)).containsExactly(new Candidate.Pass());
+    }
+
+    @Test
+    void fulfillmentCanOnlyRankTheActorsActiveWriting() {
+        var state = ProjectionStates.actionRound(1, 2, List.of());
+        state.setMySpecialActions(List.of(SpecialAction.FULFILLMENT));
+        var noWriting = ObservationMapper.owed(SEAT, ProjectionStates.ME, state)
+                .orElseThrow()
+                .observation();
+        assertThat(CandidateGenerator.generate(noWriting)).containsExactly(new Candidate.Pass());
+        state.setMyWriting(new OutcomeTarget(ProjectionStates.EVENT, ProjectionStates.OUTCOME_HIGH));
+        var written = ObservationMapper.owed(SEAT, ProjectionStates.ME, state)
+                .orElseThrow()
+                .observation();
+        assertThat(CandidateGenerator.generate(written))
+                .filteredOn(Candidate.PlaySpecial.class::isInstance)
+                .singleElement()
+                .satisfies(choice -> assertThat(((Candidate.PlaySpecial) choice).target())
+                        .isEqualTo(new Target.EventOutcome(ProjectionStates.EVENT, ProjectionStates.OUTCOME_HIGH)));
+    }
 
     private static final int SEAT = 1;
 
