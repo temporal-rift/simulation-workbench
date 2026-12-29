@@ -84,7 +84,8 @@ record RoundPlanPolicy(BotPolicy strategy) implements BotPolicy {
     private static Set<Candidate> refusedRewrites(Set<Candidate> excluded) {
         var refused = new HashSet<Candidate>();
         for (var rejected : excluded) {
-            if (rejected instanceof Candidate.RoundPlan(_, Candidate.PlaySpecial ability)
+            if (rejected instanceof Candidate.RoundPlan(_, var ability)
+                    && ability != null
                     && ability.action() == SpecialAction.REWRITE) {
                 refused.add(ability);
             }
