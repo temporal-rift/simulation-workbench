@@ -1,0 +1,111 @@
+package io.github.temporalrift.workbench.policy.domain.baseline;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+
+import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
+import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
+import io.github.temporalrift.workbench.policy.domain.decision.Candidate.PlayCard;
+import io.github.temporalrift.workbench.policy.domain.decision.Candidate.PlaySpecial;
+import io.github.temporalrift.workbench.policy.domain.decision.Candidate.RoundPlan;
+import io.github.temporalrift.workbench.policy.domain.decision.CandidateGenerator;
+import io.github.temporalrift.workbench.policy.domain.decision.PolicyDecision;
+import io.github.temporalrift.workbench.policy.domain.decision.PolicyEntropy;
+import io.github.temporalrift.workbench.policy.domain.decision.Target;
+import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow.ActionRound;
+import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow.Declaration;
+import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
+import io.github.temporalrift.workbench.shared.game.SpecialAction;
+
+/** Compares the value of the complete plan, keeping the generator's stable order on equal utility. */
+final class JointUtilityPolicy implements BotPolicy {
+    private final BotPolicy otherWindows = new FactionGreedyPolicy();
+
+    @Override
+    public boolean supportsRoundPlans() {
+        return true;
+    }
+
+    @Override
+    public PolicyDecision decide(EntitledObservation view, Set<Candidate> excluded, PolicyEntropy entropy) {
+        if (view.window() instanceof Declaration) {
+            var utility = new PlanUtility(view);
+            return CandidateGenerator.generate(view).stream()
+                    .filter(c -> !excluded.contains(c))
+                    .max(Comparator.comparingInt(c -> c instanceof Candidate.Declare d ? utility.campaign(d) : 0))
+                    .<PolicyDecision>map(PolicyDecision.Chosen::new)
+                    .orElseGet(PolicyDecision.Exhausted::new);
+        }
+        if (!(view.window() instanceof ActionRound round)) {
+            return otherWindows.decide(view, excluded, entropy);
+        }
+        var utility = new PlanUtility(view);
+        var candidates = CandidateGenerator.generate(view);
+        var cards = new ArrayList<PlayCard>();
+        cards.add(null);
+        for (var candidate : candidates) {
+            if (candidate instanceof PlayCard card && utility.available(card, round)) {
+                cards.add(card);
+            }
+        }
+        var best = new BestPlan(excluded);
+        best.consider(cards, null, utility);
+        for (var candidate : candidates) {
+            if (candidate instanceof PlaySpecial special && offered(round, special) && utility.available(special)) {
+                best.consider(cards, special, utility);
+            }
+        }
+        for (var offer : round.specials()) {
+            if (offer.action() == SpecialAction.FORESIGHT
+                    && !offer.unavailable()
+                    && RoundPlanPolicy.inWindow(offer.action(), round)
+                    && offer.forecast() != null
+                    && !offer.forecast().preview()) {
+                var forecast = offer.forecast();
+                Target target = forecast.catalogEventId() == null
+                        ? new Target.Preview(null)
+                        : new Target.Reservation(forecast.catalogEventId(), forecast.outcomeIndex());
+                best.consider(cards, new PlaySpecial(offer.action(), target), utility);
+            }
+        }
+        return best.plan == null ? new PolicyDecision.Exhausted() : new PolicyDecision.Chosen(best.plan);
+    }
+
+    private static boolean offered(ActionRound round, PlaySpecial special) {
+        return RoundPlanPolicy.inWindow(special.action(), round)
+                && round.specials().stream()
+                        .anyMatch(s -> s.action() == special.action()
+                                && !s.unavailable()
+                                && (s.forecast() == null || s.forecast().preview()));
+    }
+
+    private static final class BestPlan {
+        private final Set<Candidate> excluded;
+        private RoundPlan plan;
+        private int score = Integer.MIN_VALUE;
+
+        BestPlan(Set<Candidate> excluded) {
+            this.excluded = excluded;
+        }
+
+        void consider(List<PlayCard> cards, PlaySpecial special, PlanUtility utility) {
+            var submitted = utility.submitted(special);
+            int base = utility.ability(special);
+            for (var card : cards) {
+                if (!utility.compatible(card, special)) {
+                    continue;
+                }
+                int value = base + utility.support(card, special);
+                if (value > score) {
+                    var pair = new RoundPlan(card, submitted);
+                    if (!excluded.contains(pair)) {
+                        score = value;
+                        plan = pair;
+                    }
+                }
+            }
+        }
+    }
+}

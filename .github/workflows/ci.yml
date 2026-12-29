@@ -18,7 +18,9 @@ jobs:
           persist-credentials: false
 
       - name: Verify play-style data
-        run: python3 -m unittest discover -s scripts -p test_play_style_study.py
+        run: |
+          python3 -m unittest discover -s scripts -p test_play_style_study.py
+          python3 -m unittest discover -s scripts -p test_balanced_opponents.py
 
       - uses: ./.github/actions/setup-maven
 

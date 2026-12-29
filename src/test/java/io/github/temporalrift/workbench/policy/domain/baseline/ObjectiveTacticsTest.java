@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import io.github.temporalrift.workbench.policy.PolicyFixtures;
 import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
@@ -29,6 +31,39 @@ import io.github.temporalrift.workbench.shared.game.Faction;
 import io.github.temporalrift.workbench.shared.game.SpecialAction;
 
 class ObjectiveTacticsTest {
+    static List<PolicyBundle> policies() {
+        return List.of(BaselinePolicies.FACTION_GREEDY, BaselinePolicies.FACTION_UTILITY);
+    }
+
+    @Test
+    void utilityChoosesTheCloserReversalAndReplansAfterARefusal() {
+        var close = new EventView(
+                PolicyFixtures.EVENT_B,
+                List.of(
+                        new OutcomeView(PolicyFixtures.id(110), 43, null),
+                        new OutcomeView(PolicyFixtures.id(111), 32, null),
+                        new OutcomeView(PolicyFixtures.id(112), 25, null)));
+        var round = new DecisionWindow.ActionRound(
+                1,
+                1,
+                List.of(new HandCard(SWING.card(), true)),
+                List.of(SWING),
+                PolicyFixtures.specialsOf(Faction.REVISIONISTS));
+        var view = new EntitledObservation(
+                0, Faction.REVISIONISTS, List.of(EVENT, close), PolicyFixtures.players(), round, Board.EMPTY);
+        var policy = BaselinePolicies.FACTION_UTILITY.policy();
+        var entropy = PolicyEntropy.derive(7, 0, round.ref(), 0);
+        var first = (Candidate.RoundPlan) ((PolicyDecision.Chosen) policy.decide(view, Set.of(), entropy)).candidate();
+        assertThat(first.special().target())
+                .isEqualTo(new Target.EventOutcome(close.eventId(), PolicyFixtures.id(111)));
+        assertThat(first.card().target())
+                .isEqualTo(new Target.OutcomePair(close.eventId(), PolicyFixtures.id(110), PolicyFixtures.id(111)));
+        assertThat(policy.decide(view, Set.of(first), entropy))
+                .isInstanceOfSatisfying(
+                        PolicyDecision.Chosen.class,
+                        next -> assertThat(next.candidate()).isNotEqualTo(first));
+    }
+
     private static final EventView EVENT = new EventView(
             PolicyFixtures.EVENT_A,
             List.of(
@@ -38,52 +73,60 @@ class ObjectiveTacticsTest {
     private static final PlayableCard SWING =
             new PlayableCard(PolicyFixtures.card(1, CardType.SWING), TargetShape.OUTCOME_PAIR, 1);
 
-    @Test
-    void reversalTakesWeightFromTheOpeningLeader() {
-        var choice = choose(Faction.REVISIONISTS, 1, Board.EMPTY, List.of(EVENT));
+    @ParameterizedTest
+    @MethodSource("policies")
+    void reversalTakesWeightFromTheOpeningLeader(PolicyBundle policy) {
+        var choice = choose(policy, Faction.REVISIONISTS, 1, Board.EMPTY, List.of(EVENT));
         assertThat(choice.special().target()).isEqualTo(new Target.EventOutcome(EVENT.eventId(), PolicyFixtures.id(2)));
         assertThat(choice.card().target())
                 .isEqualTo(new Target.OutcomePair(EVENT.eventId(), PolicyFixtures.A_HIGH, PolicyFixtures.id(2)));
     }
 
-    @Test
-    void prophetBacksTheWriting() {
-        var choice = choose(Faction.PROPHETS, 1, Board.EMPTY, List.of(EVENT));
+    @ParameterizedTest
+    @MethodSource("policies")
+    void prophetBacksTheWriting(PolicyBundle policy) {
+        var choice = choose(policy, Faction.PROPHETS, 1, Board.EMPTY, List.of(EVENT));
         assertThat(choice.special().action()).isEqualTo(SpecialAction.FORESIGHT);
         assertThat(((Target.OutcomePair) choice.card().target()).targetOutcomeId())
                 .isEqualTo(PolicyFixtures.A_HIGH);
     }
 
-    @Test
-    void activistBacksOwnDeclarationEvenWhenBehind() {
+    @ParameterizedTest
+    @MethodSource("policies")
+    void activistBacksOwnDeclarationEvenWhenBehind(PolicyBundle policy) {
         var declaration = new Board.PublicDeclaration(
                 PolicyFixtures.id(91), DeclarationMode.RALLY, EVENT.eventId(), PolicyFixtures.A_LOW);
         var board = new Board(List.of(declaration), null, List.of(), null, List.of());
-        var choice = choose(Faction.ACTIVISTS, 1, board, List.of(EVENT));
+        var choice = choose(policy, Faction.ACTIVISTS, 1, board, List.of(EVENT));
         assertThat(((Target.OutcomePair) choice.card().target()).targetOutcomeId())
                 .isEqualTo(PolicyFixtures.A_LOW);
     }
 
-    @Test
-    void eraserRemovesSoleLeaderInSecondRound() {
-        var choice = choose(Faction.ERASERS, 2, Board.EMPTY, List.of(EVENT));
+    @ParameterizedTest
+    @MethodSource("policies")
+    void eraserRemovesSoleLeaderInSecondRound(PolicyBundle policy) {
+        var choice = choose(policy, Faction.ERASERS, 2, Board.EMPTY, List.of(EVENT));
         assertThat(choice.special())
                 .isEqualTo(new Candidate.PlaySpecial(
                         SpecialAction.ANNIHILATE, new Target.EventOutcome(EVENT.eventId(), PolicyFixtures.A_HIGH)));
     }
 
-    @Test
-    void weaverMovesToAMatchBeforeBandsAndGuardsAnEstablishedLink() {
+    @ParameterizedTest
+    @MethodSource("policies")
+    void weaverMovesToAMatchBeforeBandsAndGuardsAnEstablishedLink(PolicyBundle bundle) {
         var match = new EventView(
                 PolicyFixtures.EVENT_B, PolicyFixtures.events().get(1).outcomes(), false, true);
         var events = List.of(EVENT, match);
-        var choice = choose(Faction.WEAVERS, 1, Board.EMPTY, events);
+        var choice = choose(bundle, Faction.WEAVERS, 1, Board.EMPTY, events);
         assertThat(((Target.EventOutcome) choice.special().target()).eventId()).isEqualTo(match.eventId());
         var pending = new Board.PendingLink(EVENT.eventId(), PolicyFixtures.A_HIGH);
         var chain = new Board.ChainView(Board.ChainStatus.ACTIVE, 2, pending);
         var board = new Board(List.of(), null, List.of(), chain, List.of());
-        assertThat(choose(Faction.WEAVERS, 2, board, events).special().action()).isEqualTo(SpecialAction.REWEAVE);
-        assertThat(choose(Faction.WEAVERS, 2, board, List.of(EVENT)).special().action())
+        assertThat(choose(bundle, Faction.WEAVERS, 2, board, events).special().action())
+                .isEqualTo(SpecialAction.REWEAVE);
+        assertThat(choose(bundle, Faction.WEAVERS, 2, board, List.of(EVENT))
+                        .special()
+                        .action())
                 .isEqualTo(SpecialAction.TAPESTRY);
     }
 
@@ -109,6 +152,11 @@ class ObjectiveTacticsTest {
     }
 
     private static Candidate.RoundPlan choose(Faction faction, int number, Board board, List<EventView> events) {
+        return choose(BaselinePolicies.FACTION_GREEDY, faction, number, board, events);
+    }
+
+    private static Candidate.RoundPlan choose(
+            PolicyBundle policy, Faction faction, int number, Board board, List<EventView> events) {
         var round = new DecisionWindow.ActionRound(
                 1,
                 number,
@@ -116,9 +164,7 @@ class ObjectiveTacticsTest {
                 List.of(SWING),
                 PolicyFixtures.specialsOf(faction));
         var view = new EntitledObservation(0, faction, events, PolicyFixtures.players(), round, board);
-        var decision = BaselinePolicies.FACTION_GREEDY
-                .policy()
-                .decide(view, Set.of(), PolicyEntropy.derive(7, 0, round.ref(), 0));
+        var decision = policy.policy().decide(view, Set.of(), PolicyEntropy.derive(7, 0, round.ref(), 0));
         return (Candidate.RoundPlan) ((PolicyDecision.Chosen) decision).candidate();
     }
 }
