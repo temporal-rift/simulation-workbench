@@ -28,6 +28,7 @@ public final class BaselinePolicies {
 
     static final String FACTION_GREEDY_REVISION = "5";
     static final String FACTION_SPREAD_REVISION = "5";
+    static final String FACTION_UTILITY_REVISION = "1";
 
     public static final PolicyBundle RANDOM = bundle(
             RANDOM_ID,
@@ -53,7 +54,7 @@ public final class BaselinePolicies {
     public static final String FACTION_UTILITY_ID = "faction-utility";
     public static final PolicyBundle FACTION_UTILITY = bundle(
             FACTION_UTILITY_ID,
-            "1",
+            FACTION_UTILITY_REVISION,
             "Ranks complete plans using visible threats, commitments and available card support.",
             new JointUtilityPolicy());
 

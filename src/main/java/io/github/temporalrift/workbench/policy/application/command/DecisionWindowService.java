@@ -67,6 +67,7 @@ public class DecisionWindowService implements PlayDecisionWindowUseCase {
         while (decision instanceof PolicyDecision.Chosen(var candidate)) {
             switch (submitConfirmed(seat.seatIndex(), candidate)) {
                 case Confirmation.Accepted(var accepted, var recovered) -> {
+                    // Only empty action rounds lose both slots. Declines and paradox passes have different costs.
                     if (accepted instanceof Candidate.RoundPlan plan && plan.isFallback()) {
                         timings.passed(seat.policyId(), initial.faction(), forced);
                     }

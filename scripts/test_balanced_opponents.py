@@ -10,7 +10,7 @@ class BalancedOpponentsTest(unittest.TestCase):
         self.template = dict(seatRotationMode="CYCLIC", playerCounts=[3, 4, 5],
                              policies=[dict(id=p, version="1", artifactDigest=p) for p in "abc"],
                              seeds=list(map(str, range(12))),
-                             factionSets=[group for n in (3, 4, 5)
+                             factionSets=[list(group) for n in (3, 4, 5)
                                           for group in combinations("AEPRW", n)])
 
     def test_all_ordered_pairs_for_every_lineup(self):
@@ -41,3 +41,13 @@ class BalancedOpponentsTest(unittest.TestCase):
                 balanced_manifests(dict(self.template, seeds=seeds))
         with self.assertRaises(ValueError):
             balanced_manifests(dict(self.template, policies=self.template["policies"][:2]))
+        with self.assertRaisesRegex(ValueError, "faction set size"):
+            balanced_manifests(dict(self.template, playerCounts=[4, 5]))
+
+    def test_seed_boundaries_match_the_manifest_contract(self):
+        for invalid in ("012", "18446744073709551616", "-1", "1\n", "９", 12):
+            with self.subTest(seed=invalid), self.assertRaisesRegex(ValueError, "uint64"):
+                balanced_manifests(dict(self.template, seeds=["0", "1", "2", "3", "4", invalid]))
+        seeds = ["0", "1", "2", "3", "4", "18446744073709551615"]
+        blocks = balanced_manifests(dict(self.template, seeds=seeds))
+        self.assertEqual([block["seeds"][0] for block in blocks], seeds)
