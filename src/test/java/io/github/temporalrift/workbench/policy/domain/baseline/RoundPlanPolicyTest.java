@@ -30,6 +30,38 @@ class RoundPlanPolicyTest {
                     .orElseGet(PolicyDecision.Exhausted::new));
 
     @Test
+    void retriesARefusedCardWithAnEmptySpecialSlot() {
+        var card = new PlayableCard(PolicyFixtures.card(1, CardType.PUSH), TargetShape.EVENT_OUTCOME, 1);
+        var round = new DecisionWindow.ActionRound(
+                1, 1, List.of(new HandCard(card.card(), true)), List.of(card), List.of());
+        var view = PolicyFixtures.observation(Faction.REVISIONISTS, round);
+        var entropy = PolicyEntropy.derive(7, view.seatIndex(), round.ref(), 0);
+        var first = (PolicyDecision.Chosen) policy.decide(view, Set.of(), entropy);
+        var plan = (Candidate.RoundPlan) first.candidate();
+        assertThat(plan.card()).isNotNull();
+        assertThat(plan.special()).isNull();
+        var retry = (PolicyDecision.Chosen) policy.decide(view, Set.of(plan), entropy);
+        assertThat(retry.candidate()).isNotEqualTo(plan);
+    }
+
+    @Test
+    void aRefusedRewriteIsNotRetriedWithAnotherCard() {
+        var ability = new PlayableSpecial(SpecialAction.REWRITE, TargetShape.EVENT_OUTCOME);
+        var card = new PlayableCard(PolicyFixtures.card(1, CardType.PUSH), TargetShape.EVENT_OUTCOME, 1);
+        var round = new DecisionWindow.ActionRound(
+                1, 1, List.of(new HandCard(card.card(), true)), List.of(card), List.of(ability));
+        var view = PolicyFixtures.observation(Faction.REVISIONISTS, round);
+        var entropy = PolicyEntropy.derive(7, view.seatIndex(), round.ref(), 0);
+        var first = (PolicyDecision.Chosen) policy.decide(view, Set.of(), entropy);
+        var plan = (Candidate.RoundPlan) first.candidate();
+        assertThat(plan.special()).isNotNull();
+        var next = (PolicyDecision.Chosen) policy.decide(view, Set.of(plan), entropy);
+        var retry = (Candidate.RoundPlan) next.candidate();
+        assertThat(retry.card()).isEqualTo(plan.card()).isNotNull();
+        assertThat(retry.special()).isNotNull().isNotEqualTo(plan.special());
+    }
+
+    @Test
     void rejectedSpecialOnlyPlanCanChooseAnotherTarget() {
         var ability = new PlayableSpecial(SpecialAction.THREAD, TargetShape.EVENT_OUTCOME);
         var round = new DecisionWindow.ActionRound(1, 1, List.of(), List.of(), List.of(ability));
