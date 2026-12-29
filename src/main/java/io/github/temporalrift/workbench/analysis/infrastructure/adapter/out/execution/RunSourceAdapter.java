@@ -339,10 +339,15 @@ public class RunSourceAdapter implements RunSource {
     private static List<GameRecord.SpecialSubmission> submissions(List<StepRecord> steps) {
         return steps.stream()
                 .filter(step -> step.outcome() == StepOutcome.ACCEPTED || step.outcome() == StepOutcome.REJECTED)
-                .flatMap(step -> step.decision() instanceof Candidate.PlaySpecial special
-                        ? Stream.of(new GameRecord.SpecialSubmission(
-                                step.seatIndex(), special.action(), step.outcome() == StepOutcome.REJECTED))
-                        : Stream.empty())
+                .flatMap(step -> {
+                    var decision =
+                            step.decision() instanceof Candidate.RoundPlan plan ? plan.special() : step.decision();
+                    if (decision instanceof Candidate.PlaySpecial special) {
+                        return Stream.of(new GameRecord.SpecialSubmission(
+                                step.seatIndex(), special.action(), step.outcome() == StepOutcome.REJECTED));
+                    }
+                    return Stream.empty();
+                })
                 .toList();
     }
 

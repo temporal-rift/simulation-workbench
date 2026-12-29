@@ -1,5 +1,6 @@
 package io.github.temporalrift.workbench.execution.application.command;
 
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -20,10 +21,25 @@ import io.github.temporalrift.workbench.execution.domain.run.CaseRules;
 import io.github.temporalrift.workbench.execution.domain.run.LogicalCase;
 import io.github.temporalrift.workbench.execution.domain.run.SeatPlan;
 import io.github.temporalrift.workbench.policy.application.port.in.PlayDecisionWindowUseCase.SeatPolicy;
+import io.github.temporalrift.workbench.policy.domain.baseline.BaselinePolicies;
+import io.github.temporalrift.workbench.policy.domain.baseline.FactionSearchBundle;
 import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
 import io.github.temporalrift.workbench.shared.game.Faction;
 
 class CaseAdmissionTest {
+    @Test
+    void admitsCurrentBundlesBeforeOpeningTheLane() {
+        var rules = new CaseRules(new TreeMap<>(), "a".repeat(64));
+        for (var bundle : List.of(
+                BaselinePolicies.RANDOM,
+                BaselinePolicies.FACTION_GREEDY,
+                BaselinePolicies.FACTION_SPREAD,
+                FactionSearchBundle.defaults())) {
+            var seats = List.of(new SeatPolicy(0, bundle.id(), bundle.policy(), 1));
+            assertThatNoException().isThrownBy(() -> CaseDriver.requirePlayable(rules, seats));
+        }
+    }
+
     @Test
     void incompatibleReplayPreservesInterruptedEvidenceAndNeverOpensTheLane() {
         var evidence = mock(EvidenceLedger.class);

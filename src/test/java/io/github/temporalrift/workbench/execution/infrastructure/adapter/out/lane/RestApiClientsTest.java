@@ -36,7 +36,10 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.ProjectionApi;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.session.SessionApi;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.session.model.CreateLobbyRequest;
+import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
 import io.github.temporalrift.workbench.policy.domain.decision.SubmissionOutcome;
+import io.github.temporalrift.workbench.policy.domain.decision.Target;
+import io.github.temporalrift.workbench.shared.game.SpecialAction;
 
 /**
  * Exercises the generated clients over real HTTP against hand-written contract JSON, so wire shapes,
@@ -59,6 +62,22 @@ class RestApiClientsTest {
     private final RestApiClients impatient = new RestApiClients(Duration.ofSeconds(2), Duration.ofMillis(300));
 
     private record Recorded(String method, String path, String authorization, String body) {}
+
+    @Test
+    void roundRequestOmitsUnusedTargetListsOnTheWire() {
+        var plan = new Candidate.RoundPlan(
+                new Candidate.PlayCard(UUID.randomUUID(), new Target.Player(PLAYER)),
+                new Candidate.PlaySpecial(SpecialAction.TAPESTRY, null));
+        var request = RoundPlanRequestMapper.request(GAME, UUID.randomUUID(), 1, 1, plan);
+        responseBody = """
+                {"planId":"%s","status":"LOCKED"}
+                """.formatted(request.getPlanId());
+        var action = clients.create(ActionApi.class, baseUrl, "bot-token");
+        action.submitRoundPlan(GAME, 1, 1, request);
+        assertThat(last.get().body())
+                .contains("targetPlayerId", "TAPESTRY")
+                .doesNotContain("targetEventIds", "nullifyTargets");
+    }
 
     @BeforeEach
     void startServer() throws IOException {

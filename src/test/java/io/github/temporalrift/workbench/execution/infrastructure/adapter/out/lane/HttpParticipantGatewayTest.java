@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -32,6 +33,8 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.ActionType;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.HandSelectionRequest;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.ParadoxResolutionCardRequest;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.SubmitRoundPlanRequest;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.SubmitRoundPlanResponse;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.ProjectionApi;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ActivistDeclarationMode;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.CardGrade;
@@ -46,6 +49,7 @@ import io.github.temporalrift.workbench.policy.domain.decision.SubmissionOutcome
 import io.github.temporalrift.workbench.policy.domain.decision.Target;
 import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow;
 import io.github.temporalrift.workbench.policy.domain.observation.DeclarationMode;
+import io.github.temporalrift.workbench.shared.game.SpecialAction;
 
 class HttpParticipantGatewayTest {
 
@@ -149,6 +153,58 @@ class HttpParticipantGatewayTest {
         var request = ArgumentCaptor.forClass(HandSelectionRequest.class);
         verify(action).selectHand(eq(ProjectionStates.GAME), eq(2), request.capture());
         assertThat(request.getValue().getKeptCardInstanceIds()).containsExactlyInAnyOrderElementsOf(kept);
+    }
+
+    @Test
+    void bothSlotsShareOneStableRequestAndOnlyItsPrivateReceiptRecoversTheChoice() {
+        var state = ProjectionStates.actionRound(2, 1, List.of());
+        state(state);
+        gateway.observe(1);
+        var otherEvent = UUID.randomUUID();
+        var plan = new Candidate.RoundPlan(
+                new Candidate.PlayCard(UUID.randomUUID(), new Target.EventOutcome(EVENT, HIGH)),
+                new Candidate.PlaySpecial(
+                        SpecialAction.REWEAVE, new Target.EventOutcome(otherEvent, UUID.randomUUID())));
+        when(action.submitRoundPlan(any(), any(), any(), any())).thenThrow(new ResourceAccessException("lost"));
+
+        assertThat(gateway.submit(1, plan)).isInstanceOf(SubmissionOutcome.Unacknowledged.class);
+        assertThat(gateway.reconcile(1)).isInstanceOf(Reconciliation.NotAccepted.class);
+        assertThat(gateway.submit(1, plan)).isInstanceOf(SubmissionOutcome.Unacknowledged.class);
+        var sent = ArgumentCaptor.forClass(SubmitRoundPlanRequest.class);
+        verify(action, times(2)).submitRoundPlan(eq(ProjectionStates.GAME), eq(2), eq(1), sent.capture());
+        var request = sent.getValue();
+        assertThat(sent.getAllValues()).containsOnly(request);
+        assertThat(request.getCard().getTargetEventId()).isEqualTo(EVENT);
+        assertThat(request.getSpecial().getTargetEventId()).isEqualTo(otherEvent);
+        state.setReadyPlayerIds(Set.of(ProjectionStates.ME));
+        assertThat(gateway.reconcile(1)).isInstanceOf(Reconciliation.Pending.class);
+        state.getMyRoundPlan().setPlanId(UUID.randomUUID());
+        assertThat(gateway.reconcile(1)).isInstanceOf(Reconciliation.Pending.class);
+        state.getMyRoundPlan().setPlanId(request.getPlanId());
+        state.setRoundNumber(2);
+        assertThat(gateway.reconcile(1)).isInstanceOf(Reconciliation.Pending.class);
+        state.setRoundNumber(1);
+        assertThat(gateway.reconcile(1)).isEqualTo(new Reconciliation.Accepted(plan));
+    }
+
+    @Test
+    void anEmptyRoundStillRequiresAMatchingLockedReceipt() {
+        state(ProjectionStates.actionRound(1, 3, List.of()));
+        gateway.observe(1);
+        var plan = new Candidate.RoundPlan(null, null);
+        when(action.submitRoundPlan(any(), any(), any(), any())).thenAnswer(call -> {
+            SubmitRoundPlanRequest request = call.getArgument(3);
+            assertThat(request.getCard()).isNull();
+            assertThat(request.getSpecial()).isNull();
+            return ResponseEntity.ok(
+                    new SubmitRoundPlanResponse(request.getPlanId(), SubmitRoundPlanResponse.StatusEnum.LOCKED));
+        });
+        assertThat(gateway.submit(1, plan)).isInstanceOf(SubmissionOutcome.Accepted.class);
+        doReturn(ResponseEntity.ok(
+                        new SubmitRoundPlanResponse(UUID.randomUUID(), SubmitRoundPlanResponse.StatusEnum.LOCKED)))
+                .when(action)
+                .submitRoundPlan(any(), any(), any(), any());
+        assertThat(gateway.submit(1, plan)).isInstanceOf(SubmissionOutcome.Unacknowledged.class);
     }
 
     @Test

@@ -14,6 +14,7 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.CardGrade;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.CardType;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ChainState;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.OutcomeTarget;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PublicBandEvent;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PublicBandOutcome;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PublicDeclaration;
@@ -27,11 +28,26 @@ import io.github.temporalrift.workbench.policy.domain.observation.DeclarationMod
 import io.github.temporalrift.workbench.policy.domain.observation.EventView;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PublicBand;
+import io.github.temporalrift.workbench.shared.game.SpecialAction;
 import io.github.temporalrift.workbench.shared.window.WindowKind;
 
 class BoardMapperTest {
 
     private static final int SEAT = 1;
+
+    @Test
+    void theActorsWritingRetainsTheEventAndOutcomeWithoutInventingARound() {
+        var state = ProjectionStates.actionRound(1, 2, List.of());
+        state.setMyWriting(new OutcomeTarget(ProjectionStates.EVENT, ProjectionStates.OUTCOME_HIGH));
+        assertThat(BoardMapper.board(state, ProjectionStates.ME).ownSubmissions())
+                .singleElement()
+                .satisfies(own -> {
+                    assertThat(own.special()).isEqualTo(SpecialAction.FORESIGHT);
+                    assertThat(own.eventId()).isEqualTo(ProjectionStates.EVENT);
+                    assertThat(own.outcomeId()).isEqualTo(ProjectionStates.OUTCOME_HIGH);
+                    assertThat(own.round()).isNull();
+                });
+    }
 
     @Test
     void anActionRoundCarriesTheSettledBoardOfTheEra() {

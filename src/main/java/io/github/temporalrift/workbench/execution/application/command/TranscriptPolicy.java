@@ -27,6 +27,16 @@ final class TranscriptPolicy implements BotPolicy {
     }
 
     @Override
+    public boolean allowsFallback() {
+        return false;
+    }
+
+    @Override
+    public boolean supportsRoundPlans() {
+        return transcript.supportsRoundPlans();
+    }
+
+    @Override
     public PolicyDecision decide(EntitledObservation observation, Set<Candidate> excluded, PolicyEntropy entropy) {
         var window = observation.window();
         if (window instanceof DecisionWindow.TerminalReadiness) {

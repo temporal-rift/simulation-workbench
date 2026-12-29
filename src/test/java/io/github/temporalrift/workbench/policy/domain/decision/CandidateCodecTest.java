@@ -54,6 +54,13 @@ class CandidateCodecTest {
                 Arguments.of(
                         new Candidate.PlayParadoxCard(A, new Target.EventOutcome(B, C)),
                         "paradox-card:" + A + ":outcome:" + B + ":" + C),
+                Arguments.of(new Candidate.RoundPlan(null, null), "plan:-|-"),
+                Arguments.of(
+                        new Candidate.RoundPlan(new Candidate.PlayCard(A, new Target.Player(B)), null),
+                        "plan:card:" + A + ":player:" + B + "|-"),
+                Arguments.of(
+                        new Candidate.RoundPlan(null, new Candidate.PlaySpecial(SpecialAction.TAPESTRY, null)),
+                        "plan:-|special:TAPESTRY:-"),
                 Arguments.of(new Candidate.PassParadox(), "paradox-pass"),
                 Arguments.of(new Candidate.ConfirmReady(), "ready"));
     }
@@ -66,7 +73,18 @@ class CandidateCodecTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "keep", "teleport:1", "card:not-a-uuid:-", "declare:RALLY:x", "special:NOPE:-"})
+    @ValueSource(
+            strings = {
+                "plan:-",
+                "plan:pass|-",
+                "plan:-|-|-",
+                "",
+                "keep",
+                "teleport:1",
+                "card:not-a-uuid:-",
+                "declare:RALLY:x",
+                "special:NOPE:-"
+            })
     void textThatIsNotARetainedCandidateIsRefused(String text) {
         assertThatThrownBy(() -> CandidateCodec.decode(text))
                 .isInstanceOf(IllegalArgumentException.class)

@@ -7,8 +7,9 @@ same authenticated participant commands and entitled participant views as human 
 
 ## Execution availability
 
-New games require a policy that submits both slots as one plan. The policies currently shipped with
-Workbench cannot do that. New attempts and transcript reproductions stop before creating a game.
+The built-in bots submit a card and a faction ability together as one private round plan.
+Use the current policy digests for new experiments. Workbench rejects unsupported policies and
+transcripts containing individual round actions before creating a game.
 Placement settings are retired. Previously recorded standings remain historical evidence.
 
 The private deal supplies the number of cards to keep. A seat can choose four to six distinct cards

@@ -85,7 +85,7 @@ final class ParadoxAwarePolicy implements BotPolicy {
                     ? detonation(observation, available, cards, params)
                     : Optional.<Candidate>empty();
             if (chosen.isEmpty()) {
-                chosen = paradoxChoice(observation, available, cards, reading, rules, params);
+                chosen = paradoxChoice(observation, available, cards, reading, rules);
             }
             if (chosen.isPresent()) {
                 return new PolicyDecision.Chosen(chosen.get());
@@ -118,7 +118,7 @@ final class ParadoxAwarePolicy implements BotPolicy {
             Map<UUID, DealtCard> cards,
             SearchParameters params) {
         return breaksLeadingChain(observation, available, cards, params)
-                .or(() -> finishesCollapse(observation, available, cards, params));
+                .or(() -> finishesCollapse(observation, available, cards));
     }
 
     /** A seat other than the Weaver's tears a Chain Conflict once the public chain is within two links of done. */
@@ -148,18 +148,14 @@ final class ParadoxAwarePolicy implements BotPolicy {
 
     /**
      * A seat that leads the public scores detonates an uncascaded paradox when one more cascade collapses it. Under
-     * era placement the leader is the seat no other passes on match points, unless {@code spread.leaderByTotal} reads
-     * the totals instead; under total standings it is always by total.
+     * era placement the leader is the seat no other passes on match points.
      */
     private static Optional<Candidate> finishesCollapse(
-            EntitledObservation observation,
-            List<Candidate> available,
-            Map<UUID, DealtCard> cards,
-            SearchParameters params) {
+            EntitledObservation observation, List<Candidate> available, Map<UUID, DealtCard> cards) {
         var board = observation.board();
         var scores = board.scores();
         var oneCascadeFromCollapse = scores != null
-                && scores.leads(leaderByTotal(observation, params))
+                && scores.leads(observation.tableRules().standings() != StandingsFormat.ERA_PLACEMENT)
                 && board.cascadedEventIds().size() == observation.tableRules().collapseLimit() - 1;
         if (!oneCascadeFromCollapse) {
             return Optional.empty();
@@ -170,12 +166,6 @@ final class ParadoxAwarePolicy implements BotPolicy {
                         .toList(),
                 available,
                 cards);
-    }
-
-    /** Whether the leader check reads totals: always under total standings, and under era placement by the switch. */
-    static boolean leaderByTotal(EntitledObservation observation, SearchParameters params) {
-        return observation.tableRules().standings() != StandingsFormat.ERA_PLACEMENT
-                || params.enabled(SearchParameters.LEADER_BY_TOTAL);
     }
 
     /** The first available Detonate against one of the paradoxes' events, in paradox order. */
@@ -192,10 +182,11 @@ final class ParadoxAwarePolicy implements BotPolicy {
             List<Candidate> available,
             Map<UUID, DealtCard> cards,
             BoardReading reading,
-            TableRules rules,
-            SearchParameters params) {
+            TableRules rules) {
         for (var event : observation.events()) {
-            var worth = Worth.of(event, reading, rules, params.value(SearchParameters.STAKE_VALUE));
+            var worth = observation.board().objectiveMarks() == null
+                    ? Worth.of(event, reading, rules, COMMITMENT_VALUE)
+                    : Worth.forObjectives(event, reading);
             if (worth.clear() > 0 && worth.clear() > worth.cascade()) {
                 var stabilize = play(available, cards, event.eventId(), CardType.STABILIZE);
                 if (stabilize.isPresent()) {
@@ -217,6 +208,13 @@ final class ParadoxAwarePolicy implements BotPolicy {
      * outcome it committed to there, plus the announced costs of each result.
      */
     private record Worth(int clear, int cascade) {
+
+        // Under objective rules, protect committed outcomes and contest other events without point deltas.
+        static Worth forObjectives(EventView event, BoardReading reading) {
+            boolean committed =
+                    event.outcomes().stream().map(OutcomeView::outcomeId).anyMatch(reading::isCommitment);
+            return committed ? new Worth(1, 0) : new Worth(0, 1);
+        }
 
         static Worth of(EventView event, BoardReading reading, TableRules rules, int stakeValue) {
             var committed =

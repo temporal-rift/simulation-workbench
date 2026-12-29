@@ -14,12 +14,37 @@ import io.github.temporalrift.workbench.execution.domain.command.SlotResolution;
 import io.github.temporalrift.workbench.execution.domain.command.SlotStatus;
 import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
 import io.github.temporalrift.workbench.policy.domain.decision.CandidateCodec;
+import io.github.temporalrift.workbench.policy.domain.decision.Target;
+import io.github.temporalrift.workbench.shared.game.SpecialAction;
 import io.github.temporalrift.workbench.shared.window.WindowKind;
 import io.github.temporalrift.workbench.shared.window.WindowRef;
 
 class DecisionTranscriptTest {
 
     private static final UUID CASE = new UUID(0, 1);
+
+    @Test
+    void refusesDuplicateOrMisplacedDecisionsWithoutEchoingThePrivateChoice() {
+        var encoded = CandidateCodec.encode(new Candidate.RoundPlan(null, null));
+        var line = DecisionTranscript.render(List.of(slot(0, hand(1), encoded)));
+        assertThat(DecisionTranscript.parse(line).supportsRoundPlans()).isFalse();
+        assertThatThrownBy(() -> DecisionTranscript.parse(line + "\n" + line))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageNotContaining(encoded);
+    }
+
+    @Test
+    void replaysAnAtomicPlanIncludingIndependentTargets() {
+        var window = WindowRef.actionRound(1, 1);
+        var plan = new Candidate.RoundPlan(
+                new Candidate.PlayCard(UUID.randomUUID(), new Target.Player(UUID.randomUUID())),
+                new Candidate.PlaySpecial(
+                        SpecialAction.THREAD, new Target.EventOutcome(UUID.randomUUID(), UUID.randomUUID())));
+        var transcript = DecisionTranscript.parse(
+                DecisionTranscript.render(List.of(slot(0, window, CandidateCodec.encode(plan)))));
+        assertThat(transcript.supportsRoundPlans()).isTrue();
+        assertThat(transcript.decisionFor(0, window)).contains(plan);
+    }
 
     @Test
     void aRenderedTranscriptReadsBackWithEveryDecisionBySeatAndWindow() {
@@ -31,6 +56,7 @@ class DecisionTranscriptTest {
 
         var transcript = DecisionTranscript.parse(rendered);
 
+        assertThat(transcript.supportsRoundPlans()).isFalse();
         assertThat(transcript.size()).isEqualTo(3);
         assertThat(transcript.decisionFor(0, hand(1))).contains(keep);
         assertThat(transcript.decisionFor(1, hand(1))).contains(new Candidate.Pass());

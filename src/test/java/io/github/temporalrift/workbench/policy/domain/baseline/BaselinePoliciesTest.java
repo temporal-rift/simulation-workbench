@@ -17,6 +17,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import io.github.temporalrift.workbench.policy.PolicyFixtures;
 import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
+import io.github.temporalrift.workbench.policy.domain.decision.CandidateCodec;
 import io.github.temporalrift.workbench.policy.domain.decision.CandidateGenerator;
 import io.github.temporalrift.workbench.policy.domain.decision.PolicyDecision;
 import io.github.temporalrift.workbench.policy.domain.decision.PolicyEntropy;
@@ -43,7 +44,22 @@ class BaselinePoliciesTest {
         var decision = bundle.policy().decide(observation, Set.of(), entropy(observation));
 
         assertThat(decision).isInstanceOf(PolicyDecision.Chosen.class);
-        assertThat(CandidateGenerator.generate(observation)).contains(((PolicyDecision.Chosen) decision).candidate());
+        var candidate = ((PolicyDecision.Chosen) decision).candidate();
+        if (observation.window() instanceof DecisionWindow.ActionRound round) {
+            assertThat(candidate).isInstanceOf(Candidate.RoundPlan.class);
+            var plan = (Candidate.RoundPlan) candidate;
+            if (plan.card() != null) {
+                assertThat(CandidateGenerator.generate(observation)).contains(plan.card());
+            }
+            if (plan.special() != null) {
+                assertThat(round.specials())
+                        .anyMatch(s ->
+                                !s.unavailable() && s.action() == plan.special().action());
+            }
+            assertThat(CandidateCodec.decode(CandidateCodec.encode(candidate))).isEqualTo(candidate);
+        } else {
+            assertThat(CandidateGenerator.generate(observation)).contains(candidate);
+        }
     }
 
     @ParameterizedTest(name = "{0} / {2}")
@@ -126,11 +142,11 @@ class BaselinePoliciesTest {
     @Test
     void bundlesAreVersionedAndDigestTheirIdentityAndRevision() {
         assertThat(BaselinePolicies.RANDOM.version()).isEqualTo("1.0.0");
-        assertThat(BaselinePolicies.RANDOM.revision()).isEqualTo("1");
-        assertThat(BaselinePolicies.RANDOM.artifactDigest()).isEqualTo(sha256("random|1.0.0|1"));
+        assertThat(BaselinePolicies.RANDOM.revision()).isEqualTo("2");
+        assertThat(BaselinePolicies.RANDOM.artifactDigest()).isEqualTo(sha256("random|1.0.0|2"));
         assertThat(BaselinePolicies.FACTION_GREEDY.version()).isEqualTo("1.0.0");
-        assertThat(BaselinePolicies.FACTION_GREEDY.revision()).isEqualTo("2");
-        assertThat(BaselinePolicies.FACTION_GREEDY.artifactDigest()).isEqualTo(sha256("faction-greedy|1.0.0|2"));
+        assertThat(BaselinePolicies.FACTION_GREEDY.revision()).isEqualTo("3");
+        assertThat(BaselinePolicies.FACTION_GREEDY.artifactDigest()).isEqualTo(sha256("faction-greedy|1.0.0|3"));
         assertThat(BaselinePolicies.RANDOM.artifactDigest())
                 .isNotEqualTo(BaselinePolicies.FACTION_GREEDY.artifactDigest());
         assertThat(BaselinePolicies.find("random", "1.0.0")).contains(BaselinePolicies.RANDOM);
@@ -143,7 +159,7 @@ class BaselinePoliciesTest {
     void aNewRevisionGivesANewDigestAndTheSameRevisionTheSameDigest() {
         var digest = BaselinePolicies.FACTION_GREEDY.artifactDigest();
 
-        assertThat(sha256("faction-greedy|1.0.0|2")).isEqualTo(digest);
+        assertThat(sha256("faction-greedy|1.0.0|3")).isEqualTo(digest);
         assertThat(sha256("faction-greedy|1.0.0|1")).isNotEqualTo(digest);
     }
 
@@ -158,7 +174,7 @@ class BaselinePoliciesTest {
     void factionSpreadHasItsOwnVersionAndDigest() {
         assertThat(BaselinePolicies.FACTION_SPREAD.version()).isEqualTo("1.0.0");
         assertThat(BaselinePolicies.FACTION_SPREAD.artifactDigest())
-                .isEqualTo(sha256("faction-spread|1.0.0|2"))
+                .isEqualTo(sha256("faction-spread|1.0.0|3"))
                 .isNotEqualTo(BaselinePolicies.FACTION_GREEDY.artifactDigest())
                 .isNotEqualTo(BaselinePolicies.RANDOM.artifactDigest());
         assertThat(BaselinePolicies.find("faction-spread", "1.0.0")).contains(BaselinePolicies.FACTION_SPREAD);

@@ -30,7 +30,6 @@ public final class SearchParameters {
 
     public static final String CHAIN_THREAT_LINKS = "threshold.chainThreatLinks";
     public static final String TAPESTRY_LINKS = "threshold.tapestryLinks";
-    public static final String STAKE_VALUE = "threshold.stakeValue";
     public static final String COMMITMENT_BONUS = "threshold.commitmentBonus";
     public static final String DECLARED_BY_OTHER_PENALTY = "threshold.declaredByOtherPenalty";
     public static final String PROTECT_AFFINITY = "threshold.protectAffinity";
@@ -42,7 +41,6 @@ public final class SearchParameters {
     public static final String CONTEST_CHAIN = "spread.contestChain";
     public static final String AVOID_PUBLIC_LINK = "spread.avoidPublicLink";
     public static final String DETONATE = "spread.detonate";
-    public static final String LEADER_BY_TOTAL = "spread.leaderByTotal";
 
     private static final int MAX_AFFINITY = 8;
     private static final Map<String, Spec> GLOBALS = new LinkedHashMap<>();
@@ -239,7 +237,6 @@ public final class SearchParameters {
         }
         global(new Spec(CHAIN_THREAT_LINKS, 1, 4, 1, ChainContest.THREATENING_LINKS));
         global(new Spec(TAPESTRY_LINKS, 1, 4, 1, FactionRecipePolicy.TAPESTRY_LINKS));
-        global(new Spec(STAKE_VALUE, 0, 8, 1, ParadoxAwarePolicy.COMMITMENT_VALUE));
         global(new Spec(COMMITMENT_BONUS, 0, 600, 100, FactionRecipePolicy.COMMITMENT_BONUS));
         global(new Spec(DECLARED_BY_OTHER_PENALTY, 0, 600, 100, FactionRecipePolicy.DECLARED_BY_OTHER_PENALTY));
         global(new Spec(PROTECT_AFFINITY, 0, 9, 1, FactionRecipePolicy.PROTECT_AFFINITY));
@@ -251,7 +248,6 @@ public final class SearchParameters {
         global(new Spec(CONTEST_CHAIN, 0, 1, 1, 1));
         global(new Spec(AVOID_PUBLIC_LINK, 0, 1, 1, 1));
         global(new Spec(DETONATE, 0, 1, 1, 1));
-        global(new Spec(LEADER_BY_TOTAL, 0, 1, 1, 0));
         GLOBALS.values().forEach(spec -> {
             for (var faction : Faction.values()) {
                 specs.add(new Spec(

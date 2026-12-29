@@ -12,6 +12,11 @@ public interface BotPolicy {
         return false;
     }
 
+    /** Whether the rejection budget may replace this policy's decision with a fallback. */
+    default boolean allowsFallback() {
+        return true;
+    }
+
     /**
      * Chooses among the canonically ordered candidates of the observation that are not excluded.
      * Returns {@link PolicyDecision.Exhausted} when none remains.

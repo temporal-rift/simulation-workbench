@@ -78,6 +78,14 @@ class FactionSearchBundleTest {
     }
 
     @Test
+    void refusesRetiredScoringParameters() {
+        var retired = Map.of("threshold.stakeValue.PROPHETS", 3);
+        assertThatThrownBy(() -> FactionSearchBundle.of(retired)).isInstanceOf(SearchParameters.Refused.class);
+        var leader = Map.of("spread.leaderByTotal.REVISIONISTS", 1);
+        assertThatThrownBy(() -> FactionSearchBundle.of(leader)).isInstanceOf(SearchParameters.Refused.class);
+    }
+
+    @Test
     void everyDefaultLiesOnItsOwnGrid() {
         assertThat(SearchParameters.schema())
                 .allSatisfy(spec -> assertThat(spec.accepts(spec.defaultValue()))

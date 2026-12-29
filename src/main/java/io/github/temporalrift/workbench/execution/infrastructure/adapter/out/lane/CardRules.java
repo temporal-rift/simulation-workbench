@@ -54,7 +54,7 @@ final class CardRules {
         };
     }
 
-    /** Corrupt and Expose name a participant; every other special names an event and one of its outcomes. */
+    /** Target shape used for ranking. The round policy converts it to the action’s command shape. */
     static TargetShape shape(SpecialAction action) {
         return action == SpecialAction.CORRUPT || action == SpecialAction.EXPOSE
                 ? TargetShape.PLAYER

@@ -236,6 +236,7 @@ final class FactionRecipePolicy implements BotPolicy {
                         + lean(preference.bias(), target, reading)
                         + (action == SpecialAction.MIMIC ? adjustment(outcomeOf(target), reading) : 0);
             }
+            case Candidate.RoundPlan _ -> throw new IllegalArgumentException("A slot scorer needs one slot");
             case Candidate.Decline _, Candidate.Pass _, Candidate.PassParadox _, Candidate.ConfirmReady _ -> 0;
         };
     }
