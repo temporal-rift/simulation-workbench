@@ -157,7 +157,6 @@ for decision and in the use of its entropy.
 | `lean.suppress.<FACTION>` | The same for Suppress | 0 to 2 |
 | `threshold.chainThreatLinks.<FACTION>` | Confirmed links from which the faction contests a Weaver chain | 1 to 4 |
 | `threshold.tapestryLinks.<FACTION>` | Confirmed links a Weaver waits for before Tapestry | 1 to 4 |
-| `threshold.stakeValue.<FACTION>` | What a commitment is worth when it chooses paradox cards | 0 to 8 |
 | `threshold.commitmentBonus.<FACTION>`, `threshold.declaredByOtherPenalty.<FACTION>` | The bonus for backing its own commitment and the penalty for feeding another seat's declared outcome | 0 to 600 in steps of 100 |
 | `threshold.protectAffinity.<FACTION>`, `threshold.guardAffinity.<FACTION>`, `threshold.counterAffinity.<FACTION>` | The affinity of protecting, guarding and countering plays when their trigger is present | 0 to 9 |
 | `threshold.chainBreakMargin.<FACTION>` | Links short of completion at which a seat other than the Weaver's tears a Chain Conflict | 0 to 3 |

@@ -30,6 +30,20 @@ class RoundPlanPolicyTest {
                     .orElseGet(PolicyDecision.Exhausted::new));
 
     @Test
+    void rejectedSpecialOnlyPlanCanChooseAnotherTarget() {
+        var ability = new PlayableSpecial(SpecialAction.THREAD, TargetShape.EVENT_OUTCOME);
+        var round = new DecisionWindow.ActionRound(1, 1, List.of(), List.of(), List.of(ability));
+        var view = PolicyFixtures.observation(Faction.WEAVERS, round);
+        var entropy = PolicyEntropy.derive(7, view.seatIndex(), round.ref(), 0);
+        var first = (PolicyDecision.Chosen) policy.decide(view, Set.of(), entropy);
+        var retry = (PolicyDecision.Chosen) policy.decide(view, Set.of(first.candidate()), entropy);
+        var plan = (Candidate.RoundPlan) retry.candidate();
+        assertThat(plan.card()).isNull();
+        assertThat(plan.special()).isNotNull();
+        assertThat(plan).isNotEqualTo(first.candidate());
+    }
+
+    @Test
     void choosesBothSlotsAndExcludesTheCombinationOnRetry() {
         var view = PolicyFixtures.actionRound(Faction.WEAVERS);
         var entropy = PolicyEntropy.derive(7, view.seatIndex(), view.window().ref(), 0);

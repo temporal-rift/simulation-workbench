@@ -32,7 +32,9 @@ final class RoundPlanRequestMapper {
     }
 
     private static RoundPlanCard card(Candidate.PlayCard choice) {
-        var card = new RoundPlanCard(choice.cardInstanceId());
+        // The generated client defaults both optional lists to empty. Present lists require at least one target.
+        var card =
+                new RoundPlanCard(choice.cardInstanceId()).targetEventIds(null).nullifyTargets(null);
         return switch (choice.target()) {
             case Target.EventOutcome(var event, var outcome) ->
                 card.targetEventId(event).targetOutcomeId(outcome);

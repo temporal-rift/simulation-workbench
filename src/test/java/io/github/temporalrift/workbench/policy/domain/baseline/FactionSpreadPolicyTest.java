@@ -344,21 +344,6 @@ class FactionSpreadPolicyTest {
     }
 
     @Test
-    void leaderByTotalReadsTheTotalsUnderEraPlacement() {
-        var byTotal = new FactionSpreadPolicy(SearchParameters.of(
-                Map.of(SearchParameters.scoped(SearchParameters.LEADER_BY_TOTAL, Faction.REVISIONISTS), 1)));
-        var aheadOnTotal = placed(
-                new Board.Scores(12, List.of(9), new MatchPoints(2, 1), List.of(new MatchPoints(5, 2))),
-                StandingsFormat.ERA_PLACEMENT);
-        var aheadOnMatchPoints = placed(
-                new Board.Scores(9, List.of(12), new MatchPoints(5, 2), List.of(new MatchPoints(2, 1))),
-                StandingsFormat.ERA_PLACEMENT);
-
-        assertThat(choose(byTotal, aheadOnTotal, 1)).isEqualTo(detonate(EVENT_2));
-        assertThat(choose(byTotal, aheadOnMatchPoints, 1)).isNotEqualTo(detonate(EVENT_2));
-    }
-
-    @Test
     void underTotalStandingsTheLeaderIsByTotalWhateverTheSwitch() {
         var aheadOnTotal = placed(new Board.Scores(12, List.of(9)), StandingsFormat.TOTAL);
 

@@ -80,6 +80,19 @@ class SimulatorLaneIT {
                 .hasSize(3)
                 .containsOnly("SUCCEEDED");
         assertThat(play.lanes(first)).containsExactly("simulator-1");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM evidence_step
+                WHERE window_kind = 'ACTION_ROUND' AND outcome = 'ACCEPTED'
+                  AND decision LIKE 'plan:card:%|special:%'
+                """, Integer.class))
+                .as("accepted plans using both slots")
+                .isPositive();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM evidence_step
+                WHERE window_kind = 'ACTION_ROUND' AND outcome_code = '400-01'
+                """, Integer.class))
+                .as("malformed round commands")
+                .isZero();
         var digests = play.digestsByCaseKey(first);
         play.digestsByCaseKey(second)
                 .forEach((caseKey, digest) -> assertThat(digest)

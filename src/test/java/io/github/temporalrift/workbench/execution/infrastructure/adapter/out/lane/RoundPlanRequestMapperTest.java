@@ -41,6 +41,15 @@ class RoundPlanRequestMapperTest {
     }
 
     @Test
+    void scanOmitsNullifyTargetsAndPreservesTheEventSet() {
+        var plan = new Candidate.RoundPlan(
+                new Candidate.PlayCard(UUID.randomUUID(), new Target.Events(List.of(event))), null);
+        var card = RoundPlanRequestMapper.request(game, player, 1, 1, plan).getCard();
+        assertThat(card.getTargetEventIds()).containsExactly(event);
+        assertThat(card.getNullifyTargets()).isNull();
+    }
+
+    @Test
     void targetsCardSlotsWithoutReadingOpponentPlansAndWritesTheSelectedOutcome() {
         var opponents = List.of(UUID.randomUUID(), UUID.randomUUID());
         var plan = new Candidate.RoundPlan(
@@ -51,6 +60,7 @@ class RoundPlanRequestMapperTest {
                 .containsExactlyElementsOf(opponents.stream()
                         .map(id -> new RoundSlotTarget(id, RoundSlotTarget.SlotEnum.CARD))
                         .toList());
+        assertThat(request.getCard().getTargetEventIds()).isNull();
         assertThat(request.getSpecial().getForesightMode()).isEqualTo(ForesightMode.WRITE);
         assertThat(request.getSpecial().getTargetOutcomeId()).isEqualTo(outcome);
     }
@@ -63,6 +73,8 @@ class RoundPlanRequestMapperTest {
                 new Candidate.PlaySpecial(SpecialAction.FULFILLMENT, new Target.Events(List.of(event))));
         var request = RoundPlanRequestMapper.request(game, player, 1, 2, plan);
         assertThat(request.getCard().getSourceOutcomeId()).isEqualTo(source);
+        assertThat(request.getCard().getTargetEventIds()).isNull();
+        assertThat(request.getCard().getNullifyTargets()).isNull();
         assertThat(request.getCard().getTargetOutcomeId()).isEqualTo(outcome);
         assertThat(request.getSpecial().getTargetEventId()).isEqualTo(event);
         assertThat(request.getSpecial().getTargetOutcomeId()).isNull();
