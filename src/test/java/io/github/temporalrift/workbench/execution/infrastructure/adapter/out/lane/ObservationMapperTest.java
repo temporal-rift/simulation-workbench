@@ -14,19 +14,21 @@ import org.junit.jupiter.params.provider.CsvSource;
 import io.github.temporalrift.workbench.execution.domain.run.AttemptFailedException;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ActiveEvent;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ActivistDeclarationMode;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ActorRoundPlanDeclaration;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.CardGrade;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.CardType;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.EligibleResolutionCard;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.EventOutcome;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ForesightMode;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.Phase;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PhaseContext;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerGameStateResponse;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.RevealedIntel;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.RevealedProbabilityOutcome;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SpecialAction;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SpecialActionAvailability;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SpecialActionUnavailableReason;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SpecialBudget;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmissionProgress;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmissionWindow;
 import io.github.temporalrift.workbench.policy.domain.decision.CandidateGenerator;
 import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow;
@@ -40,6 +42,27 @@ import io.github.temporalrift.workbench.shared.window.WindowRef;
 class ObservationMapperTest {
 
     private static final int SEAT = 1;
+
+    @Test
+    void doesNotWriteWhenOnlyPreviewIsAvailableOrTheDeclarationOwnsTheSlot() {
+        var state = ProjectionStates.actionRound(1, 1, List.of());
+        state.setMySpecialActions(List.of(SpecialAction.FORESIGHT));
+        var foresight = new SpecialActionAvailability(SpecialAction.FORESIGHT, true);
+        foresight.setForesightModes(Set.of(ForesightMode.PREVIEW_ONLY));
+        state.setMySpecialAvailability(List.of(foresight));
+        assertThat(action(state).specials()).singleElement().matches(s -> s.unavailable());
+        foresight.setForesightModes(Set.of(ForesightMode.WRITE));
+        assertThat(action(state).specials()).singleElement().matches(s -> !s.unavailable());
+        state.getMyRoundPlan().setDeclaration(new ActorRoundPlanDeclaration());
+        assertThat(action(state).specials()).isEmpty();
+    }
+
+    private static DecisionWindow.ActionRound action(PlayerGameStateResponse state) {
+        return (DecisionWindow.ActionRound) ObservationMapper.owed(SEAT, ProjectionStates.ME, state)
+                .orElseThrow()
+                .observation()
+                .window();
+    }
 
     @Test
     void refusesRepeatedCardIdentities() {
@@ -225,9 +248,38 @@ class ObservationMapperTest {
     }
 
     @Test
+    void anActorNeedsAnUnlockedPrivatePlanAndCanOnlyChooseAvailableSlots() {
+        var state =
+                ProjectionStates.actionRound(1, 2, List.of(ProjectionStates.card(1, CardType.PUSH, CardGrade.I, true)));
+        state.setMySpecialActions(List.of(SpecialAction.SEAL));
+        var receipt = state.getMyRoundPlan();
+        receipt.setSpecialAvailable(false);
+        var window = (DecisionWindow.ActionRound) ObservationMapper.owed(SEAT, ProjectionStates.ME, state)
+                .orElseThrow()
+                .observation()
+                .window();
+        assertThat(window.cards()).hasSize(1);
+        assertThat(window.specials()).isEmpty();
+        receipt.setCardAvailable(false);
+        receipt.setSpecialAvailable(true);
+        var specialOnly = (DecisionWindow.ActionRound) ObservationMapper.owed(SEAT, ProjectionStates.ME, state)
+                .orElseThrow()
+                .observation()
+                .window();
+        assertThat(specialOnly.cards()).isEmpty();
+        assertThat(specialOnly.specials()).hasSize(1);
+        receipt.setPlanId(ProjectionStates.GAME);
+        assertThat(ObservationMapper.owed(SEAT, ProjectionStates.ME, state)).isEmpty();
+        state.setMyRoundPlan(null);
+        assertThat(ObservationMapper.owed(SEAT, ProjectionStates.ME, state)).isEmpty();
+    }
+
+    @Test
     void aSeatThatAlreadySubmittedTheRoundOrIsNotPendingOwesNothing() {
         var state = ProjectionStates.actionRound(1, 1, List.of());
-        state.getPhaseContext().setActionRoundProgress(new SubmissionProgress(1, 3, Set.of(ProjectionStates.OTHER_A)));
+        state.setReadyPlayerIds(null);
+        assertThat(ObservationMapper.owed(SEAT, ProjectionStates.ME, state)).isEmpty();
+        state.setReadyPlayerIds(Set.of(ProjectionStates.ME));
 
         assertThat(ObservationMapper.owed(SEAT, ProjectionStates.ME, state)).isEmpty();
     }

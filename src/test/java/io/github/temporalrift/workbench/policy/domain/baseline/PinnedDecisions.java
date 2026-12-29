@@ -69,15 +69,6 @@ final class PinnedDecisions {
         return hashOf(policy, corpus());
     }
 
-    /** The same digest over the corpus without the era-placement boards: what the bots decide under total standings. */
-    static String totalStandingsHashOf(BotPolicy policy) {
-        return hashOf(
-                policy,
-                corpus().stream()
-                        .filter(observation -> observation.tableRules().standings() != StandingsFormat.ERA_PLACEMENT)
-                        .toList());
-    }
-
     private static String hashOf(BotPolicy policy, List<EntitledObservation> corpus) {
         var lines = new ArrayList<String>();
         for (var index = 0; index < corpus.size(); index++) {

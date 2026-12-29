@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ActiveEvent;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ActorRoundPlan;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.CardGrade;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.CardType;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.DealtHandCard;
@@ -20,7 +21,6 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PhaseContext;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerGameStateResponse;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerInGame;
-import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmissionProgress;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.SubmissionWindow;
 
 /** Builds participant projection responses for the seat whose player id is {@link #ME}. */
@@ -94,8 +94,9 @@ final class ProjectionStates {
         var state = base(Phase.valueOf("ACTION_ROUND_" + round), era);
         state.setRoundNumber(round);
         state.setMyHand(new ArrayList<>(hand));
+        state.setMyRoundPlan(new ActorRoundPlan(true, true));
         var context = new PhaseContext(false, false);
-        context.setActionRoundProgress(new SubmissionProgress(0, 3, Set.of(ME, OTHER_A, OTHER_B)));
+        state.setReadyPlayerIds(Set.of());
         state.setPhaseContext(context);
         return state;
     }

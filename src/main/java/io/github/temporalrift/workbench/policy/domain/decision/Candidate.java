@@ -65,6 +65,19 @@ public sealed interface Candidate {
         }
     }
 
+    /** One ordinary submission. A missing slot is intentional, including an empty plan. */
+    record RoundPlan(PlayCard card, PlaySpecial special) implements Candidate {
+        @Override
+        public int rank() {
+            return isFallback() ? 9 : 0;
+        }
+
+        @Override
+        public boolean isFallback() {
+            return card == null && special == null;
+        }
+    }
+
     record Pass() implements Candidate {
         @Override
         public int rank() {

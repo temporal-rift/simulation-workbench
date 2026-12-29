@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -21,6 +22,7 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.ActivistDeclarationRequest;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.HandSelectionRequest;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.ParadoxResolutionCardRequest;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.action.model.SubmitRoundPlanResponse;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.ProjectionApi;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.Phase;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerGameStateResponse;
@@ -47,6 +49,10 @@ public class HttpParticipantGateway implements ParticipantGateway {
     private final BooleanSupplier settled;
     private final LaneWaits waits;
     private final Map<Integer, ObservationMapper.Owed> open = new ConcurrentHashMap<>();
+
+    private record SentPlan(UUID id, Candidate.RoundPlan choice) {}
+
+    private final Map<Integer, SentPlan> plans = new ConcurrentHashMap<>();
     private final Set<Integer> ready = ConcurrentHashMap.newKeySet();
 
     /** One seat's bot identity and its clients. */
@@ -107,10 +113,13 @@ public class HttpParticipantGateway implements ParticipantGateway {
         if (owed == null) {
             throw new WindowClosedException(seatIndex);
         }
-        var action = participant(seatIndex).action();
+        var actor = participant(seatIndex);
         var sent = waits.now();
         try {
-            send(action, owed, candidate);
+            if (candidate instanceof Candidate.RoundPlan plan) {
+                return submitPlan(actor, owed, plan);
+            }
+            send(actor.action(), owed, candidate);
             return new SubmissionOutcome.Accepted();
         } catch (RestClientException e) {
             return ProblemCodes.outcomeOf(e);
@@ -133,9 +142,48 @@ public class HttpParticipantGateway implements ParticipantGateway {
         }
         var participant = participant(seatIndex);
         var state = state(participant);
+        if (owed.observation().window() instanceof DecisionWindow.ActionRound) {
+            return reconcilePlan(owed, state, participant.playerId(), plans.get(seatIndex));
+        }
         return AcceptedState.accepted(owed.observation().window(), participant.playerId(), state)
                 .<Reconciliation>map(Reconciliation.Accepted::new)
                 .orElseGet(Reconciliation.NotAccepted::new);
+    }
+
+    private SubmissionOutcome submitPlan(Participant actor, ObservationMapper.Owed owed, Candidate.RoundPlan plan) {
+        if (!(owed.observation().window() instanceof DecisionWindow.ActionRound)) {
+            throw new WindowClosedException(actor.seatIndex());
+        }
+        var request = RoundPlanRequestMapper.request(gameId, actor.playerId(), owed.era(), owed.round(), plan);
+        plans.put(actor.seatIndex(), new SentPlan(request.getPlanId(), plan));
+        var response = actor.action().submitRoundPlan(gameId, owed.era(), owed.round(), request);
+        var receipt = response.getBody();
+        if (receipt == null
+                || !request.getPlanId().equals(receipt.getPlanId())
+                || receipt.getStatus() != SubmitRoundPlanResponse.StatusEnum.LOCKED) {
+            return new SubmissionOutcome.Unacknowledged();
+        }
+        return new SubmissionOutcome.Accepted();
+    }
+
+    private static Reconciliation reconcilePlan(
+            ObservationMapper.Owed owed, PlayerGameStateResponse state, UUID playerId, SentPlan sent) {
+        var receipt = state.getMyRoundPlan();
+        if (receipt == null
+                || !Objects.equals(state.getEraNumber(), owed.era())
+                || !Objects.equals(state.getRoundNumber(), owed.round())) {
+            return new Reconciliation.Pending();
+        }
+        if (receipt.getPlanId() == null) {
+            return state.getReadyPlayerIds() == null
+                            || state.getReadyPlayerIds().contains(playerId)
+                    ? new Reconciliation.Pending()
+                    : new Reconciliation.NotAccepted();
+        }
+        if (sent == null || !sent.id().equals(receipt.getPlanId())) {
+            return new Reconciliation.Pending();
+        }
+        return new Reconciliation.Accepted(sent.choice());
     }
 
     private void send(ActionApi action, ObservationMapper.Owed owed, Candidate candidate) {
@@ -162,7 +210,7 @@ public class HttpParticipantGateway implements ParticipantGateway {
                         new ActivistDeclarationRequest(
                                 ActivistDeclarationMode.valueOf(mode.name()), eventId, outcomeId));
             case Candidate.Decline _ -> action.declineDeclaration(gameId, era);
-            case Candidate.PlayCard _, Candidate.PlaySpecial _, Candidate.Pass _ ->
+            case Candidate.RoundPlan _, Candidate.PlayCard _, Candidate.PlaySpecial _, Candidate.Pass _ ->
                 throw new AttemptFailedException(FailureCode.CONTRACT_MISMATCH, "A complete two-slot plan is required");
             case Candidate.PlayParadoxCard(var cardInstanceId, var target) ->
                 action.submitParadoxResolutionCard(

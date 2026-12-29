@@ -16,6 +16,7 @@ import io.github.temporalrift.workbench.policy.domain.decision.SubmissionOutcome
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
 import io.github.temporalrift.workbench.policy.domain.port.out.DecisionTimings;
 import io.github.temporalrift.workbench.policy.domain.port.out.ParticipantGateway;
+import io.github.temporalrift.workbench.shared.window.WindowKind;
 
 /**
  * Plays a decision window: observations are frozen and every choice computed before any
@@ -51,12 +52,14 @@ public class DecisionWindowService implements PlayDecisionWindowUseCase {
         for (var i = 0; i < ordered.size(); i++) {
             var seat = ordered.get(i);
             results.add(new SeatResult(
-                    seat.seatIndex(), submit(seat, firstChoices.get(i), maxRejectedCandidatesPerWindow)));
+                    seat.seatIndex(),
+                    submit(seat, frozen.get(i), firstChoices.get(i), maxRejectedCandidatesPerWindow)));
         }
         return results;
     }
 
-    private DecisionResult submit(SeatPolicy seat, PolicyDecision first, int maxRejectedCandidates) {
+    private DecisionResult submit(
+            SeatPolicy seat, EntitledObservation initial, PolicyDecision first, int maxRejectedCandidates) {
         var excluded = new LinkedHashSet<Candidate>();
         var codes = new ArrayList<String>();
         var decision = first;
@@ -75,8 +78,11 @@ public class DecisionWindowService implements PlayDecisionWindowUseCase {
                     excluded.add(candidate);
                     codes.add(code);
                     var refreshed = gateway.observe(seat.seatIndex());
-                    decision = codes.size() >= maxRejectedCandidates
-                            ? fallback(refreshed, excluded)
+                    if (!initial.window().ref().equals(refreshed.window().ref())) {
+                        return new DecisionResult.PolicyExhausted(codes);
+                    }
+                    decision = seat.policy().allowsFallback() && codes.size() >= maxRejectedCandidates
+                            ? fallback(seat, refreshed, excluded)
                             : decide(seat, refreshed, excluded, codes.size());
                 }
             }
@@ -124,7 +130,11 @@ public class DecisionWindowService implements PlayDecisionWindowUseCase {
         return timings.time(seat.policyId(), () -> seat.policy().decide(observation, excluded, entropy));
     }
 
-    private static PolicyDecision fallback(EntitledObservation observation, Set<Candidate> excluded) {
+    private static PolicyDecision fallback(SeatPolicy seat, EntitledObservation observation, Set<Candidate> excluded) {
+        if (seat.policy().supportsRoundPlans() && observation.window().ref().kind() == WindowKind.ACTION_ROUND) {
+            var empty = new Candidate.RoundPlan(null, null);
+            return excluded.contains(empty) ? new PolicyDecision.Exhausted() : new PolicyDecision.Chosen(empty);
+        }
         return CandidateGenerator.generate(observation).stream()
                 .filter(Candidate::isFallback)
                 .filter(candidate -> !excluded.contains(candidate))

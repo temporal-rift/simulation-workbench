@@ -13,29 +13,9 @@ import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
  */
 class BundleBehaviorPinningTest {
 
-    private static final String RANDOM = "83841536d032e2b81fbee5b6cc7fc8e5ff40e5355e92bb4f87760e2b421f0694";
-    private static final String FACTION_GREEDY = "46bcdd07bfc1a5e7025e41e5bd5edb1c245f2f5c88083c5247b358ae8c3bee55";
-    private static final String FACTION_SPREAD = "aeb3fdf77f095b47776428a2a1822bc09cb4ed38667309d1880dc530c3c9a74c";
-
-    /**
-     * What each bundle decided over the corpus before era placement existed. The total-standings part of the corpus
-     * must still hash to these values: the leader check changed only under era placement.
-     */
-    private static final String RANDOM_TOTAL = "fb6eaf99e7958a0fa0dc259163e92b7f7833d873a930efc59775bb9e0f412c77";
-
-    private static final String FACTION_GREEDY_TOTAL =
-            "4571e472c5e5f18349d61eb998a260e4481dfa45b97e906acc000404787c544e";
-    private static final String FACTION_SPREAD_TOTAL =
-            "976df303a90bed7d144d5cfb1ee1c0e305be07a03c41ea46957b029537596cd2";
-
-    @Test
-    void underTotalStandingsEveryBundleDecidesAsBeforeEraPlacement() {
-        assertThat(PinnedDecisions.totalStandingsHashOf(new RandomPolicy())).isEqualTo(RANDOM_TOTAL);
-        assertThat(PinnedDecisions.totalStandingsHashOf(new FactionGreedyPolicy()))
-                .isEqualTo(FACTION_GREEDY_TOTAL);
-        assertThat(PinnedDecisions.totalStandingsHashOf(new FactionSpreadPolicy()))
-                .isEqualTo(FACTION_SPREAD_TOTAL);
-    }
+    private static final String RANDOM = "49c2f2d078b0c017eaa7c074d5f347243f7715bc59ac88b39e18a315f88985cd";
+    private static final String FACTION_GREEDY = "47b7c6c265d38ffcd37502d7b7f68e825240534ce96d1a5f8bd66783c5c22a19";
+    private static final String FACTION_SPREAD = "00d7e57ed6612222a1333410e387b050a387cec67a8cd935a50d75a54773d00d";
 
     @Test
     void theCorpusKeepsItsSize() {
@@ -44,24 +24,24 @@ class BundleBehaviorPinningTest {
 
     @Test
     void theHashOfOnePolicyIsTheSameAcrossRuns() {
-        var policy = new RandomPolicy();
+        var policy = BaselinePolicies.RANDOM.policy();
 
         assertThat(PinnedDecisions.hashOf(policy)).isEqualTo(PinnedDecisions.hashOf(policy));
     }
 
     @Test
     void randomDecidesAsRecorded() {
-        assertPinned(BaselinePolicies.RANDOM_ID, new RandomPolicy(), RANDOM);
+        assertPinned(BaselinePolicies.RANDOM_ID, BaselinePolicies.RANDOM.policy(), RANDOM);
     }
 
     @Test
     void factionGreedyDecidesAsRecorded() {
-        assertPinned(BaselinePolicies.FACTION_GREEDY_ID, new FactionGreedyPolicy(), FACTION_GREEDY);
+        assertPinned(BaselinePolicies.FACTION_GREEDY_ID, BaselinePolicies.FACTION_GREEDY.policy(), FACTION_GREEDY);
     }
 
     @Test
     void factionSpreadDecidesAsRecorded() {
-        assertPinned(BaselinePolicies.FACTION_SPREAD_ID, new FactionSpreadPolicy(), FACTION_SPREAD);
+        assertPinned(BaselinePolicies.FACTION_SPREAD_ID, BaselinePolicies.FACTION_SPREAD.policy(), FACTION_SPREAD);
     }
 
     private static void assertPinned(String id, BotPolicy policy, String recorded) {

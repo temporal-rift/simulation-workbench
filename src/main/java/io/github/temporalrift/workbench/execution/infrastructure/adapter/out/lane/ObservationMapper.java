@@ -12,6 +12,7 @@ import java.util.UUID;
 import io.github.temporalrift.workbench.execution.domain.run.AttemptFailedException;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ActiveEvent;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.DealtHandCard;
+import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.ForesightMode;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.MySubmission;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerGameStateResponse;
 import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane.projection.model.PlayerInGame;
@@ -78,11 +79,13 @@ final class ObservationMapper {
             return Optional.of(declaration(seatIndex, playerId, state));
         }
         var round = state.getRoundNumber();
-        var progress = context.getActionRoundProgress();
         if (round != null
-                && progress != null
-                && progress.getPendingPlayerIds().contains(playerId)
-                && !submitted(submissions, WindowRef.actionRound(era, round))) {
+                && state.getPhase() != null
+                && state.getPhase().name().equals("ACTION_ROUND_" + round)
+                && state.getReadyPlayerIds() != null
+                && state.getMyRoundPlan() != null
+                && state.getMyRoundPlan().getPlanId() == null
+                && !state.getReadyPlayerIds().contains(playerId)) {
             return Optional.of(actionRound(seatIndex, playerId, state, round));
         }
         if (Boolean.TRUE.equals(context.getParadoxOpen())
@@ -150,7 +153,8 @@ final class ObservationMapper {
                     card.getCardInstanceId(),
                     card.getCardType().name(),
                     card.getGrade().name());
-            var playable = Boolean.TRUE.equals(card.getIsPlayableThisRound());
+            var playable = Boolean.TRUE.equals(state.getMyRoundPlan().getCardAvailable())
+                    && Boolean.TRUE.equals(card.getIsPlayableThisRound());
             hand.add(new HandCard(dealt, playable));
             if (playable) {
                 cards.add(new PlayableCard(
@@ -168,6 +172,10 @@ final class ObservationMapper {
     }
 
     private static List<PlayableSpecial> specials(PlayerGameStateResponse state, int round) {
+        var plan = state.getMyRoundPlan();
+        if (!Boolean.TRUE.equals(plan.getSpecialAvailable()) || plan.getDeclaration() != null) {
+            return List.of();
+        }
         var jammedUntil = state.getMyJammedUntilRound();
         if (jammedUntil != null && round <= jammedUntil) {
             return List.of();
@@ -179,6 +187,9 @@ final class ObservationMapper {
             }
         }
         var reasons = unavailableReasons(state);
+        if (state.getMyWriting() != null) {
+            exhausted.add(SpecialAction.FORESIGHT);
+        }
         var specials = new ArrayList<PlayableSpecial>();
         for (var special : state.getMySpecialActions()) {
             var action = SpecialAction.valueOf(special.name());
@@ -194,9 +205,13 @@ final class ObservationMapper {
         var reasons = new EnumMap<SpecialAction, String>(SpecialAction.class);
         for (var availability : state.getMySpecialAvailability()) {
             var reason = availability.getUnavailableReason();
-            if (!Boolean.TRUE.equals(availability.getIsAvailableThisRound()) && reason != null) {
-                reasons.put(
-                        SpecialAction.valueOf(availability.getSpecialAction().name()), reason.name());
+            var action = SpecialAction.valueOf(availability.getSpecialAction().name());
+            if (!Boolean.TRUE.equals(availability.getIsAvailableThisRound())) {
+                reasons.put(action, reason == null ? "UNAVAILABLE" : reason.name());
+            } else if (action == SpecialAction.FORESIGHT
+                    && (availability.getForesightModes() == null
+                            || !availability.getForesightModes().contains(ForesightMode.WRITE))) {
+                reasons.put(action, "WRITE_UNAVAILABLE");
             }
         }
         return reasons;

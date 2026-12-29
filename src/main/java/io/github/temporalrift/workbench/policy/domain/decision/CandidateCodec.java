@@ -29,6 +29,9 @@ public final class CandidateCodec {
             case Candidate.Decline _ -> "decline";
             case Candidate.PlayCard(var cardInstanceId, var target) -> join("card", cardInstanceId, encode(target));
             case Candidate.PlaySpecial(var action, var target) -> join("special", action.name(), encode(target));
+            case Candidate.RoundPlan(var card, var special) ->
+                "plan:" + (card == null ? NO_TARGET : encode(card)) + "|"
+                        + (special == null ? NO_TARGET : encode(special));
             case Candidate.Pass _ -> "pass";
             case Candidate.PlayParadoxCard(var cardInstanceId, var target) ->
                 join("paradox-card", cardInstanceId, encode(target));
@@ -49,6 +52,7 @@ public final class CandidateCodec {
                 case "decline" -> new Candidate.Decline();
                 case "card" -> new Candidate.PlayCard(UUID.fromString(parts[1]), decodeTarget(parts[2]));
                 case "special" -> new Candidate.PlaySpecial(SpecialAction.valueOf(parts[1]), decodeTarget(parts[2]));
+                case "plan" -> plan(text.substring("plan:".length()));
                 case "pass" -> new Candidate.Pass();
                 case "paradox-card" ->
                     new Candidate.PlayParadoxCard(
@@ -57,9 +61,25 @@ public final class CandidateCodec {
                 case "ready" -> new Candidate.ConfirmReady();
                 default -> throw new IllegalArgumentException("Unknown candidate kind");
             };
-        } catch (RuntimeException e) {
-            throw new IllegalArgumentException("Not a retained candidate: " + text, e);
+        } catch (RuntimeException _) {
+            throw new IllegalArgumentException("Not a retained candidate");
         }
+    }
+
+    private static Candidate.RoundPlan plan(String payload) {
+        var slots = payload.split("\\|", KEEP_ALL_FIELDS);
+        if (slots.length != 2
+                || !(slots[0].startsWith("card:") || slots[0].equals(NO_TARGET))
+                || !(slots[1].startsWith("special:") || slots[1].equals(NO_TARGET))) {
+            throw new IllegalArgumentException("Invalid round plan slots");
+        }
+        var card = slots[0].equals(NO_TARGET) ? null : (Candidate.PlayCard) decode(slots[0]);
+        var special = slots[1].equals(NO_TARGET) ? null : (Candidate.PlaySpecial) decode(slots[1]);
+        var plan = new Candidate.RoundPlan(card, special);
+        if (!encode(plan).equals("plan:" + payload)) {
+            throw new IllegalArgumentException("Non-canonical round plan");
+        }
+        return plan;
     }
 
     private static Candidate declare(String text) {

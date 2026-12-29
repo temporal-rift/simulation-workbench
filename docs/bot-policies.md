@@ -9,12 +9,10 @@ public band once published, plus an exact weight only when the seat earned it, f
 other participants' identifiers, the board, and the open window. The board holds the current era's public
 Activist declarations, the latest public round summary, the seat's own accepted submissions of the era, the
 game's public Weaver chain (its length, the pending link, and the event of each confirmed link), the events that
-have cascaded in the game, the public scores of the seat and of every other participant, and the open paradoxes;
-every board fact is settled before the window opens, and timers and revisions are never read. Each visible event
-also says whether it is stalled. The observation also carries the table's rules, the paradox rules every
-player knows before the game starts (whether Detonate contests Stabilize, what Stabilize, Detonate and a cascade
-cost, the Tapestry protection mode, whether Chain Conflict is on, the standings format, the chain length that completes a Weaver chain and the number of
-distinct cascaded events that collapse the timeline), read from the case's effective rules. A lane that does not
+have cascaded in the game, public objective marks and the open paradoxes.
+Every board fact is settled before the window opens, and timers and revisions are never read. Each visible event
+also says whether it is stalled. The observation includes the table rules for Tapestry protection,
+Chain Conflict and chain length. A lane that does not
 serve the confirmed link events or the cascaded events reads as having none. Observer evidence, opposing hands or credentials, and
 execution-control state have no field on the type, so they cannot influence a choice. An observation without
 board facts keeps the canonical text it had before the board existed, so retained evidence still compares equal; an
@@ -23,7 +21,7 @@ observation without table rules reads as the served defaults and compares equal 
 | Bundle | Id / version | Behavior |
 |---|---|---|
 | `random` | `random` / `1.0.0` | Uniform seeded draw over the canonically ordered candidates, pass or decline included |
-| `faction-greedy` | `faction-greedy` / `1.0.0` | One recipe for every faction: reads the board, skips wasted actions and specials the table reports unavailable, backs its own commitment, does not feed another player's declaration, plays its faction's counter on its trigger, and chooses paradox cards by its stake and the table's costs |
+| `faction-greedy` | `faction-greedy` / `1.0.0` | Reads the board, skips unavailable actions, backs its commitments, avoids supporting another player's declaration and uses faction counters when triggered |
 | `faction-spread` | `faction-spread` / `1.0.0` | `faction-greedy` with its bets spread over the era's events instead of piled on one outcome, and counterplay against a public chain (see below) |
 
 A manifest references a bundle by `id`, `version`, and `artifactDigest`. The digest is the SHA-256 of the bundle's
@@ -38,10 +36,15 @@ bundle decides fails its test. The fix is to bump the bundle's revision in `Base
 the same commit, which gives the bundle a new digest. `faction-greedy` and `faction-spread` share the recipe and the
 paradox layer, so a change there moves both and both revisions are bumped.
 
-Windows covered: seven-to-five hand selection, declaration or decline, action rounds (every card and
-special target shape, or pass), paradox resolution (card or pass; an empty offer passes), and terminal
-readiness. Candidates are enumerated in one canonical order from published submission shapes and entitled
-state only; the services stay authoritative for legality, resolution, and scoring.
+**Round plans.** Random, greedy, spread and search choose the ability first, then a compatible card
+from the same frozen view. Each slot can have its own target or stay empty. A declaration reserves
+the ability slot. The bot omits unavailable slots and can lock an empty plan. Hand selection uses
+the count on the deal. Declarations, paradox resolution and terminal readiness remain separate windows.
+
+The baseline uses Write for Foresight and targets card slots for Nullify. It does not inspect hidden
+opponent choices. The ledger records both choices together. The game, seat, era, round and encoded
+choices determine a stable plan ID for retries. Only a matching private receipt confirms the choice
+after a lost response. Public readiness alone cannot supply either target.
 
 **Entropy.** Each stream is derived from the policy seed, seat, window key, and rejection count under its own
 domain-separation label. Service entropy is never an input, so equal observation, version, and seed always give
@@ -77,13 +80,8 @@ It has no rule aimed at a faction. A change to any of these rules is a new behav
 
 **Paradox choice and Tapestry.** On top of the recipe:
 
-- *Paradox cards by stake and cost, not habit.* The observation carries the table's announced paradox rules (contest
-  on or off, Stabilize, Detonate and cascade values, the Tapestry rule), read from the case's effective rules. For each
-  affected event the bot values clearing as its stake (3 when an outcome of the event is its own commitment) plus the
-  Stabilize value, and cascading as minus that stake plus the Detonate value while Detonate contests Stabilize, or plus
-  the size of the cascade penalty while it does not. It plays Stabilize when clearing is positive and better, Detonate
-  when cascading is positive, and otherwise the recipe's choice with Stabilize and Detonate excluded. It does not weigh an
-  imminent collapse; only `faction-spread` reads the cascaded events.
+- *Paradox cards.* Under objective rules, the bot tries Stabilize on an event where it has committed
+  to an outcome and Detonate on other events. It only uses cards in the private resolution offer.
 - *Tapestry by protection mode.* Under `CONFLICT_STANDS` (the served default) a second Thread is always wasted and
   Reweave stays allowed with Tapestry armed. Under `ABSORBS` the recipe's own rule holds. Under `BLOCKS_ERASURE` the
   blocked Annihilate leaves the protected link pending, so a second Thread is wasted and Reweave is no escape while
@@ -111,9 +109,7 @@ way under both. It is `faction-greedy` (same recipe, paradox layer, chain contes
 - *No feeding a public link.* A seat other than the Weaver's scores a Push or Swing toward the public pending link's
   outcome `-200`, as toward another participant's declared outcome, unless it is its own commitment.
 - *Break a leading chain.* In paradox resolution a seat other than the Weaver's plays Detonate on a Chain Conflict when
-  the active public chain has at least the chain length minus two confirmed links. A seat that leads the public scores
-  (no other seat higher) also plays Detonate on an open paradox not yet cascaded when the distinct cascaded events
-  already equal the collapse limit minus one. Otherwise the paradox layer decides.
+  the active public chain has at least the chain length minus two confirmed links. Otherwise the paradox layer decides.
 
 Its draws come from the decision's policy entropy, so equal seed, seat, window, rejection count and observation give
 equal decisions; a rejected candidate changes the stream, so the retry redraws.
@@ -128,7 +124,7 @@ of its recipe decides, so it stops spending attempts on specials the game would 
 submissions go out in seat order. A rejected candidate is recorded and excluded. The budget counts
 rejected candidates: while the seat's rejection count is still below the manifest's
 `maxRejectedCandidatesPerWindow`, the policy reselects from a refreshed observation; once the count
-reaches the budget, the seat instead submits an available pass or decline fallback, or returns
+reaches the budget, the seat submits an empty round plan, pass or decline when available, or returns
 `POLICY_EXHAUSTED` (distinct from pass and decline) when none remains unexcluded. So a budget of `1`
 means the first rejection goes straight to the fallback with no policy reselection, and a budget of
 `2` means one policy reselection before the fallback; it never invents a legal choice. A missing acknowledgement is reconciled against accepted
@@ -136,7 +132,9 @@ state before any retry, so an accepted action is never spent twice; a seat whose
 (the runner must reconcile it before submitting again), and a seat shown not to have been spent after one
 resubmission is reported as `NotAccepted`. Either way the results of the other seats are kept.
 
-**Limitations.** Neither policy models authoritative resolution, scoring, or opponents, and terminal readiness has
+Replay stops on a refused recorded choice without substituting a fallback.
+
+**Limitations.** The policies leave resolution and scoring to the services. Terminal readiness has
 no dedicated participant operation in the pinned contracts, so the gateway maps it to the runner's continuation
 signal. Bot results characterize these baselines only and do not establish human balance.
 

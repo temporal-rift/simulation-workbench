@@ -56,16 +56,19 @@ public final class DecisionTranscript {
             for (var line : artifact.split(LINE_SEPARATOR)) {
                 var fields = line.split(FIELD_SEPARATOR, FIELD_COUNT);
                 if (fields.length != FIELD_COUNT) {
-                    throw new IllegalArgumentException("Not a retained decision: " + line);
+                    throw new IllegalArgumentException("Invalid decision transcript");
                 }
                 try {
                     var window = new WindowRef(
                             WindowKind.valueOf(fields[1]),
                             Integer.parseInt(fields[2]),
                             fields[3].isEmpty() ? null : Integer.valueOf(fields[3]));
-                    decisions.put(new Decided(Integer.parseInt(fields[0]), window), CandidateCodec.decode(fields[4]));
-                } catch (IllegalArgumentException e) {
-                    throw new IllegalArgumentException("Not a retained decision: " + line, e);
+                    var key = new Decided(Integer.parseInt(fields[0]), window);
+                    if (decisions.putIfAbsent(key, CandidateCodec.decode(fields[4])) != null) {
+                        throw new IllegalArgumentException("Duplicate seat decision");
+                    }
+                } catch (IllegalArgumentException _) {
+                    throw new IllegalArgumentException("Invalid decision transcript");
                 }
             }
         }
@@ -74,6 +77,23 @@ public final class DecisionTranscript {
 
     public Optional<Candidate> decisionFor(int seatIndex, WindowRef window) {
         return Optional.ofNullable(decisions.get(new Decided(seatIndex, window)));
+    }
+
+    public boolean supportsRoundPlans() {
+        return !decisions.isEmpty()
+                && decisions.entrySet().stream()
+                        .allMatch(entry -> matches(entry.getKey().window().kind(), entry.getValue()));
+    }
+
+    private static boolean matches(WindowKind window, Candidate choice) {
+        return switch (window) {
+            case HAND_SELECTION -> choice instanceof Candidate.KeepHand;
+            case DECLARATION -> choice instanceof Candidate.Declare || choice instanceof Candidate.Decline;
+            case ACTION_ROUND -> choice instanceof Candidate.RoundPlan;
+            case PARADOX_RESOLUTION ->
+                choice instanceof Candidate.PlayParadoxCard || choice instanceof Candidate.PassParadox;
+            case TERMINAL_READINESS -> choice instanceof Candidate.ConfirmReady;
+        };
     }
 
     public int size() {

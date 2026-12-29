@@ -195,7 +195,9 @@ final class ParadoxAwarePolicy implements BotPolicy {
             TableRules rules,
             SearchParameters params) {
         for (var event : observation.events()) {
-            var worth = Worth.of(event, reading, rules, params.value(SearchParameters.STAKE_VALUE));
+            var worth = observation.board().objectiveMarks() == null
+                    ? Worth.of(event, reading, rules, params.value(SearchParameters.STAKE_VALUE))
+                    : Worth.forObjectives(event, reading);
             if (worth.clear() > 0 && worth.clear() > worth.cascade()) {
                 var stabilize = play(available, cards, event.eventId(), CardType.STABILIZE);
                 if (stabilize.isPresent()) {
@@ -217,6 +219,13 @@ final class ParadoxAwarePolicy implements BotPolicy {
      * outcome it committed to there, plus the announced costs of each result.
      */
     private record Worth(int clear, int cascade) {
+
+        // Under objective rules, protect committed outcomes and contest other events without point deltas.
+        static Worth forObjectives(EventView event, BoardReading reading) {
+            boolean committed =
+                    event.outcomes().stream().map(OutcomeView::outcomeId).anyMatch(reading::isCommitment);
+            return committed ? new Worth(1, 0) : new Worth(0, 1);
+        }
 
         static Worth of(EventView event, BoardReading reading, TableRules rules, int stakeValue) {
             var committed =

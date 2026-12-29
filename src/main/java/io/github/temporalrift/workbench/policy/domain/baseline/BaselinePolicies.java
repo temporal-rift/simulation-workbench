@@ -24,15 +24,15 @@ public final class BaselinePolicies {
      * paradox layer and the recipe are shared by {@code faction-greedy} and {@code faction-spread}, so a change there
      * bumps both.
      */
-    static final String RANDOM_REVISION = "1";
+    static final String RANDOM_REVISION = "2";
 
-    static final String FACTION_GREEDY_REVISION = "2";
-    static final String FACTION_SPREAD_REVISION = "2";
+    static final String FACTION_GREEDY_REVISION = "3";
+    static final String FACTION_SPREAD_REVISION = "3";
 
     public static final PolicyBundle RANDOM = bundle(
             RANDOM_ID,
             RANDOM_REVISION,
-            "Uniform seeded draw over the canonically ordered candidates, pass or decline included.",
+            "Seeded choice per open slot, including leaving a slot empty or declining a declaration.",
             new RandomPolicy());
     public static final PolicyBundle FACTION_GREEDY = bundle(
             FACTION_GREEDY_ID,
@@ -71,6 +71,11 @@ public final class BaselinePolicies {
 
     private static PolicyBundle bundle(String id, String revision, String description, BotPolicy policy) {
         return new PolicyBundle(
-                id, VERSION, revision, Sha256.hexUtf8(id + "|" + VERSION + "|" + revision), description, policy);
+                id,
+                VERSION,
+                revision,
+                Sha256.hexUtf8(id + "|" + VERSION + "|" + revision),
+                description,
+                new RoundPlanPolicy(policy));
     }
 }

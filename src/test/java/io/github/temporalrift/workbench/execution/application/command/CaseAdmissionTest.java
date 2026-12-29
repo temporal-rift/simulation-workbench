@@ -20,10 +20,24 @@ import io.github.temporalrift.workbench.execution.domain.run.CaseRules;
 import io.github.temporalrift.workbench.execution.domain.run.LogicalCase;
 import io.github.temporalrift.workbench.execution.domain.run.SeatPlan;
 import io.github.temporalrift.workbench.policy.application.port.in.PlayDecisionWindowUseCase.SeatPolicy;
+import io.github.temporalrift.workbench.policy.domain.baseline.BaselinePolicies;
+import io.github.temporalrift.workbench.policy.domain.baseline.FactionSearchBundle;
 import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
 import io.github.temporalrift.workbench.shared.game.Faction;
 
 class CaseAdmissionTest {
+    @Test
+    void admitsCurrentBundlesBeforeOpeningTheLane() {
+        var rules = new CaseRules(new TreeMap<>(), "a".repeat(64));
+        for (var bundle : List.of(
+                BaselinePolicies.RANDOM,
+                BaselinePolicies.FACTION_GREEDY,
+                BaselinePolicies.FACTION_SPREAD,
+                FactionSearchBundle.defaults())) {
+            CaseDriver.requirePlayable(rules, List.of(new SeatPolicy(0, "current", bundle.policy(), 1)));
+        }
+    }
+
     @Test
     void incompatibleReplayPreservesInterruptedEvidenceAndNeverOpensTheLane() {
         var evidence = mock(EvidenceLedger.class);

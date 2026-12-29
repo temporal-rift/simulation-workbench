@@ -18,6 +18,7 @@ import io.github.temporalrift.workbench.policy.domain.baseline.BaselinePolicies;
 import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
 import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
 import io.github.temporalrift.workbench.policy.domain.decision.PolicyDecision;
+import io.github.temporalrift.workbench.policy.domain.decision.PolicyEntropy;
 import io.github.temporalrift.workbench.policy.domain.decision.Reconciliation;
 import io.github.temporalrift.workbench.policy.domain.decision.SubmissionOutcome;
 import io.github.temporalrift.workbench.policy.domain.decision.Target;
@@ -29,6 +30,34 @@ import io.github.temporalrift.workbench.shared.game.Faction;
 class DecisionWindowServiceTest {
 
     private static final int BUDGET = 3;
+
+    @Test
+    void refusalOfAnExactReplayCannotBeReplacedByAnEmptyPlan() {
+        var gateway = new FakeGateway();
+        gateway.observations.put(0, PolicyFixtures.actionRound(Faction.ERASERS));
+        gateway.rejectFirst = 1;
+        var policy = new BotPolicy() {
+            @Override
+            public boolean supportsRoundPlans() {
+                return true;
+            }
+
+            @Override
+            public boolean allowsFallback() {
+                return false;
+            }
+
+            @Override
+            public PolicyDecision decide(
+                    EntitledObservation observation, Set<Candidate> excluded, PolicyEntropy entropy) {
+                return excluded.isEmpty()
+                        ? BaselinePolicies.FACTION_GREEDY.policy().decide(observation, excluded, entropy)
+                        : new PolicyDecision.Exhausted();
+            }
+        };
+        assertThat(play(gateway, policy, 1)).isInstanceOf(DecisionResult.PolicyExhausted.class);
+        assertThat(gateway.submissions).isEmpty();
+    }
 
     @Test
     void everySeatIsObservedAndDecidedBeforeAnySubmission() {
@@ -75,7 +104,7 @@ class DecisionWindowServiceTest {
         var result = play(gateway, BaselinePolicies.FACTION_GREEDY.policy());
 
         var submitted = (DecisionResult.Submitted) result;
-        assertThat(submitted.candidate()).isEqualTo(new Candidate.Pass());
+        assertThat(submitted.candidate()).isEqualTo(new Candidate.RoundPlan(null, null));
         assertThat(submitted.rejectionCodes()).hasSize(BUDGET);
     }
 

@@ -1,5 +1,6 @@
 package io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lane;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +23,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.DeclarationMod
 import io.github.temporalrift.workbench.policy.domain.observation.PublicBand;
 import io.github.temporalrift.workbench.shared.game.CardGrade;
 import io.github.temporalrift.workbench.shared.game.CardType;
+import io.github.temporalrift.workbench.shared.game.SpecialAction;
 import io.github.temporalrift.workbench.shared.window.WindowKind;
 
 /**
@@ -109,11 +111,28 @@ final class BoardMapper {
     }
 
     private static List<Board.OwnSubmission> ownSubmissions(PlayerGameStateResponse state) {
-        return state.getMySubmissions().stream()
+        var own = new ArrayList<Board.OwnSubmission>();
+        var writing = state.getMyWriting();
+        // Read exposes the actor's current writing without the round in which it was accepted.
+        if (writing != null) {
+            own.add(new Board.OwnSubmission(
+                    WindowKind.ACTION_ROUND,
+                    null,
+                    null,
+                    null,
+                    SpecialAction.FORESIGHT,
+                    writing.getEventId(),
+                    writing.getOutcomeId(),
+                    null,
+                    List.of(),
+                    List.of()));
+        }
+        state.getMySubmissions().stream()
                 .filter(submission -> Objects.equals(submission.getEraNumber(), state.getEraNumber())
                         && submission.getStatus() == MySubmission.StatusEnum.ACCEPTED)
                 .map(BoardMapper::ownSubmission)
-                .toList();
+                .forEach(own::add);
+        return List.copyOf(own);
     }
 
     private static Board.OwnSubmission ownSubmission(MySubmission submission) {
