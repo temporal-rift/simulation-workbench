@@ -42,13 +42,7 @@ record RoundPlanPolicy(BotPolicy strategy) implements BotPolicy {
                                 && (special == null || special.action() != SpecialAction.ANNIHILATE))
                 .toList();
         var cardView = view(observation, round, cards, List.of());
-        var refused = new HashSet<Candidate>();
-        for (var candidate : excluded) {
-            if (candidate instanceof Candidate.RoundPlan(var card, var ability) && Objects.equals(ability, special)) {
-                refused.add(card == null ? new Candidate.Pass() : card);
-            }
-        }
-        var cardChoice = strategy.decide(cardView, refused, entropy);
+        var cardChoice = strategy.decide(cardView, excludedCards(excluded, special), entropy);
         var card = cardChoice instanceof PolicyDecision.Chosen(Candidate.PlayCard value) ? value : null;
         var plan = new Candidate.RoundPlan(card, special);
         if (!excluded.contains(plan)) {
@@ -56,6 +50,16 @@ record RoundPlanPolicy(BotPolicy strategy) implements BotPolicy {
         }
         var empty = new Candidate.RoundPlan(null, null);
         return excluded.contains(empty) ? new PolicyDecision.Exhausted() : new PolicyDecision.Chosen(empty);
+    }
+
+    private static Set<Candidate> excludedCards(Set<Candidate> excluded, Candidate.PlaySpecial special) {
+        var refused = new HashSet<Candidate>();
+        for (var candidate : excluded) {
+            if (candidate instanceof Candidate.RoundPlan(var card, var ability) && Objects.equals(ability, special)) {
+                refused.add(card == null ? new Candidate.Pass() : card);
+            }
+        }
+        return refused;
     }
 
     private static EntitledObservation view(

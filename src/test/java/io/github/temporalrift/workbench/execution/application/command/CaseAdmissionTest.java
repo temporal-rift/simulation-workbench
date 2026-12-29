@@ -1,5 +1,6 @@
 package io.github.temporalrift.workbench.execution.application.command;
 
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -34,7 +35,8 @@ class CaseAdmissionTest {
                 BaselinePolicies.FACTION_GREEDY,
                 BaselinePolicies.FACTION_SPREAD,
                 FactionSearchBundle.defaults())) {
-            CaseDriver.requirePlayable(rules, List.of(new SeatPolicy(0, "current", bundle.policy(), 1)));
+            var seats = List.of(new SeatPolicy(0, bundle.id(), bundle.policy(), 1));
+            assertThatNoException().isThrownBy(() -> CaseDriver.requirePlayable(rules, seats));
         }
     }
 

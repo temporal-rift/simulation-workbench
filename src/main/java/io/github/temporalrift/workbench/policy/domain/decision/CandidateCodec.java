@@ -17,6 +17,7 @@ public final class CandidateCodec {
     private static final String SEPARATOR = ":";
     private static final String LIST_SEPARATOR = ",";
     private static final String NO_TARGET = "-";
+    private static final String PLAN_PREFIX = "plan:";
     private static final int KEEP_ALL_FIELDS = -1;
 
     private CandidateCodec() {}
@@ -30,7 +31,7 @@ public final class CandidateCodec {
             case Candidate.PlayCard(var cardInstanceId, var target) -> join("card", cardInstanceId, encode(target));
             case Candidate.PlaySpecial(var action, var target) -> join("special", action.name(), encode(target));
             case Candidate.RoundPlan(var card, var special) ->
-                "plan:" + (card == null ? NO_TARGET : encode(card)) + "|"
+                PLAN_PREFIX + (card == null ? NO_TARGET : encode(card)) + "|"
                         + (special == null ? NO_TARGET : encode(special));
             case Candidate.Pass _ -> "pass";
             case Candidate.PlayParadoxCard(var cardInstanceId, var target) ->
@@ -52,7 +53,7 @@ public final class CandidateCodec {
                 case "decline" -> new Candidate.Decline();
                 case "card" -> new Candidate.PlayCard(UUID.fromString(parts[1]), decodeTarget(parts[2]));
                 case "special" -> new Candidate.PlaySpecial(SpecialAction.valueOf(parts[1]), decodeTarget(parts[2]));
-                case "plan" -> plan(text.substring("plan:".length()));
+                case "plan" -> plan(text.substring(PLAN_PREFIX.length()));
                 case "pass" -> new Candidate.Pass();
                 case "paradox-card" ->
                     new Candidate.PlayParadoxCard(
@@ -76,7 +77,7 @@ public final class CandidateCodec {
         var card = slots[0].equals(NO_TARGET) ? null : (Candidate.PlayCard) decode(slots[0]);
         var special = slots[1].equals(NO_TARGET) ? null : (Candidate.PlaySpecial) decode(slots[1]);
         var plan = new Candidate.RoundPlan(card, special);
-        if (!encode(plan).equals("plan:" + payload)) {
+        if (!encode(plan).equals(PLAN_PREFIX + payload)) {
             throw new IllegalArgumentException("Non-canonical round plan");
         }
         return plan;
