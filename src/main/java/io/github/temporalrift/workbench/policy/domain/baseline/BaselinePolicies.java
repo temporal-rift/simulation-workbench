@@ -7,7 +7,7 @@ import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
 import io.github.temporalrift.workbench.shared.text.Sha256;
 
 /**
- * The baseline bundles: {@code random}, {@code faction-greedy} and {@code faction-spread}, one of each. Each artifact
+ * The baseline bundles include independent and joint decision strategies. Each artifact
  * digest hashes the bundle id, version and behavior revision, so a changed behavior needs a new revision. A criterion
  * names a policy by its id only and resolves it to the one bundle of that id.
  */
@@ -28,6 +28,7 @@ public final class BaselinePolicies {
 
     static final String FACTION_GREEDY_REVISION = "5";
     static final String FACTION_SPREAD_REVISION = "5";
+    static final String FACTION_UTILITY_REVISION = "1";
 
     public static final PolicyBundle RANDOM = bundle(
             RANDOM_ID,
@@ -50,7 +51,14 @@ public final class BaselinePolicies {
                     + " collapse.",
             new FactionSpreadPolicy());
 
-    private static final List<PolicyBundle> ALL = List.of(RANDOM, FACTION_GREEDY, FACTION_SPREAD);
+    public static final String FACTION_UTILITY_ID = "faction-utility";
+    public static final PolicyBundle FACTION_UTILITY = bundle(
+            FACTION_UTILITY_ID,
+            FACTION_UTILITY_REVISION,
+            "Ranks complete plans using visible threats, commitments and available card support.",
+            new JointUtilityPolicy());
+
+    private static final List<PolicyBundle> ALL = List.of(RANDOM, FACTION_GREEDY, FACTION_SPREAD, FACTION_UTILITY);
 
     private BaselinePolicies() {}
 
@@ -76,6 +84,6 @@ public final class BaselinePolicies {
                 revision,
                 Sha256.hexUtf8(id + "|" + VERSION + "|" + revision),
                 description,
-                new RoundPlanPolicy(policy));
+                policy.supportsRoundPlans() ? policy : new RoundPlanPolicy(policy));
     }
 }

@@ -170,7 +170,7 @@ record RoundPlanPolicy(BotPolicy strategy) implements BotPolicy {
                 observation.rules());
     }
 
-    private static boolean inWindow(SpecialAction action, ActionRound round) {
+    static boolean inWindow(SpecialAction action, ActionRound round) {
         return switch (action) {
             case RALLY, MOMENTUM -> false;
             case ANNIHILATE -> round.round() == 2;
@@ -181,7 +181,7 @@ record RoundPlanPolicy(BotPolicy strategy) implements BotPolicy {
     }
 
     /** Ranking can use an outcome even when only its event is part of the command. */
-    private static Candidate.PlaySpecial submitted(Candidate.PlaySpecial choice) {
+    static Candidate.PlaySpecial submitted(Candidate.PlaySpecial choice) {
         return switch (choice.action()) {
             case TAPESTRY, OBSCURE -> new Candidate.PlaySpecial(choice.action(), null);
             case FULFILLMENT ->

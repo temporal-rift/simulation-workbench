@@ -12,6 +12,13 @@ import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
  * layer shared by {@code faction-greedy} and {@code faction-spread} moves both hashes, so both revisions are bumped.
  */
 class BundleBehaviorPinningTest {
+    @Test
+    void utilityDecidesAsRecorded() {
+        assertPinned(
+                BaselinePolicies.FACTION_UTILITY_ID,
+                BaselinePolicies.FACTION_UTILITY.policy(),
+                "1766e3bdbd9d4d58018be6ffe1fdc5fc629962107d7e6e4f4612689f40864b8c");
+    }
 
     private static final String RANDOM = "9a5dbce2634bbfbdfa72f54df9ae9e1eb50996aef81be7e8b10f5b016bb2dece";
     private static final String FACTION_GREEDY = "4854890bba7076515fb4eccc09069be6f98a6bdda0dc92b156ada1e9a5d812fc";

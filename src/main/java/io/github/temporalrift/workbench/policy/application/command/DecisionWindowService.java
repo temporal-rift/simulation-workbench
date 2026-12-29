@@ -63,9 +63,14 @@ public class DecisionWindowService implements PlayDecisionWindowUseCase {
         var excluded = new LinkedHashSet<Candidate>();
         var codes = new ArrayList<String>();
         var decision = first;
+        boolean forced = false;
         while (decision instanceof PolicyDecision.Chosen(var candidate)) {
             switch (submitConfirmed(seat.seatIndex(), candidate)) {
                 case Confirmation.Accepted(var accepted, var recovered) -> {
+                    // Only empty action rounds lose both slots. Declines and paradox passes have different costs.
+                    if (accepted instanceof Candidate.RoundPlan plan && plan.isFallback()) {
+                        timings.passed(seat.policyId(), initial.faction(), forced);
+                    }
                     return new DecisionResult.Submitted(accepted, codes, recovered);
                 }
                 case Confirmation.NotAccepted() -> {
@@ -75,13 +80,15 @@ public class DecisionWindowService implements PlayDecisionWindowUseCase {
                     return new DecisionResult.ReconciliationPending(candidate, codes);
                 }
                 case Confirmation.Rejected(var code) -> {
+                    timings.rejected(seat.policyId(), initial.faction(), code);
                     excluded.add(candidate);
                     codes.add(code);
                     var refreshed = gateway.observe(seat.seatIndex());
                     if (!initial.window().ref().equals(refreshed.window().ref())) {
                         return new DecisionResult.PolicyExhausted(codes);
                     }
-                    decision = seat.policy().allowsFallback() && codes.size() >= maxRejectedCandidates
+                    forced = seat.policy().allowsFallback() && codes.size() >= maxRejectedCandidates;
+                    decision = forced
                             ? fallback(seat, refreshed, excluded)
                             : decide(seat, refreshed, excluded, codes.size());
                 }

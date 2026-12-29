@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +29,34 @@ import io.github.temporalrift.workbench.policy.domain.port.out.ParticipantGatewa
 import io.github.temporalrift.workbench.shared.game.Faction;
 
 class DecisionWindowServiceTest {
+    @Test
+    void countsRejectedAttemptsSeparatelyFromAcceptedPasses() {
+        var gateway = new FakeGateway();
+        gateway.observations.put(0, PolicyFixtures.actionRound(Faction.ERASERS));
+        gateway.rejectFirst = 2;
+        var outcomes = new ArrayList<String>();
+        var timings = new DecisionTimings() {
+            @Override
+            public PolicyDecision time(String policyId, Supplier<PolicyDecision> decision) {
+                return decision.get();
+            }
+
+            @Override
+            public void rejected(String policyId, Faction faction, String code) {
+                outcomes.add(code);
+            }
+
+            @Override
+            public void passed(String policyId, Faction faction, boolean forced) {
+                outcomes.add(forced ? "forced" : "chosen");
+            }
+        };
+        var service = new DecisionWindowService(gateway, timings);
+        service.play(List.of(new SeatPolicy(0, "test", BaselinePolicies.FACTION_GREEDY.policy(), 5)), 2);
+        BotPolicy pass = (view, excluded, entropy) -> new PolicyDecision.Chosen(new Candidate.RoundPlan(null, null));
+        service.play(List.of(new SeatPolicy(0, "test", pass, 5)), 2);
+        assertThat(outcomes).containsExactly("422-03", "422-03", "forced", "chosen");
+    }
 
     private static final int BUDGET = 3;
 
