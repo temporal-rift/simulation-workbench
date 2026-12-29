@@ -134,8 +134,8 @@ public class HttpCaseLane implements CaseLane {
                 () -> sessionRef.get().isSettled(),
                 pacing.waits(),
                 rules,
-                (seat, state) ->
-                        attribution.record(context.seats().get(seat.seatIndex()).policyId(), seat.playerId(), state));
+                (seat, state) -> attribution.countTerminal(
+                        context.seats().get(seat.seatIndex()).policyId(), seat.playerId(), state));
         var recorder = new StepRecorder(
                 evidence,
                 context.caseId(),

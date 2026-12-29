@@ -42,6 +42,7 @@ public final class ObservationJson {
             .addMixIn(PlayableSpecial.class, ReasonWhenUnavailable.class)
             .addMixIn(EventView.class, StalledWhenTrue.class)
             .addMixIn(Board.class, FactsWhenKnown.class)
+            .addMixIn(Board.OwnSubmission.class, ReceiptWhenPresent.class)
             .addMixIn(Board.ChainView.class, ConfirmedEventsWhenKnown.class)
             .addMixIn(Board.Scores.class, DerivedScores.class)
             .addMixIn(TableRules.class, ChainRulesWhenKnown.class)
@@ -137,6 +138,11 @@ public final class ObservationJson {
     }
 
     /** A board without cascaded events or scores keeps the text it had before they existed. */
+    private interface ReceiptWhenPresent {
+        @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+        boolean writingReceipt();
+    }
+
     private interface FactsWhenKnown {
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         List<UUID> cascadedEventIds();

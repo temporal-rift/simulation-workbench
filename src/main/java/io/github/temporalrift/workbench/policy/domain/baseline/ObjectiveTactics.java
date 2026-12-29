@@ -13,7 +13,6 @@ import io.github.temporalrift.workbench.policy.domain.decision.Target;
 import io.github.temporalrift.workbench.policy.domain.observation.DealtCard;
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
 import io.github.temporalrift.workbench.policy.domain.observation.EventView;
-import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.shared.game.CardType;
 import io.github.temporalrift.workbench.shared.game.Faction;
 import io.github.temporalrift.workbench.shared.game.SpecialAction;
@@ -22,7 +21,7 @@ import io.github.temporalrift.workbench.shared.game.SpecialAction;
 final class ObjectiveTactics {
     private ObjectiveTactics() {}
 
-    static Candidate.PlaySpecial ability(EntitledObservation view, Set<Candidate> refused) {
+    static Candidate.PlaySpecial ability(EntitledObservation view, Set<Candidate> refused, int tapestryThreshold) {
         if (view.faction() != Faction.WEAVERS) {
             return null;
         }
@@ -48,7 +47,7 @@ final class ObjectiveTactics {
                 return move;
             }
         }
-        return chain.confirmedLinks() < 2
+        return chain.confirmedLinks() < tapestryThreshold
                 ? null
                 : open.stream()
                         .filter(s -> s.action() == SpecialAction.TAPESTRY)
@@ -60,11 +59,8 @@ final class ObjectiveTactics {
         if (event.stalled() || matches && !event.openingMatch()) {
             return true;
         }
-        int best = event.outcomes().stream()
-                .mapToInt(OutcomeView::knownWeight)
-                .max()
-                .orElse(0);
-        return event.outcomes().stream().noneMatch(o -> o.outcomeId().equals(outcome) && o.knownWeight() == best);
+        int best = event.outcomes().stream().mapToInt(BoardReading::key).max().orElse(0);
+        return event.outcomes().stream().noneMatch(o -> o.outcomeId().equals(outcome) && BoardReading.key(o) == best);
     }
 
     private static Candidate.PlaySpecial bestLink(

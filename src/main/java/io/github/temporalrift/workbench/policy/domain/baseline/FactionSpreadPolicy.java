@@ -43,6 +43,10 @@ final class FactionSpreadPolicy implements BotPolicy {
         }
     }
 
+    int tapestryThreshold() {
+        return params.get(Faction.WEAVERS).value(SearchParameters.TAPESTRY_LINKS);
+    }
+
     @Override
     public PolicyDecision decide(EntitledObservation observation, Set<Candidate> excluded, PolicyEntropy entropy) {
         var scoped = params.get(observation.faction());

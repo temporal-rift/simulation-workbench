@@ -8,6 +8,7 @@ import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
 import io.github.temporalrift.workbench.policy.domain.decision.Target;
 import io.github.temporalrift.workbench.policy.domain.observation.Board;
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
+import io.github.temporalrift.workbench.shared.game.SpecialAction;
 import io.github.temporalrift.workbench.shared.window.WindowKind;
 
 /** Owned by one attempt. Only the acting seat's acknowledged commitments enter its next observation. */
@@ -22,10 +23,13 @@ final class ConfirmedPlans {
         }
         var ref = view.window().ref();
         var special = plan.special();
-        var target = special.target() instanceof Target.EventOutcome pair ? pair : null;
-        var event = special.target() instanceof Target.Events events
-                ? events.eventIds().getFirst()
-                : target == null ? null : target.eventId();
+        var target = special.target() instanceof Target.Preview(var writing) ? writing : special.target();
+        var event = switch (target) {
+            case Target.Events(var ids) -> ids.getFirst();
+            case Target.EventOutcome(var id, _) -> id;
+            case null, default -> null;
+        };
+        var outcome = target instanceof Target.EventOutcome(_, var id) ? id : null;
         accepted.put(
                 new Key(view.seatIndex(), ref.era(), ref.round()),
                 new Board.OwnSubmission(
@@ -35,10 +39,11 @@ final class ConfirmedPlans {
                         null,
                         special.action(),
                         event,
-                        target == null ? null : target.outcomeId(),
+                        outcome,
                         null,
                         null,
-                        null));
+                        null,
+                        special.action() == SpecialAction.FORESIGHT));
     }
 
     EntitledObservation restore(EntitledObservation view) {

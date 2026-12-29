@@ -3,6 +3,7 @@ package io.github.temporalrift.workbench.policy.domain.baseline;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,7 @@ import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
 import io.github.temporalrift.workbench.policy.domain.decision.PolicyDecision;
 import io.github.temporalrift.workbench.policy.domain.decision.PolicyEntropy;
 import io.github.temporalrift.workbench.policy.domain.decision.Target;
+import io.github.temporalrift.workbench.policy.domain.observation.Band;
 import io.github.temporalrift.workbench.policy.domain.observation.Board;
 import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow;
 import io.github.temporalrift.workbench.policy.domain.observation.DeclarationMode;
@@ -20,6 +22,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.EventView;
 import io.github.temporalrift.workbench.policy.domain.observation.HandCard;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableCard;
+import io.github.temporalrift.workbench.policy.domain.observation.PublicBand;
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
 import io.github.temporalrift.workbench.shared.game.CardType;
 import io.github.temporalrift.workbench.shared.game.Faction;
@@ -82,6 +85,27 @@ class ObjectiveTacticsTest {
         assertThat(choose(Faction.WEAVERS, 2, board, events).special().action()).isEqualTo(SpecialAction.REWEAVE);
         assertThat(choose(Faction.WEAVERS, 2, board, List.of(EVENT)).special().action())
                 .isEqualTo(SpecialAction.TAPESTRY);
+    }
+
+    @Test
+    void scopedThresholdDelaysProtectionAndVisibleRiskAllowsMovement() {
+        var pending = new Board.PendingLink(EVENT.eventId(), PolicyFixtures.A_HIGH);
+        var chain = new Board.ChainView(Board.ChainStatus.ACTIVE, 2, pending);
+        var board = new Board(List.of(), null, List.of(), chain, List.of());
+        var round =
+                new DecisionWindow.ActionRound(2, 2, List.of(), List.of(), PolicyFixtures.specialsOf(Faction.WEAVERS));
+        var view = new EntitledObservation(0, Faction.WEAVERS, List.of(EVENT), List.of(), round, board);
+        var key = SearchParameters.scoped(SearchParameters.TAPESTRY_LINKS, Faction.WEAVERS);
+        var policy = new FactionSpreadPolicy(SearchParameters.of(Map.of(key, 4)));
+        assertThat(ObjectiveTactics.ability(view, Set.of(), policy.tapestryThreshold()))
+                .isNull();
+        var changed = new EventView(
+                EVENT.eventId(),
+                List.of(
+                        new OutcomeView(PolicyFixtures.A_HIGH, 50, null, new PublicBand(Band.LOW, 2)),
+                        new OutcomeView(PolicyFixtures.A_LOW, 35, null, new PublicBand(Band.HIGH, 2))));
+        assertThat(choose(Faction.WEAVERS, 2, board, List.of(changed)).special().action())
+                .isEqualTo(SpecialAction.REWEAVE);
     }
 
     private static Candidate.RoundPlan choose(Faction faction, int number, Board board, List<EventView> events) {

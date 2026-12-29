@@ -172,6 +172,16 @@ final class ObservationMapper {
                 observation(seatIndex, playerId, state, window, state.getActiveEvents()), state.getEraNumber(), round);
     }
 
+    private static Set<SpecialAction> exhaustedActions(PlayerGameStateResponse state) {
+        var exhausted = EnumSet.noneOf(SpecialAction.class);
+        for (var budget : state.getMySpecialBudgets()) {
+            if (budget.getRemainingUsesThisEra() == 0 || budget.getRemainingUsesThisGame() == 0) {
+                exhausted.add(SpecialAction.valueOf(budget.getSpecialAction().name()));
+            }
+        }
+        return exhausted;
+    }
+
     private static List<PlayableSpecial> specials(PlayerGameStateResponse state, int round) {
         var plan = state.getMyRoundPlan();
         if (!Boolean.TRUE.equals(plan.getSpecialAvailable()) || plan.getDeclaration() != null) {
@@ -181,12 +191,7 @@ final class ObservationMapper {
         if (jammedUntil != null && round <= jammedUntil) {
             return List.of();
         }
-        var exhausted = EnumSet.noneOf(SpecialAction.class);
-        for (var budget : state.getMySpecialBudgets()) {
-            if (budget.getRemainingUsesThisEra() == 0 || budget.getRemainingUsesThisGame() == 0) {
-                exhausted.add(SpecialAction.valueOf(budget.getSpecialAction().name()));
-            }
-        }
+        var exhausted = exhaustedActions(state);
         var reasons = unavailableReasons(state);
         var forecast = forecast(state);
         if (forecast != null) {

@@ -33,6 +33,23 @@ class ConfirmedPlansTest {
         }
     }
 
+    @Test
+    void combinedWritingRetainsPrivateCoordinatesWithoutInventingAnActiveWriting() {
+        var memory = new ConfirmedPlans();
+        var writing = new Target.EventOutcome(PolicyFixtures.EVENT_A, PolicyFixtures.A_HIGH);
+        var plan = new Candidate.RoundPlan(
+                null, new Candidate.PlaySpecial(SpecialAction.FORESIGHT, new Target.Preview(writing)));
+        memory.remember(view(0, 1, 1), plan);
+        var next = memory.restore(view(0, 1, 2));
+        var entries = ObservationJson.parse(ObservationJson.of(next)).board().ownSubmissions();
+        assertThat(entries).singleElement().satisfies(entry -> {
+            assertThat(entry.eventId()).isEqualTo(writing.eventId());
+            assertThat(entry.outcomeId()).isEqualTo(writing.outcomeId());
+            assertThat(entry.writingReceipt()).isTrue();
+        });
+        assertThat(memory.restore(view(1, 1, 2)).board().ownSubmissions()).isEmpty();
+    }
+
     private static EntitledObservation view(int seat, int era, int round) {
         return new EntitledObservation(
                 seat,

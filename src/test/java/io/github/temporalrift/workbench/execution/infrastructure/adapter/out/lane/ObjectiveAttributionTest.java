@@ -25,7 +25,7 @@ class ObjectiveAttributionTest {
                                 2, UUID.randomUUID(), event, false, EraObjectiveEvaluation.ReasonEnum.CANCELLED)));
         var registry = new SimpleMeterRegistry();
         try {
-            ObjectiveAttribution.counters(registry).record("random", actor, state);
+            ObjectiveAttribution.counters(registry).countTerminal("random", actor, state);
             assertThat(registry.getMeters()).hasSize(1);
             assertThat(registry.get("workbench.objective.evaluations")
                             .tags("reason", "QUALIFIED", "policy", "random", "faction", "WEAVERS")

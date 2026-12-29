@@ -91,7 +91,8 @@ public final class CandidateGenerator {
                         .anyMatch(view -> trailing(view, outcome));
             case FULFILLMENT ->
                 board.ownSubmissions().stream()
-                        .anyMatch(own -> own.special() == SpecialAction.FORESIGHT
+                        .anyMatch(own -> !own.writingReceipt()
+                                && own.special() == SpecialAction.FORESIGHT
                                 && event.equals(own.eventId())
                                 && outcome.equals(own.outcomeId()));
             case THREAD, REWEAVE ->

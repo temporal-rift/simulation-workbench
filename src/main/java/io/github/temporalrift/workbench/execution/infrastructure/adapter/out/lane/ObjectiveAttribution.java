@@ -11,7 +11,7 @@ import io.github.temporalrift.workbench.execution.infrastructure.adapter.out.lan
 public interface ObjectiveAttribution {
     ObjectiveAttribution NONE = (_, _, _) -> {};
 
-    void record(String policy, UUID actor, PlayerGameStateResponse state);
+    void countTerminal(String policy, UUID actor, PlayerGameStateResponse state);
 
     static ObjectiveAttribution counters(MeterRegistry registry) {
         return (policy, actor, state) -> {

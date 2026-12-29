@@ -36,26 +36,18 @@ record RoundPlanPolicy(BotPolicy strategy) implements BotPolicy {
                 .toList();
         var specialView = view(observation, round, List.of(), specials);
         var exhausted = refusedRewrites(excluded);
+        var forecast = specials.stream()
+                .map(PlayableSpecial::forecast)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
         while (true) {
-            var forecast = specials.stream()
-                    .map(PlayableSpecial::forecast)
-                    .filter(Objects::nonNull)
-                    .findFirst()
-                    .orElse(null);
             var preferred = preferred(specialView, forecast, exhausted);
             var decision = preferred == null
                     ? strategy.decide(specialView, exhausted, entropy)
                     : new PolicyDecision.Chosen(preferred);
             var choice = decision instanceof PolicyDecision.Chosen(var selected) ? selected : new Candidate.Pass();
-            var special = choice instanceof Candidate.PlaySpecial value ? submitted(value) : null;
-            if (special != null
-                    && special.action() == SpecialAction.FORESIGHT
-                    && forecast != null
-                    && forecast.preview()
-                    && special.target() instanceof Target.EventOutcome writing
-                    && directed()) {
-                special = new Candidate.PlaySpecial(SpecialAction.FORESIGHT, new Target.Preview(writing));
-            }
+            var special = submittedChoice(choice, forecast);
             var plan = chooseCard(observation, round, special, excluded, entropy);
             if (!excluded.contains(plan)) {
                 return new PolicyDecision.Chosen(plan);
@@ -80,6 +72,19 @@ record RoundPlanPolicy(BotPolicy strategy) implements BotPolicy {
         }
     }
 
+    private Candidate.PlaySpecial submittedChoice(Candidate choice, PlayableSpecial.Forecast forecast) {
+        var special = choice instanceof Candidate.PlaySpecial value ? submitted(value) : null;
+        if (special != null
+                && special.action() == SpecialAction.FORESIGHT
+                && forecast != null
+                && forecast.preview()
+                && special.target() instanceof Target.EventOutcome writing
+                && directed()) {
+            special = new Candidate.PlaySpecial(SpecialAction.FORESIGHT, new Target.Preview(writing));
+        }
+        return special;
+    }
+
     private Candidate.PlaySpecial preferred(
             EntitledObservation view, PlayableSpecial.Forecast forecast, Set<Candidate> refused) {
         if (!directed()) {
@@ -92,7 +97,10 @@ record RoundPlanPolicy(BotPolicy strategy) implements BotPolicy {
             var intent = new Candidate.PlaySpecial(SpecialAction.FORESIGHT, target);
             return refused.contains(intent) ? null : intent;
         }
-        return ObjectiveTactics.ability(view, refused);
+        int threshold = strategy instanceof FactionSpreadPolicy spread
+                ? spread.tapestryThreshold()
+                : FactionRecipePolicy.TAPESTRY_LINKS;
+        return ObjectiveTactics.ability(view, refused, threshold);
     }
 
     private boolean directed() {

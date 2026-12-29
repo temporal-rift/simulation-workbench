@@ -142,7 +142,9 @@ final class BoardReading {
     }
 
     private void readOwnSubmissions(List<Board.OwnSubmission> submissions) {
+        // A confirmed writing can subsequently be cancelled or erased. Only the projection establishes a live target.
         var actions = submissions.stream()
+                .filter(own -> !own.writingReceipt())
                 .filter(own -> own.window() == WindowKind.ACTION_ROUND || own.window() == WindowKind.DECLARATION)
                 .sorted(Comparator.comparing(own -> own.round() == null ? 0 : own.round()))
                 .toList();
