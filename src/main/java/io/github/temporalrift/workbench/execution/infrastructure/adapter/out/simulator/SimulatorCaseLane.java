@@ -43,7 +43,8 @@ final class SimulatorCaseLane implements CaseLane {
                         runtime.router(),
                         hosting.evidence(),
                         hosting.objectMapper(),
-                        new SimulatorEventObserver.Target(scopeId, attemptId, gameId)));
+                        new SimulatorEventObserver.Target(scopeId, attemptId, gameId)),
+                hosting.attribution());
         hosted = new HttpCaseLane(
                 endpoints,
                 hosting.clients(),

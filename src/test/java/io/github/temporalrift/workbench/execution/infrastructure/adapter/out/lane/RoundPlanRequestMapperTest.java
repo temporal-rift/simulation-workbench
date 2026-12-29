@@ -50,6 +50,17 @@ class RoundPlanRequestMapperTest {
     }
 
     @Test
+    void canCounterAnAbilityWithoutReadingTheOpposingPlan() {
+        var opponent = UUID.randomUUID();
+        var plan = new Candidate.RoundPlan(
+                new Candidate.PlayCard(UUID.randomUUID(), new Target.Players(List.of(opponent), true)), null);
+        assertThat(RoundPlanRequestMapper.request(game, player, 1, 2, plan)
+                        .getCard()
+                        .getNullifyTargets())
+                .containsExactly(new RoundSlotTarget(opponent, RoundSlotTarget.SlotEnum.SPECIAL));
+    }
+
+    @Test
     void targetsCardSlotsWithoutReadingOpponentPlansAndWritesTheSelectedOutcome() {
         var opponents = List.of(UUID.randomUUID(), UUID.randomUUID());
         var plan = new Candidate.RoundPlan(
@@ -63,6 +74,21 @@ class RoundPlanRequestMapperTest {
         assertThat(request.getCard().getTargetEventIds()).isNull();
         assertThat(request.getSpecial().getForesightMode()).isEqualTo(ForesightMode.WRITE);
         assertThat(request.getSpecial().getTargetOutcomeId()).isEqualTo(outcome);
+    }
+
+    @Test
+    void distinguishesPreviewWritingAndReservation() {
+        var preview = new Candidate.PlaySpecial(
+                SpecialAction.FORESIGHT, new Target.Preview(new Target.EventOutcome(event, outcome)));
+        var request = RoundPlanRequestMapper.request(game, player, 1, 1, new Candidate.RoundPlan(null, preview));
+        assertThat(request.getSpecial().getForesightMode()).isEqualTo(ForesightMode.WRITE_AND_PREVIEW);
+        assertThat(request.getSpecial().getTargetOutcomeId()).isEqualTo(outcome);
+        var reserve = new Candidate.PlaySpecial(SpecialAction.FORESIGHT, new Target.Reservation(event, 2));
+        var selection = RoundPlanRequestMapper.request(game, player, 1, 2, new Candidate.RoundPlan(null, reserve))
+                .getSpecial();
+        assertThat(selection.getForesightMode()).isEqualTo(ForesightMode.RESERVE);
+        assertThat(selection.getReservation().getOutcomeIndex()).isEqualTo(2);
+        assertThat(selection.getTargetEventId()).isNull();
     }
 
     @Test

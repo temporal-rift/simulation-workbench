@@ -43,6 +43,19 @@ class CandidateCodecTest {
                 Arguments.of(
                         new Candidate.PlayCard(A, new Target.Players(List.of(B, C))),
                         "card:" + A + ":players:" + B + "," + C),
+                Arguments.of(
+                        new Candidate.PlayCard(A, new Target.Players(List.of(B), true)),
+                        "card:" + A + ":abilities:" + B),
+                Arguments.of(
+                        new Candidate.PlaySpecial(SpecialAction.FORESIGHT, new Target.Preview(null)),
+                        "special:FORESIGHT:preview"),
+                Arguments.of(
+                        new Candidate.PlaySpecial(
+                                SpecialAction.FORESIGHT, new Target.Preview(new Target.EventOutcome(A, B))),
+                        "special:FORESIGHT:preview:" + A + ":" + B),
+                Arguments.of(
+                        new Candidate.PlaySpecial(SpecialAction.FORESIGHT, new Target.Reservation(A, 2)),
+                        "special:FORESIGHT:reserve:" + A + ":2"),
                 Arguments.of(new Candidate.PlayCard(A, null), "card:" + A + ":-"),
                 Arguments.of(new Candidate.PlayCard(A, new Target.Events(List.of())), "card:" + A + ":events:"),
                 Arguments.of(new Candidate.PlayCard(A, new Target.Players(List.of())), "card:" + A + ":players:"),

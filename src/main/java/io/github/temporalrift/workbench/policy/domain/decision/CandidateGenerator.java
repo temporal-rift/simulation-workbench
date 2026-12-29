@@ -91,7 +91,8 @@ public final class CandidateGenerator {
                         .anyMatch(view -> trailing(view, outcome));
             case FULFILLMENT ->
                 board.ownSubmissions().stream()
-                        .anyMatch(own -> own.special() == SpecialAction.FORESIGHT
+                        .anyMatch(own -> !own.writingReceipt()
+                                && own.special() == SpecialAction.FORESIGHT
                                 && event.equals(own.eventId())
                                 && outcome.equals(own.outcomeId()));
             case THREAD, REWEAVE ->
@@ -144,7 +145,8 @@ public final class CandidateGenerator {
             case PLAYER -> players.stream().<Target>map(Target.Player::new).toList();
             case PLAYER_LIST ->
                 subsets(players, count).stream()
-                        .<Target>map(Target.Players::new)
+                        .<Target>flatMap(
+                                ids -> List.<Target>of(new Target.Players(ids), new Target.Players(ids, true)).stream())
                         .toList();
         };
     }

@@ -59,8 +59,9 @@ class CandidateGeneratorTest {
         assertThat(events)
                 .hasSize(3)
                 .allMatch(t -> t.eventIds().stream().distinct().count() == 2);
+        assertThat(players).filteredOn(Target.Players::special).hasSize(3);
         assertThat(players)
-                .hasSize(3)
+                .hasSize(6)
                 .allMatch(t -> t.playerIds().stream().distinct().count() == 2);
     }
 

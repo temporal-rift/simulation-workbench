@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 
 import org.springframework.web.client.RestClientException;
@@ -44,6 +45,8 @@ import io.github.temporalrift.workbench.shared.execution.FailureCode;
 public class HttpParticipantGateway implements ParticipantGateway {
 
     private final UUID gameId;
+    private final BiConsumer<Participant, PlayerGameStateResponse> terminal;
+    private final Set<Integer> reported = ConcurrentHashMap.newKeySet();
     private final TableRules tableRules;
     private final Map<Integer, Participant> participants;
     private final BooleanSupplier settled;
@@ -71,6 +74,17 @@ public class HttpParticipantGateway implements ParticipantGateway {
      */
     public HttpParticipantGateway(
             UUID gameId, List<Participant> seats, BooleanSupplier settled, LaneWaits waits, TableRules tableRules) {
+        this(gameId, seats, settled, waits, tableRules, (_, _) -> {});
+    }
+
+    HttpParticipantGateway(
+            UUID gameId,
+            List<Participant> seats,
+            BooleanSupplier settled,
+            LaneWaits waits,
+            TableRules tableRules,
+            BiConsumer<Participant, PlayerGameStateResponse> terminal) {
+        this.terminal = terminal;
         this.tableRules = tableRules;
         this.gameId = gameId;
         this.participants = new ConcurrentHashMap<>();
@@ -94,6 +108,9 @@ public class HttpParticipantGateway implements ParticipantGateway {
         var participant = participant(seatIndex);
         var state = state(participant);
         if (state.getPhase() == Phase.GAME_ENDED) {
+            if (reported.add(seatIndex)) {
+                terminal.accept(participant, state);
+            }
             open.remove(seatIndex);
             return ObservationMapper.terminal(seatIndex, participant.playerId(), state, tableRules);
         }

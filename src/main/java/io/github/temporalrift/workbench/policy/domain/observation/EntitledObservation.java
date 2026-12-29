@@ -24,6 +24,10 @@ public record EntitledObservation(
         Board board,
         TableRules rules) {
 
+    public EntitledObservation withBoard(Board current) {
+        return new EntitledObservation(seatIndex, faction, events, otherPlayerIds, window, current, rules);
+    }
+
     public EntitledObservation {
         if (seatIndex < 0) {
             throw new IllegalArgumentException("seatIndex must not be negative");

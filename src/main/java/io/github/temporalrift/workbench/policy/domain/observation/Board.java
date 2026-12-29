@@ -27,7 +27,19 @@ public record Board(
         Scores scores,
         ObjectiveMarks objectiveMarks) {
 
-    /** Public totals pinned to the current objective rules. */
+    /** Replace private choices while preserving all public facts. */
+    public Board withSubmissions(List<OwnSubmission> submissions) {
+        return new Board(
+                declarations,
+                lastRoundSummary,
+                submissions,
+                chain,
+                openParadoxes,
+                cascadedEventIds,
+                scores,
+                objectiveMarks);
+    }
+
     public record ObjectiveMarks(int own, List<Integer> others) {
         public ObjectiveMarks {
             others = List.copyOf(others);
@@ -162,7 +174,22 @@ public record Board(
             UUID outcomeId,
             UUID sourceOutcomeId,
             List<UUID> eventIds,
-            List<UUID> playerIds) {
+            List<UUID> playerIds,
+            boolean writingReceipt) {
+
+        public OwnSubmission(
+                WindowKind window,
+                Integer round,
+                CardType card,
+                CardGrade grade,
+                SpecialAction special,
+                UUID eventId,
+                UUID outcomeId,
+                UUID sourceOutcomeId,
+                List<UUID> eventIds,
+                List<UUID> playerIds) {
+            this(window, round, card, grade, special, eventId, outcomeId, sourceOutcomeId, eventIds, playerIds, false);
+        }
 
         public OwnSubmission {
             Objects.requireNonNull(window, "window");

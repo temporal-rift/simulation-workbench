@@ -41,7 +41,12 @@ from the same frozen view. Each slot can have its own target or stay empty. A de
 the ability slot. The bot omits unavailable slots and can lock an empty plan. Hand selection uses
 the count on the deal. Declarations, paradox resolution and terminal readiness remain separate windows.
 
-The baseline uses Write for Foresight and targets card slots for Nullify. It does not inspect hidden
+Directed policies support their own declarations, writings, links and Rewrite commitments with Push or
+Swing. Swing prefers a strong donor. Card grade breaks equal hand preferences. The policies prioritize
+opening matches for Thread, can move a threatened link before bands appear, and protect an established
+link when available. They use the permitted private preview to reserve a strong outcome, and non-Erasers
+can target opposing ability slots with Nullify during round two. A seat remembers confirmed abilities
+only within its own era and attempt. The policy does not inspect hidden
 opponent choices. The ledger records both choices together. The game, seat, era, round and encoded
 choices determine a stable plan ID for retries. Only a matching private receipt confirms the choice
 after a lost response. Public readiness alone cannot supply either target.
@@ -54,9 +59,8 @@ the same choice.
 toward the highest or lowest known outcome weight (suppress-style actions by Erasers and raise-style actions by
 the others aim at the leading outcome). Activists prefer declaring over declining; reactive paradox cards rank
 by faction (for example Stabilize for Prophets and Weavers, Detonate for Erasers). Players are targeted by seeded
-tie-break only, since opponents' factions and hands are hidden. Because it sees only printed weights, every seat aims
-at the same printed leader, and counters such as Tapestry, Reweave, Seal, Fulfillment, Expose, Mimic and Corrupt
-rank below ordinary cards and are rarely played.
+tie-break only, since opponents' factions and hands are hidden. Opening weights and eligibility are frozen.
+When a seat earns a Scan, its later observations can inform its next choice.
 
 **`faction-greedy` recipe.** It keeps the affinity table above and applies the same rules to every faction:
 

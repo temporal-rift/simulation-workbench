@@ -56,7 +56,7 @@ final class BoardMapper {
                         .toList(),
                 summary(state.getLastRoundSummary()),
                 ownSubmissions(state),
-                chain(state.getChain()),
+                connection(state),
                 state.getPhaseContext() == null
                         ? List.of()
                         : state.getPhaseContext().getParadoxes().stream()
@@ -157,6 +157,22 @@ final class BoardMapper {
             case DECLARATION -> WindowKind.DECLARATION;
             case PARADOX_RESOLUTION -> WindowKind.PARADOX_RESOLUTION;
         };
+    }
+
+    private static Board.ChainView connection(PlayerGameStateResponse state) {
+        var connection = state.getWeaverConnection();
+        if (connection == null) {
+            return chain(state.getChain());
+        }
+        var pending = connection.getPendingLink();
+        var events = connection.getActiveLinks().stream()
+                .map(link -> link.getEventId())
+                .toList();
+        return new Board.ChainView(
+                Board.ChainStatus.ACTIVE,
+                events.size(),
+                pending == null ? null : new Board.PendingLink(pending.getEventId(), pending.getOutcomeId()),
+                events);
     }
 
     private static Board.ChainView chain(ChainState chain) {

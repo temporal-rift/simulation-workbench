@@ -32,13 +32,22 @@ record RoundPlanPolicy(BotPolicy strategy) implements BotPolicy {
         }
         var specials = round.specials().stream()
                 .filter(s -> !s.unavailable() && inWindow(s.action(), round))
+                .filter(s -> directed() || s.forecast() == null || s.forecast().preview())
                 .toList();
         var specialView = view(observation, round, List.of(), specials);
         var exhausted = refusedRewrites(excluded);
+        var forecast = specials.stream()
+                .map(PlayableSpecial::forecast)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
         while (true) {
-            var decision = strategy.decide(specialView, exhausted, entropy);
+            var preferred = preferred(specialView, forecast, exhausted);
+            var decision = preferred == null
+                    ? strategy.decide(specialView, exhausted, entropy)
+                    : new PolicyDecision.Chosen(preferred);
             var choice = decision instanceof PolicyDecision.Chosen(var selected) ? selected : new Candidate.Pass();
-            var special = choice instanceof Candidate.PlaySpecial value ? submitted(value) : null;
+            var special = submittedChoice(choice, forecast);
             var plan = chooseCard(observation, round, special, excluded, entropy);
             if (!excluded.contains(plan)) {
                 return new PolicyDecision.Chosen(plan);
@@ -63,6 +72,41 @@ record RoundPlanPolicy(BotPolicy strategy) implements BotPolicy {
         }
     }
 
+    private Candidate.PlaySpecial submittedChoice(Candidate choice, PlayableSpecial.Forecast forecast) {
+        var special = choice instanceof Candidate.PlaySpecial value ? submitted(value) : null;
+        if (special != null
+                && special.action() == SpecialAction.FORESIGHT
+                && forecast != null
+                && forecast.preview()
+                && special.target() instanceof Target.EventOutcome writing
+                && directed()) {
+            special = new Candidate.PlaySpecial(SpecialAction.FORESIGHT, new Target.Preview(writing));
+        }
+        return special;
+    }
+
+    private Candidate.PlaySpecial preferred(
+            EntitledObservation view, PlayableSpecial.Forecast forecast, Set<Candidate> refused) {
+        if (!directed()) {
+            return null;
+        }
+        if (forecast != null && !forecast.preview()) {
+            Target target = forecast.catalogEventId() == null
+                    ? new Target.Preview(null)
+                    : new Target.Reservation(forecast.catalogEventId(), forecast.outcomeIndex());
+            var intent = new Candidate.PlaySpecial(SpecialAction.FORESIGHT, target);
+            return refused.contains(intent) ? null : intent;
+        }
+        int threshold = strategy instanceof FactionSpreadPolicy spread
+                ? spread.tapestryThreshold()
+                : FactionRecipePolicy.TAPESTRY_LINKS;
+        return ObjectiveTactics.ability(view, refused, threshold);
+    }
+
+    private boolean directed() {
+        return strategy instanceof FactionGreedyPolicy || strategy instanceof FactionSpreadPolicy;
+    }
+
     private Candidate.RoundPlan chooseCard(
             EntitledObservation observation,
             ActionRound round,
@@ -76,7 +120,14 @@ record RoundPlanPolicy(BotPolicy strategy) implements BotPolicy {
                                 && (special == null || special.action() != SpecialAction.ANNIHILATE))
                 .toList();
         var cardView = view(observation, round, cards, List.of());
-        var cardChoice = strategy.decide(cardView, excludedCards(excluded, special), entropy);
+        var refused = excludedCards(excluded, special);
+        if (directed()) {
+            var coordinated = ObjectiveTactics.support(cardView, special, refused, entropy);
+            if (coordinated != null) {
+                return new Candidate.RoundPlan(coordinated, special);
+            }
+        }
+        var cardChoice = strategy.decide(cardView, refused, entropy);
         var card = cardChoice instanceof PolicyDecision.Chosen(Candidate.PlayCard value) ? value : null;
         return new Candidate.RoundPlan(card, special);
     }

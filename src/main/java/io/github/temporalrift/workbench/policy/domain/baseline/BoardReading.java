@@ -16,6 +16,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.EntitledObserv
 import io.github.temporalrift.workbench.policy.domain.observation.EventView;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.shared.game.Faction;
+import io.github.temporalrift.workbench.shared.game.SpecialAction;
 import io.github.temporalrift.workbench.shared.window.WindowKind;
 
 /**
@@ -141,25 +142,33 @@ final class BoardReading {
     }
 
     private void readOwnSubmissions(List<Board.OwnSubmission> submissions) {
+        // A confirmed writing can subsequently be cancelled or erased. Only the projection establishes a live target.
         var actions = submissions.stream()
+                .filter(own -> !own.writingReceipt())
                 .filter(own -> own.window() == WindowKind.ACTION_ROUND || own.window() == WindowKind.DECLARATION)
                 .sorted(Comparator.comparing(own -> own.round() == null ? 0 : own.round()))
                 .toList();
         for (var own : actions) {
             var special = own.special();
+            if (special == SpecialAction.TAPESTRY) {
+                tapestryArmed = true;
+            }
+            if (special == SpecialAction.FULFILLMENT) {
+                fulfilledEvents.add(own.eventId());
+            }
             if (special == null || own.outcomeId() == null) {
                 continue;
             }
             switch (special) {
                 case FORESIGHT -> write(own);
-                case FULFILLMENT -> fulfilledEvents.add(own.eventId());
+
                 case REWRITE -> rewriteOutcome = Objects.requireNonNullElse(rewriteOutcome, own.outcomeId());
                 case THREAD -> {
                     threaded = true;
                     threadOutcome = own.outcomeId();
                 }
                 case REWEAVE -> threadOutcome = own.outcomeId();
-                case TAPESTRY -> tapestryArmed = true;
+
                 default -> {
                     // No other special makes a commitment.
                 }
