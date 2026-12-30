@@ -27,11 +27,11 @@ public final class BaselinePolicies {
      * paradox layer and the recipe are shared by {@code faction-greedy} and {@code faction-spread}, so a change there
      * bumps both.
      */
-    static final String RANDOM_REVISION = "4";
+    static final String RANDOM_REVISION = "5";
 
-    static final String FACTION_GREEDY_REVISION = "5";
-    static final String FACTION_SPREAD_REVISION = "5";
-    static final String FACTION_UTILITY_REVISION = "2";
+    static final String FACTION_GREEDY_REVISION = "6";
+    static final String FACTION_SPREAD_REVISION = "6";
+    static final String FACTION_UTILITY_REVISION = "3";
     static final String SPECIALIST_REVISION = "1-" + FACTION_UTILITY_REVISION + "-" + FACTION_SPREAD_REVISION;
 
     public static final PolicyBundle RANDOM = bundle(
@@ -84,7 +84,7 @@ public final class BaselinePolicies {
     public static final String MONTE_CARLO_ID = "faction-monte-carlo";
     public static final PolicyBundle MONTE_CARLO = bundle(
             MONTE_CARLO_ID,
-            "1-" + REVERSAL.revision(),
+            "2-" + REVERSAL.revision(),
             "Samples rival support for Revisionist transfers and uses joint utility for the other factions.",
             new JointUtilityPolicy(JointUtilityPolicy.Planning.MONTE_CARLO));
 

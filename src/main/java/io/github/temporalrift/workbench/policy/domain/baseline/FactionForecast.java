@@ -56,13 +56,18 @@ final class FactionForecast {
 
     private static boolean favorable(
             EventView event, OutcomeView target, RivalPressure pressure, int trial, Faction faction) {
+        if (pressure.removed(target.outcomeId(), trial)) {
+            return false;
+        }
         int weight = projected(target, pressure, trial, faction);
         if (faction == Faction.ACTIVISTS) {
             // Reserve room for a personal shift after rival support.
             return weight + 16 <= 90;
         }
         for (var other : event.outcomes()) {
-            if (!other.outcomeId().equals(target.outcomeId()) && projected(other, pressure, trial, faction) >= weight) {
+            if (!other.outcomeId().equals(target.outcomeId())
+                    && !pressure.removed(other.outcomeId(), trial)
+                    && projected(other, pressure, trial, faction) >= weight) {
                 return false;
             }
         }

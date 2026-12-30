@@ -142,11 +142,11 @@ class BaselinePoliciesTest {
     @Test
     void bundlesAreVersionedAndDigestTheirIdentityAndRevision() {
         assertThat(BaselinePolicies.RANDOM.version()).isEqualTo("1.0.0");
-        assertThat(BaselinePolicies.RANDOM.revision()).isEqualTo("4");
-        assertThat(BaselinePolicies.RANDOM.artifactDigest()).isEqualTo(sha256("random|1.0.0|4"));
+        assertThat(BaselinePolicies.RANDOM.revision()).isEqualTo("5");
+        assertThat(BaselinePolicies.RANDOM.artifactDigest()).isEqualTo(sha256("random|1.0.0|5"));
         assertThat(BaselinePolicies.FACTION_GREEDY.version()).isEqualTo("1.0.0");
-        assertThat(BaselinePolicies.FACTION_GREEDY.revision()).isEqualTo("5");
-        assertThat(BaselinePolicies.FACTION_GREEDY.artifactDigest()).isEqualTo(sha256("faction-greedy|1.0.0|5"));
+        assertThat(BaselinePolicies.FACTION_GREEDY.revision()).isEqualTo("6");
+        assertThat(BaselinePolicies.FACTION_GREEDY.artifactDigest()).isEqualTo(sha256("faction-greedy|1.0.0|6"));
         assertThat(BaselinePolicies.RANDOM.artifactDigest())
                 .isNotEqualTo(BaselinePolicies.FACTION_GREEDY.artifactDigest());
         assertThat(BaselinePolicies.find("random", "1.0.0")).contains(BaselinePolicies.RANDOM);
@@ -159,7 +159,7 @@ class BaselinePoliciesTest {
     void aNewRevisionGivesANewDigestAndTheSameRevisionTheSameDigest() {
         var digest = BaselinePolicies.FACTION_GREEDY.artifactDigest();
 
-        assertThat(sha256("faction-greedy|1.0.0|5")).isEqualTo(digest);
+        assertThat(sha256("faction-greedy|1.0.0|6")).isEqualTo(digest);
         assertThat(sha256("faction-greedy|1.0.0|1")).isNotEqualTo(digest);
     }
 
@@ -182,7 +182,7 @@ class BaselinePoliciesTest {
     void factionSpreadHasItsOwnVersionAndDigest() {
         assertThat(BaselinePolicies.FACTION_SPREAD.version()).isEqualTo("1.0.0");
         assertThat(BaselinePolicies.FACTION_SPREAD.artifactDigest())
-                .isEqualTo(sha256("faction-spread|1.0.0|5"))
+                .isEqualTo(sha256("faction-spread|1.0.0|6"))
                 .isNotEqualTo(BaselinePolicies.FACTION_GREEDY.artifactDigest())
                 .isNotEqualTo(BaselinePolicies.RANDOM.artifactDigest());
         assertThat(BaselinePolicies.find("faction-spread", "1.0.0")).contains(BaselinePolicies.FACTION_SPREAD);

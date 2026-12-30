@@ -20,7 +20,7 @@ public sealed interface Candidate {
         return false;
     }
 
-    /** Keep exactly these cards (ascending by id) from the dealt hand. */
+    /** Keep exactly these cards from the dealt hand. */
     record KeepHand(List<UUID> cardInstanceIds) implements Candidate {
         public KeepHand {
             cardInstanceIds = List.copyOf(cardInstanceIds);

@@ -17,13 +17,13 @@ import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
 import io.github.temporalrift.workbench.shared.game.SpecialAction;
 
 /**
- * Enumerates every candidate of an observation's window in one canonical total order (rank, then
- * the candidate's record text), so equal observations always list candidates identically.
+ * Stable rank sorting preserves public event, outcome and seat order. Opaque identifiers are
+ * command references and never decide which of two equally attractive actions wins.
  */
 public final class CandidateGenerator {
 
-    private static final Comparator<Candidate> CANONICAL =
-            Comparator.comparingInt(Candidate::rank).thenComparing(Candidate::toString);
+    private static final Comparator<DealtCard> CARD_ORDER =
+            Comparator.comparing(DealtCard::type).thenComparing(DealtCard::grade);
 
     private CandidateGenerator() {}
 
@@ -36,13 +36,15 @@ public final class CandidateGenerator {
             case DecisionWindow.ParadoxResolution window -> paradox(window, observation, candidates);
             case DecisionWindow.TerminalReadiness _ -> candidates.add(new Candidate.ConfirmReady());
         }
-        return candidates.stream().sorted(CANONICAL).toList();
+        return candidates.stream()
+                .sorted(Comparator.comparingInt(Candidate::rank))
+                .toList();
     }
 
     private static void handSelection(DecisionWindow.HandSelection window, LinkedHashSet<Candidate> out) {
         var ids = window.deal().stream()
+                .sorted(CARD_ORDER)
                 .map(DealtCard::cardInstanceId)
-                .sorted(Comparator.comparing(UUID::toString))
                 .toList();
         if (ids.size() < window.keepCount()) {
             return;
@@ -65,7 +67,10 @@ public final class CandidateGenerator {
     private static void actionRound(
             DecisionWindow.ActionRound window, EntitledObservation observation, LinkedHashSet<Candidate> out) {
         out.add(new Candidate.Pass());
-        for (var playable : window.cards()) {
+        var cards = window.cards().stream()
+                .sorted(Comparator.comparing(c -> c.card(), CARD_ORDER))
+                .toList();
+        for (var playable : cards) {
             for (var target : targets(playable.shape(), playable.targetCount(), observation)) {
                 out.add(new Candidate.PlayCard(playable.card().cardInstanceId(), target));
             }
@@ -113,7 +118,7 @@ public final class CandidateGenerator {
     private static void paradox(
             DecisionWindow.ParadoxResolution window, EntitledObservation observation, LinkedHashSet<Candidate> out) {
         out.add(new Candidate.PassParadox());
-        for (var card : window.offer()) {
+        for (var card : window.offer().stream().sorted(CARD_ORDER).toList()) {
             for (var event : observation.events()) {
                 for (var outcome : event.outcomes()) {
                     out.add(new Candidate.PlayParadoxCard(
@@ -124,13 +129,8 @@ public final class CandidateGenerator {
     }
 
     private static List<Target> targets(TargetShape shape, int count, EntitledObservation observation) {
-        var events = observation.events().stream()
-                .sorted(Comparator.comparing(
-                        (EventView event) -> event.eventId().toString()))
-                .toList();
-        var players = observation.otherPlayerIds().stream()
-                .sorted(Comparator.comparing(UUID::toString))
-                .toList();
+        var events = observation.events();
+        var players = observation.otherPlayerIds();
         return switch (shape) {
             case DISGUISE ->
                 Arrays.stream(CardCategory.values())

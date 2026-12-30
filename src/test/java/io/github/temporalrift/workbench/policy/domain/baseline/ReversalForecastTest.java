@@ -70,7 +70,8 @@ class ReversalForecastTest {
                 .containsExactly(values(repeated))
                 .isNotEqualTo(values(changed));
         assertThat(total(pressure)).isGreaterThan(total(new RivalPressure(observation(Board.EMPTY), LAST, seed(5))));
-        assertThat(total(pressure)).isGreaterThan(total(new RivalPressure(withSignals(null), LAST, seed(5))));
+        // In the last round, rivals who held back have more support cards left.
+        assertThat(total(pressure)).isLessThan(total(new RivalPressure(withSignals(null), LAST, seed(5))));
         assertThat(view).isEqualTo(before);
     }
 
@@ -123,6 +124,22 @@ class ReversalForecastTest {
 
     private static int total(RivalPressure pressure) {
         return IntStream.of(values(pressure)).sum();
+    }
+
+    @Test
+    void aLiveZeroWeightTieStillAllowsAPersonalReversal() {
+        var event = new EventView(
+                EVENT,
+                List.of(
+                        new OutcomeView(LEADER, 50, 0),
+                        new OutcomeView(SECOND, 30, 100),
+                        new OutcomeView(TARGET, 20, 0)));
+        var view = new EntitledObservation(0, Faction.REVISIONISTS, List.of(event), List.of(), LAST, Board.EMPTY);
+        var target = new Target.EventOutcome(EVENT, TARGET);
+        var play = new Candidate.PlayCard(PUSH.card().cardInstanceId(), target);
+        var rewrite = new Candidate.PlaySpecial(SpecialAction.REWRITE, target);
+        assertThat(new ReversalForecast(view, LAST, seed(5)).bonus(play, rewrite))
+                .isEqualTo(2 * RivalPressure.TRIALS);
     }
 
     @Test
