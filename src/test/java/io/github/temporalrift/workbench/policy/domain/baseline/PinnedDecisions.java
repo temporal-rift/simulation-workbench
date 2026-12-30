@@ -69,6 +69,32 @@ final class PinnedDecisions {
         return hashOf(policy, corpus());
     }
 
+    static String reversalHash(BotPolicy policy) {
+        var observations = new ArrayList<>(corpus());
+        var exposed = new EventView(
+                EVENT_1,
+                List.of(
+                        new OutcomeView(PolicyFixtures.id(110), 50, null),
+                        new OutcomeView(PolicyFixtures.id(111), 35, null),
+                        new OutcomeView(PolicyFixtures.id(112), 15, null)));
+        var sheltered = new EventView(
+                EVENT_2,
+                List.of(
+                        new OutcomeView(PolicyFixtures.id(113), 47, null),
+                        new OutcomeView(PolicyFixtures.id(114), 30, null),
+                        new OutcomeView(PolicyFixtures.id(115), 23, null)));
+        var swing = PolicyFixtures.card(1, CardType.SWING);
+        var round = new DecisionWindow.ActionRound(
+                1,
+                1,
+                List.of(new HandCard(swing, true)),
+                List.of(new PlayableCard(swing, TargetShape.OUTCOME_PAIR, 1)),
+                PolicyFixtures.specialsOf(Faction.REVISIONISTS));
+        observations.add(new EntitledObservation(
+                0, Faction.REVISIONISTS, List.of(exposed, sheltered), PolicyFixtures.players(), round, Board.EMPTY));
+        return hashOf(policy, observations);
+    }
+
     private static String hashOf(BotPolicy policy, List<EntitledObservation> corpus) {
         var lines = new ArrayList<String>();
         for (var index = 0; index < corpus.size(); index++) {

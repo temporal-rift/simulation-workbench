@@ -74,8 +74,15 @@ public final class BaselinePolicies {
             "Uses spread for Prophets and Weavers and joint utility for the other factions.",
             new FactionSpecialist(FACTION_UTILITY.policy(), FACTION_SPREAD.policy()));
 
+    public static final String REVERSAL_ID = "faction-reversal";
+    public static final PolicyBundle REVERSAL = bundle(
+            REVERSAL_ID,
+            "1-" + FACTION_UTILITY_REVISION,
+            "Plans Revisionist transfers across the remaining hand and uses joint utility for other factions.",
+            new JointUtilityPolicy(true));
+
     private static final List<PolicyBundle> ALL =
-            List.of(RANDOM, FACTION_GREEDY, FACTION_SPREAD, FACTION_UTILITY, SPECIALIST);
+            List.of(RANDOM, FACTION_GREEDY, FACTION_SPREAD, FACTION_UTILITY, SPECIALIST, REVERSAL);
 
     private BaselinePolicies() {}
 

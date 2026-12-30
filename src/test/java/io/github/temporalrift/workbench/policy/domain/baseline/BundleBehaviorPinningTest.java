@@ -13,6 +13,12 @@ import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
  */
 class BundleBehaviorPinningTest {
     @Test
+    void reversalDecidesAsRecorded() {
+        assertThat(PinnedDecisions.reversalHash(BaselinePolicies.REVERSAL.policy()))
+                .isEqualTo("ca1051df64fbf1ff6180f509b8dec943431441f69c36b58fca53dcafc7d5c98b");
+    }
+
+    @Test
     void utilityDecidesAsRecorded() {
         assertPinned(
                 BaselinePolicies.FACTION_UTILITY_ID,
