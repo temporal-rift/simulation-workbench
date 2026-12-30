@@ -41,7 +41,10 @@ final class ReversalForecast {
         int[] strongest = new int[RivalPressure.TRIALS];
         for (var reference : references) {
             for (int i = 0; i < strongest.length; i++) {
-                strongest[i] = Math.max(strongest[i], reference.knownWeight() + pressure.at(reference.outcomeId(), i));
+                if (!pressure.removed(reference.outcomeId(), i)) {
+                    strongest[i] =
+                            Math.max(strongest[i], reference.knownWeight() + pressure.at(reference.outcomeId(), i));
+                }
             }
         }
         for (var target : event.outcomes()) {
@@ -49,7 +52,9 @@ final class ReversalForecast {
                 var id = target.outcomeId();
                 var gaps = strongest.clone();
                 for (int i = 0; i < gaps.length; i++) {
-                    gaps[i] -= target.knownWeight() + pressure.at(id, i);
+                    gaps[i] = pressure.removed(id, i) || strongest[i] == 0
+                            ? -1
+                            : strongest[i] - target.knownWeight() - pressure.at(id, i);
                 }
                 leaders.put(id, ids);
                 deficits.put(id, gaps);

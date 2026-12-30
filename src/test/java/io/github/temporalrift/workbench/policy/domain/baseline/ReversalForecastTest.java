@@ -70,7 +70,8 @@ class ReversalForecastTest {
                 .containsExactly(values(repeated))
                 .isNotEqualTo(values(changed));
         assertThat(total(pressure)).isGreaterThan(total(new RivalPressure(observation(Board.EMPTY), LAST, seed(5))));
-        assertThat(total(pressure)).isGreaterThan(total(new RivalPressure(withSignals(null), LAST, seed(5))));
+        // In the last round, rivals who held back have more support cards left.
+        assertThat(total(pressure)).isLessThan(total(new RivalPressure(withSignals(null), LAST, seed(5))));
         assertThat(view).isEqualTo(before);
     }
 

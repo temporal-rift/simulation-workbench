@@ -15,7 +15,7 @@ class BundleBehaviorPinningTest {
     @Test
     void anticipationDecidesAsRecorded() {
         assertThat(PinnedDecisions.reversalHash(BaselinePolicies.ANTICIPATION.policy()))
-                .isEqualTo("5da405429c12be81eb0aa4313e07783f9656fc1bc40129b95355544599484872");
+                .isEqualTo("19a7fce4fbead4a6997edb5dba6d14adefdab5a5e72eccc3c1f5f73a71a30b5f");
         assertThat(PinnedDecisions.revisionistsOnlyHash(BaselinePolicies.ANTICIPATION.policy()))
                 .isEqualTo(PinnedDecisions.revisionistsOnlyHash(BaselinePolicies.MONTE_CARLO.policy()));
     }
@@ -23,7 +23,7 @@ class BundleBehaviorPinningTest {
     @Test
     void forecastDecidesAsRecorded() {
         assertThat(PinnedDecisions.reversalHash(BaselinePolicies.MONTE_CARLO.policy()))
-                .isEqualTo("3b132de88f290cbccfdc1fff01f4623acce5aa81f2c487e4e5963a124ea02544");
+                .isEqualTo("94241ab30e3f0baec6b0b1d6ac789575a7297f9cc41cc07e70c758f7e776d879");
     }
 
     @Test
@@ -48,7 +48,7 @@ class BundleBehaviorPinningTest {
                 "ac33a970f388f96446ac26090b5e87d4835ac77384f0f5334f8ec395ab065193");
     }
 
-    private static final String RANDOM = "9a5dbce2634bbfbdfa72f54df9ae9e1eb50996aef81be7e8b10f5b016bb2dece";
+    private static final String RANDOM = "bd36ac3bbc1685188460b0fbddcf01d4caa1c40792ffe353d2e183578261b813";
     private static final String FACTION_GREEDY = "4854890bba7076515fb4eccc09069be6f98a6bdda0dc92b156ada1e9a5d812fc";
     private static final String FACTION_SPREAD = "56f8664252cf2fdbd7dc7e1aa285aad42fa35ae4a9963863598179f414db8bac";
 
