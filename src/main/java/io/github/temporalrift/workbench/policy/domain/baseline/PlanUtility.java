@@ -35,12 +35,14 @@ final class PlanUtility {
     private final int highestVisible;
     private final boolean behind;
     private final FactionForecast forecast;
+    private final boolean utilityThread;
 
     PlanUtility(EntitledObservation view) {
-        this(view, null);
+        this(view, null, false);
     }
 
-    PlanUtility(EntitledObservation view, FactionForecast forecast) {
+    PlanUtility(EntitledObservation view, FactionForecast forecast, boolean utilityThread) {
+        this.utilityThread = utilityThread;
         this.forecast = forecast;
         board = BoardReading.of(view);
         roundNumber = view.window() instanceof ActionRound window ? window.round() : 0;
@@ -171,7 +173,11 @@ final class PlanUtility {
             case REWRITE -> reversal(event, outcome);
             case ANNIHILATE -> soleLeader(event, outcome) ? OBJECTIVE + rank + confidence(outcomeId) : 10;
             case FORESIGHT -> OBJECTIVE + defensibility(event, outcome) + confidence(outcomeId);
-            case THREAD -> OBJECTIVE + defensibility(event, outcome) + matchBonus(event) + confidence(outcomeId);
+            case THREAD ->
+                OBJECTIVE
+                        + defensibility(event, outcome)
+                        + matchBonus(event)
+                        + (utilityThread ? 0 : confidence(outcomeId));
             case REWEAVE -> moveValue(event, defensibility(event, outcome) + confidence(outcomeId));
             case TAPESTRY -> OBJECTIVE;
             case SEAL -> soleLeader(event, outcome) ? DIRECT_SUPPORT + rank : -OBJECTIVE;
