@@ -29,6 +29,7 @@ import io.github.temporalrift.workbench.execution.application.port.in.StartRunUs
 import io.github.temporalrift.workbench.execution.support.ScriptedLanes;
 import io.github.temporalrift.workbench.experiment.ExperimentManifests;
 import io.github.temporalrift.workbench.experiment.application.port.in.CreateExperimentUseCase;
+import io.github.temporalrift.workbench.policy.PolicyCatalog;
 
 /** The discovery reads a designer client uses to preview, find and reopen what the workbench holds. */
 @WorkbenchIntegrationTest
@@ -41,6 +42,9 @@ class DiscoveryIT {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private PolicyCatalog policyCatalog;
 
     @Autowired
     private CreateExperimentUseCase createExperiment;
@@ -225,7 +229,9 @@ class DiscoveryIT {
         var catalog = objectMapper.readTree(
                 read(mockMvc.perform(get("/api/v1/policies").with(read())).andExpect(status().isOk())));
 
-        assertThat(catalog.path("items")).hasSize(4);
+        var registered = policyCatalog.list().stream()
+                .map(policy -> policy.id() + "|" + policy.version() + "|" + policy.artifactDigest())
+                .toList();
         catalog.path("items").forEach(item -> {
             var parameterized = item.path("id").asString().equals("faction-search");
             assertThat(item.has("parameterDefinitions")).isEqualTo(parameterized);
@@ -237,6 +243,7 @@ class DiscoveryIT {
             assertThat(item.path("description").asString()).isNotBlank();
             assertThat(item.path("parameters").isObject()).isTrue();
         });
+        assertThat(triples).containsExactlyInAnyOrderElementsOf(registered);
         for (var policy : ExperimentManifests.valid().path("policies")) {
             assertThat(triples)
                     .contains(policy.path("id").asString() + "|"
