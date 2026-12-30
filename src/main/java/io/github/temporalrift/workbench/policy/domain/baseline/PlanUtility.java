@@ -34,8 +34,14 @@ final class PlanUtility {
     private final int roundNumber;
     private final int highestVisible;
     private final boolean behind;
+    private final FactionForecast forecast;
 
     PlanUtility(EntitledObservation view) {
+        this(view, null);
+    }
+
+    PlanUtility(EntitledObservation view, FactionForecast forecast) {
+        this.forecast = forecast;
         board = BoardReading.of(view);
         roundNumber = view.window() instanceof ActionRound window ? window.round() : 0;
         var marks = view.board().objectiveMarks();
@@ -74,7 +80,13 @@ final class PlanUtility {
         }
         // A trailing outcome leaves more headroom for personal gain.
         int headroom = 100 - outcomes.get(choice.outcomeId()).printedWeight();
-        return headroom + (choice.mode() == DeclarationMode.MOMENTUM ? DIRECT_SUPPORT : 0);
+        return headroom
+                + (choice.mode() == DeclarationMode.MOMENTUM ? DIRECT_SUPPORT : 0)
+                + confidence(choice.outcomeId());
+    }
+
+    private int confidence(UUID id) {
+        return forecast == null ? 0 : forecast.confidence(id);
     }
 
     static Opportunity movement(EntitledObservation view, ActionRound round) {
@@ -157,10 +169,10 @@ final class PlanUtility {
         int rank = board.rank(outcomeId);
         return switch (special.action()) {
             case REWRITE -> reversal(event, outcome);
-            case ANNIHILATE -> soleLeader(event, outcome) ? OBJECTIVE + rank : 10;
-            case FORESIGHT -> OBJECTIVE + defensibility(event, outcome);
-            case THREAD -> OBJECTIVE + defensibility(event, outcome) + matchBonus(event);
-            case REWEAVE -> moveValue(event, defensibility(event, outcome));
+            case ANNIHILATE -> soleLeader(event, outcome) ? OBJECTIVE + rank + confidence(outcomeId) : 10;
+            case FORESIGHT -> OBJECTIVE + defensibility(event, outcome) + confidence(outcomeId);
+            case THREAD -> OBJECTIVE + defensibility(event, outcome) + matchBonus(event) + confidence(outcomeId);
+            case REWEAVE -> moveValue(event, defensibility(event, outcome) + confidence(outcomeId));
             case TAPESTRY -> OBJECTIVE;
             case SEAL -> soleLeader(event, outcome) ? DIRECT_SUPPORT + rank : -OBJECTIVE;
             case FULFILLMENT -> board.isHigh(outcomeId) ? OBJECTIVE : 20;
@@ -219,7 +231,11 @@ final class PlanUtility {
         if (current == null || current.stalled()) {
             return OBJECTIVE + rank + matchBonus(next);
         }
-        int gain = rank + matchBonus(next) - defensibility(current, outcomes.get(pending)) - matchBonus(current);
+        int gain = rank
+                + matchBonus(next)
+                - defensibility(current, outcomes.get(pending))
+                - confidence(pending)
+                - matchBonus(current);
         return gain > 0 ? OBJECTIVE + gain : -OBJECTIVE;
     }
 

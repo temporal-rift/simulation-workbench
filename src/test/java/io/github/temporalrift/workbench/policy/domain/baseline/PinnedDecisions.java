@@ -70,6 +70,18 @@ final class PinnedDecisions {
     }
 
     static String reversalHash(BotPolicy policy) {
+        return hashOf(policy, reversalCorpus());
+    }
+
+    static String revisionistsOnlyHash(BotPolicy policy) {
+        return hashOf(
+                policy,
+                reversalCorpus().stream()
+                        .filter(view -> view.faction() == Faction.REVISIONISTS)
+                        .toList());
+    }
+
+    private static List<EntitledObservation> reversalCorpus() {
         var observations = new ArrayList<>(corpus());
         var exposed = new EventView(
                 EVENT_1,
@@ -92,7 +104,7 @@ final class PinnedDecisions {
                 PolicyFixtures.specialsOf(Faction.REVISIONISTS));
         observations.add(new EntitledObservation(
                 0, Faction.REVISIONISTS, List.of(exposed, sheltered), PolicyFixtures.players(), round, Board.EMPTY));
-        return hashOf(policy, observations);
+        return observations;
     }
 
     private static String hashOf(BotPolicy policy, List<EntitledObservation> corpus) {

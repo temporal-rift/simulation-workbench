@@ -19,6 +19,10 @@ final class RivalPressure {
     private final Map<UUID, int[]> samples = new HashMap<>();
 
     RivalPressure(EntitledObservation view, ActionRound round, PolicyEntropy entropy) {
+        this(view, round.round(), ReversalPlanner.LAST_ROUND, entropy);
+    }
+
+    RivalPressure(EntitledObservation view, int first, int last, PolicyEntropy entropy) {
         var outcomes = view.events().stream()
                 .filter(e -> !e.stalled())
                 .flatMap(e -> e.outcomes().stream())
@@ -36,14 +40,20 @@ final class RivalPressure {
             var preferred = declared.map(d -> d.outcomeId()).orElse(null);
             boolean shifted = board.playedShifterLastRound(rival);
             for (int trial = 0; trial < TRIALS; trial++) {
-                sample(trial, round.round(), shifted, preferred, outcomes, entropy);
+                sample(trial, first, last, shifted, preferred, outcomes, entropy);
             }
         }
     }
 
     private void sample(
-            int trial, int first, boolean shifted, UUID preferred, List<UUID> outcomes, PolicyEntropy entropy) {
-        for (int round = first; round <= ReversalPlanner.LAST_ROUND; round++) {
+            int trial,
+            int first,
+            int last,
+            boolean shifted,
+            UUID preferred,
+            List<UUID> outcomes,
+            PolicyEntropy entropy) {
+        for (int round = first; round <= last; round++) {
             int likelihood = shifted ? SHIFT_AFTER_SHIFT : SHIFT_AFTER_OTHER;
             shifted = entropy.nextIndex(100) < likelihood;
             if (shifted) {

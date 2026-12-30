@@ -27,7 +27,8 @@ final class JointUtilityPolicy implements BotPolicy {
     enum Planning {
         UTILITY,
         REVERSAL,
-        MONTE_CARLO
+        MONTE_CARLO,
+        ANTICIPATION
     }
 
     private final Planning planning;
@@ -48,7 +49,7 @@ final class JointUtilityPolicy implements BotPolicy {
     @Override
     public PolicyDecision decide(EntitledObservation view, Set<Candidate> excluded, PolicyEntropy entropy) {
         if (view.window() instanceof Declaration) {
-            var utility = new PlanUtility(view);
+            var utility = utility(view, entropy);
             return CandidateGenerator.generate(view).stream()
                     .filter(c -> !excluded.contains(c))
                     .max(Comparator.comparingInt(c -> c instanceof Candidate.Declare d ? utility.campaign(d) : 0))
@@ -63,7 +64,7 @@ final class JointUtilityPolicy implements BotPolicy {
 
     private PolicyDecision choosePlan(
             EntitledObservation view, Set<Candidate> excluded, ActionRound round, PolicyEntropy entropy) {
-        var utility = new PlanUtility(view);
+        var utility = utility(view, entropy);
         var candidates = CandidateGenerator.generate(view);
         var cards = new ArrayList<PlayCard>();
         cards.add(null);
@@ -74,7 +75,9 @@ final class JointUtilityPolicy implements BotPolicy {
         }
         var mode = view.faction() == Faction.REVISIONISTS ? planning : Planning.UTILITY;
         var planner = mode == Planning.UTILITY ? null : new ReversalPlanner(view, round);
-        var forecast = mode == Planning.MONTE_CARLO ? new ReversalForecast(view, round, entropy) : null;
+        var forecast = mode == Planning.MONTE_CARLO || mode == Planning.ANTICIPATION
+                ? new ReversalForecast(view, round, entropy)
+                : null;
         var best = new BestPlan(excluded, planner, forecast);
         best.consider(cards, null, utility);
         for (var candidate : candidates) {
@@ -84,6 +87,12 @@ final class JointUtilityPolicy implements BotPolicy {
         }
         considerForecasts(round, cards, utility, best);
         return best.plan == null ? new PolicyDecision.Exhausted() : new PolicyDecision.Chosen(best.plan);
+    }
+
+    private PlanUtility utility(EntitledObservation view, PolicyEntropy entropy) {
+        return planning == Planning.ANTICIPATION && FactionForecast.applies(view)
+                ? new PlanUtility(view, new FactionForecast(view, entropy))
+                : new PlanUtility(view);
     }
 
     private static void considerForecasts(ActionRound round, List<PlayCard> cards, PlanUtility utility, BestPlan best) {
