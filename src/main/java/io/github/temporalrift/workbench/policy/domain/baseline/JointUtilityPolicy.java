@@ -51,6 +51,10 @@ final class JointUtilityPolicy implements BotPolicy {
         if (!(view.window() instanceof ActionRound round)) {
             return otherWindows.decide(view, excluded, entropy);
         }
+        return choosePlan(view, excluded, round);
+    }
+
+    private PolicyDecision choosePlan(EntitledObservation view, Set<Candidate> excluded, ActionRound round) {
         var utility = new PlanUtility(view);
         var candidates = CandidateGenerator.generate(view);
         var cards = new ArrayList<PlayCard>();
