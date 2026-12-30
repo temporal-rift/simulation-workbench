@@ -9,7 +9,9 @@ import io.github.temporalrift.workbench.policy.domain.decision.PolicyEntropy;
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
 
 /** Select once by the immutable seat faction, including on retries and non-action windows. */
-record FactionSpecialist(BotPolicy utility, BotPolicy spread) implements BotPolicy {
+record FactionSpecialist(
+        BotPolicy activists, BotPolicy erasers, BotPolicy prophets, BotPolicy revisionists, BotPolicy weavers)
+        implements BotPolicy {
     @Override
     public boolean supportsRoundPlans() {
         return true;
@@ -18,8 +20,11 @@ record FactionSpecialist(BotPolicy utility, BotPolicy spread) implements BotPoli
     @Override
     public PolicyDecision decide(EntitledObservation view, Set<Candidate> excluded, PolicyEntropy entropy) {
         var policy = switch (view.faction()) {
-            case PROPHETS, WEAVERS -> spread;
-            case ACTIVISTS, ERASERS, REVISIONISTS -> utility;
+            case ACTIVISTS -> activists;
+            case ERASERS -> erasers;
+            case PROPHETS -> prophets;
+            case REVISIONISTS -> revisionists;
+            case WEAVERS -> weavers;
         };
         return policy.decide(view, excluded, entropy);
     }
