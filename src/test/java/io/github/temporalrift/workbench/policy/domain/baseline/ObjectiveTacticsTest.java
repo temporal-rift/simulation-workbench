@@ -24,12 +24,14 @@ import io.github.temporalrift.workbench.policy.domain.observation.EventView;
 import io.github.temporalrift.workbench.policy.domain.observation.HandCard;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableCard;
+import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial;
 import io.github.temporalrift.workbench.policy.domain.observation.PublicBand;
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
 import io.github.temporalrift.workbench.policy.domain.port.out.DecisionTimings.Opportunity;
 import io.github.temporalrift.workbench.shared.game.CardType;
 import io.github.temporalrift.workbench.shared.game.Faction;
 import io.github.temporalrift.workbench.shared.game.SpecialAction;
+import io.github.temporalrift.workbench.shared.window.WindowKind;
 
 class ObjectiveTacticsTest {
     static List<PolicyBundle> policies() {
@@ -50,6 +52,84 @@ class ObjectiveTacticsTest {
                         .isEqualTo(expected.policy().decide(view, Set.of(), PolicyEntropy.derive(7, 0, ref, 0)));
             }
         }
+    }
+
+    @Test
+    void prophetProtectsALeadingWritingAndAvoidsSuppressingIt() {
+        var writing = new Board.OwnSubmission(
+                WindowKind.ACTION_ROUND,
+                1,
+                null,
+                null,
+                SpecialAction.FORESIGHT,
+                EVENT.eventId(),
+                PolicyFixtures.A_HIGH,
+                null,
+                List.of(),
+                List.of());
+        var board = Board.EMPTY.withSubmissions(List.of(writing));
+        var card = PolicyFixtures.card(7, CardType.SUPPRESS);
+        var round = new DecisionWindow.ActionRound(
+                1,
+                2,
+                List.of(new HandCard(card, true)),
+                List.of(new PlayableCard(card, TargetShape.EVENT_OUTCOME, 1)),
+                List.of(new PlayableSpecial(SpecialAction.SEAL, TargetShape.EVENT_OUTCOME)));
+        var view = new EntitledObservation(0, Faction.PROPHETS, List.of(EVENT), PolicyFixtures.players(), round, board);
+        var utility = new PlanUtility(view);
+        var leader = new Target.EventOutcome(EVENT.eventId(), PolicyFixtures.A_HIGH);
+        var runnerUp = new Target.EventOutcome(EVENT.eventId(), PolicyFixtures.id(2));
+        var seal = new Candidate.PlaySpecial(SpecialAction.SEAL, leader);
+        assertThat(utility.ability(seal)).isPositive();
+        assertThat(utility.ability(new Candidate.PlaySpecial(SpecialAction.SEAL, runnerUp)))
+                .isNegative();
+        assertThat(utility.support(new Candidate.PlayCard(card.cardInstanceId(), leader), seal))
+                .isZero();
+        assertThat(utility.support(new Candidate.PlayCard(card.cardInstanceId(), runnerUp), null))
+                .isPositive();
+    }
+
+    @Test
+    void interferingWithARivalIsMoreUrgentWhenTrailing() {
+        var rival = new Board.PublicDeclaration(
+                PolicyFixtures.players().getFirst(), DeclarationMode.RALLY, EVENT.eventId(), PolicyFixtures.A_HIGH);
+        var board = new Board(List.of(rival), null, List.of(), null, List.of());
+        var behind = new Board(
+                List.of(rival),
+                null,
+                List.of(),
+                null,
+                List.of(),
+                List.of(),
+                null,
+                new Board.ObjectiveMarks(0, List.of(1)));
+        var round = new DecisionWindow.ActionRound(
+                1, 2, List.of(new HandCard(SWING.card(), true)), List.of(SWING), List.of());
+        var view =
+                new EntitledObservation(0, Faction.ACTIVISTS, List.of(EVENT), PolicyFixtures.players(), round, board);
+        var swing = new Candidate.PlayCard(
+                SWING.card().cardInstanceId(),
+                new Target.OutcomePair(EVENT.eventId(), PolicyFixtures.A_HIGH, PolicyFixtures.A_LOW));
+        int pressure = new PlanUtility(view).support(swing, null);
+        assertThat(pressure).isPositive();
+        assertThat(new PlanUtility(view.withBoard(behind)).support(swing, null)).isGreaterThan(pressure);
+    }
+
+    @Test
+    void movementRequiresAnOfferedActionAndADistinctLiveDestination() {
+        var round =
+                new DecisionWindow.ActionRound(1, 2, List.of(), List.of(), PolicyFixtures.specialsOf(Faction.WEAVERS));
+        var view = new EntitledObservation(0, Faction.WEAVERS, List.of(EVENT), List.of(), round, Board.EMPTY);
+        assertThat(BaselinePolicies.movement(view, round)).isEqualTo(Opportunity.NO_PENDING);
+        var link = new Board.PendingLink(EVENT.eventId(), PolicyFixtures.A_HIGH);
+        var chain = new Board.ChainView(Board.ChainStatus.ACTIVE, 1, link);
+        var board = new Board(List.of(), null, List.of(), chain, List.of());
+        var unavailable = new DecisionWindow.ActionRound(1, 2, List.of(), List.of(), List.of());
+        var waiting = new EntitledObservation(0, Faction.WEAVERS, List.of(EVENT), List.of(), unavailable, board);
+        assertThat(BaselinePolicies.movement(waiting, unavailable)).isEqualTo(Opportunity.MOVE_UNAVAILABLE);
+        var stalled = new EventView(EVENT.eventId(), EVENT.outcomes(), true, false);
+        var blocked = new EntitledObservation(0, Faction.WEAVERS, List.of(stalled), List.of(), round, board);
+        assertThat(BaselinePolicies.movement(blocked, round)).isEqualTo(Opportunity.NO_ALTERNATIVE);
     }
 
     @Test
