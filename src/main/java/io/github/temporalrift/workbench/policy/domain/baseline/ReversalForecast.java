@@ -1,5 +1,6 @@
 package io.github.temporalrift.workbench.policy.domain.baseline;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,7 @@ import io.github.temporalrift.workbench.shared.game.SpecialAction;
 
 /** Estimates prospective personal impact from the current observation, never from a live game branch. */
 final class ReversalForecast {
+    private static final int NO_REFERENCE = -1;
     private final Map<UUID, int[]> deficits = new HashMap<>();
     private final Map<UUID, List<UUID>> leaders = new HashMap<>();
     private final Map<UUID, DealtCard> hand;
@@ -38,28 +40,34 @@ final class ReversalForecast {
                 .filter(o -> o.printedWeight() == opening)
                 .toList();
         var ids = references.stream().map(OutcomeView::outcomeId).toList();
-        int[] strongest = new int[RivalPressure.TRIALS];
-        for (var reference : references) {
-            for (int i = 0; i < strongest.length; i++) {
-                if (!pressure.removed(reference.outcomeId(), i)) {
-                    strongest[i] =
-                            Math.max(strongest[i], reference.knownWeight() + pressure.at(reference.outcomeId(), i));
-                }
-            }
-        }
+        int[] strongest = strongestReferences(references, pressure);
         for (var target : event.outcomes()) {
             if (target.printedWeight() < opening) {
                 var id = target.outcomeId();
-                var gaps = strongest.clone();
+                var gaps = new int[strongest.length];
                 for (int i = 0; i < gaps.length; i++) {
-                    gaps[i] = pressure.removed(id, i) || strongest[i] == 0
+                    gaps[i] = pressure.removed(id, i) || strongest[i] == NO_REFERENCE
                             ? -1
-                            : strongest[i] - target.knownWeight() - pressure.at(id, i);
+                            : strongest[i] - Math.max(0, target.knownWeight() + pressure.at(id, i));
                 }
                 leaders.put(id, ids);
                 deficits.put(id, gaps);
             }
         }
+    }
+
+    private static int[] strongestReferences(List<OutcomeView> references, RivalPressure pressure) {
+        int[] strongest = new int[RivalPressure.TRIALS];
+        Arrays.fill(strongest, NO_REFERENCE);
+        for (var reference : references) {
+            for (int i = 0; i < strongest.length; i++) {
+                if (!pressure.removed(reference.outcomeId(), i)) {
+                    int weight = Math.max(0, reference.knownWeight() + pressure.at(reference.outcomeId(), i));
+                    strongest[i] = Math.max(strongest[i], weight);
+                }
+            }
+        }
+        return strongest;
     }
 
     int bonus(PlayCard card, PlaySpecial special) {

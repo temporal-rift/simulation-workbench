@@ -35,26 +35,14 @@ final class RivalPressure {
         var hypotheses = new RivalPlans(view, live);
         for (int trial = 0; trial < TRIALS; trial++) {
             var plans = hypotheses.sample(entropy);
-            if (first <= 2 && last >= 2) {
-                removed[trial] = erasure(plans);
-            }
             for (var plan : plans) {
+                // A writing can receive redistributed weight but cannot prevent its own erasure.
+                if (first <= 2 && last >= 2 && plan.role() == Faction.ERASERS) {
+                    removed[trial] = plan.goal();
+                }
                 sample(trial, first, last, plan, outcomes, entropy);
             }
         }
-    }
-
-    private static UUID erasure(List<RivalPlans.Plan> plans) {
-        UUID target = null;
-        UUID writing = null;
-        for (var plan : plans) {
-            if (plan.role() == Faction.ERASERS) {
-                target = plan.goal();
-            } else if (plan.role() == Faction.PROPHETS) {
-                writing = plan.goal();
-            }
-        }
-        return target != null && !target.equals(writing) ? target : null;
     }
 
     private void sample(

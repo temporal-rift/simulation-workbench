@@ -127,6 +127,22 @@ class ReversalForecastTest {
     }
 
     @Test
+    void aLiveZeroWeightTieStillAllowsAPersonalReversal() {
+        var event = new EventView(
+                EVENT,
+                List.of(
+                        new OutcomeView(LEADER, 50, 0),
+                        new OutcomeView(SECOND, 30, 100),
+                        new OutcomeView(TARGET, 20, 0)));
+        var view = new EntitledObservation(0, Faction.REVISIONISTS, List.of(event), List.of(), LAST, Board.EMPTY);
+        var target = new Target.EventOutcome(EVENT, TARGET);
+        var play = new Candidate.PlayCard(PUSH.card().cardInstanceId(), target);
+        var rewrite = new Candidate.PlaySpecial(SpecialAction.REWRITE, target);
+        assertThat(new ReversalForecast(view, LAST, seed(5)).bonus(play, rewrite))
+                .isEqualTo(2 * RivalPressure.TRIALS);
+    }
+
+    @Test
     void onlyStrictPersonalReversalsCount() {
         assertThat(ReversalForecast.decisiveTrials(new int[] {-1, 0, 9, 10, 11}, 10))
                 .isEqualTo(2);

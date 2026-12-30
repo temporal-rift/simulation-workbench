@@ -65,6 +65,23 @@ class RivalPlansTest {
     }
 
     @Test
+    void aProphetPredictionDoesNotPreventAnEraserFromRemovingIt() {
+        var base = PolicyFixtures.actionRound(Faction.REVISIONISTS);
+        var view = new EntitledObservation(
+                0,
+                base.faction(),
+                List.of(base.events().getFirst()),
+                List.of(PolicyFixtures.id(1), PolicyFixtures.id(2), PolicyFixtures.id(3), PolicyFixtures.id(4)),
+                base.window());
+        var pressure = new RivalPressure(
+                view, 1, 2, PolicyEntropy.derive(9, 0, view.window().ref(), 0));
+        for (int trial = 0; trial < RivalPressure.TRIALS; trial++) {
+            assertThat(pressure.removed(PolicyFixtures.A_HIGH, trial)).isTrue();
+            assertThat(pressure.removed(PolicyFixtures.A_LOW, trial)).isFalse();
+        }
+    }
+
+    @Test
     void calibratedChoicesRespectProbabilityBoundaries() {
         for (int round = 1; round <= 3; round++) {
             for (boolean previous : List.of(true, false)) {

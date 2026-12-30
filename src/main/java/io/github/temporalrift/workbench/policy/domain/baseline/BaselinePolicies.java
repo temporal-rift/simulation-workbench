@@ -84,7 +84,7 @@ public final class BaselinePolicies {
     public static final String MONTE_CARLO_ID = "faction-monte-carlo";
     public static final PolicyBundle MONTE_CARLO = bundle(
             MONTE_CARLO_ID,
-            "1-" + REVERSAL.revision(),
+            "2-" + REVERSAL.revision(),
             "Samples rival support for Revisionist transfers and uses joint utility for the other factions.",
             new JointUtilityPolicy(JointUtilityPolicy.Planning.MONTE_CARLO));
 
