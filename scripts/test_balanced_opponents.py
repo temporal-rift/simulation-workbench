@@ -14,6 +14,14 @@ class BalancedOpponentsTest(unittest.TestCase):
                                           for group in combinations("AEPRW", n)])
 
     def test_all_ordered_pairs_for_every_lineup(self):
+        self.check_balance("abc", 4, 1980)
+
+    def test_four_policy_comparison(self):
+        self.template["policies"].append(dict(id="d", version="1", artifactDigest="d"))
+        self.template["seeds"] = ["0", "1", "2", "3"]
+        self.check_balance("abcd", 1, 880)
+
+    def check_balance(self, artifacts, repetitions, expected_games):
         blocks = balanced_manifests(self.template)
         self.assertEqual(blocks, balanced_manifests(self.template))
         self.assertCountEqual([seed for b in blocks for seed in b["seeds"]], self.template["seeds"])
@@ -31,9 +39,9 @@ class BalancedOpponentsTest(unittest.TestCase):
                         for a, b in permutations(group, 2):
                             counts[a, b, assignment[a], assignment[b]] += len(block["seeds"])
             for a, b in permutations(group, 2):
-                for left, right in product("abc", repeat=2):
-                    self.assertEqual(counts[a, b, left, right], 4 * n)
-        self.assertEqual(games, 1980)
+                for left, right in product(artifacts, repeat=2):
+                    self.assertEqual(counts[a, b, left, right], repetitions * n)
+        self.assertEqual(games, expected_games)
 
     def test_rejects_unbalanced_inputs(self):
         for seeds in ([], ["1"] * 6, ["1", "2"]):

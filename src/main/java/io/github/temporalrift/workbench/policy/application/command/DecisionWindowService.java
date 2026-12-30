@@ -7,15 +7,19 @@ import java.util.List;
 import java.util.Set;
 
 import io.github.temporalrift.workbench.policy.application.port.in.PlayDecisionWindowUseCase;
+import io.github.temporalrift.workbench.policy.domain.baseline.BaselinePolicies;
 import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
 import io.github.temporalrift.workbench.policy.domain.decision.CandidateGenerator;
 import io.github.temporalrift.workbench.policy.domain.decision.PolicyDecision;
 import io.github.temporalrift.workbench.policy.domain.decision.PolicyEntropy;
 import io.github.temporalrift.workbench.policy.domain.decision.Reconciliation;
 import io.github.temporalrift.workbench.policy.domain.decision.SubmissionOutcome;
+import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow.ActionRound;
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
 import io.github.temporalrift.workbench.policy.domain.port.out.DecisionTimings;
+import io.github.temporalrift.workbench.policy.domain.port.out.DecisionTimings.Opportunity;
 import io.github.temporalrift.workbench.policy.domain.port.out.ParticipantGateway;
+import io.github.temporalrift.workbench.shared.game.Faction;
 import io.github.temporalrift.workbench.shared.window.WindowKind;
 
 /**
@@ -64,12 +68,13 @@ public class DecisionWindowService implements PlayDecisionWindowUseCase {
         var codes = new ArrayList<String>();
         var decision = first;
         boolean forced = false;
+        var latest = initial;
         while (decision instanceof PolicyDecision.Chosen(var candidate)) {
             switch (submitConfirmed(seat.seatIndex(), candidate)) {
                 case Confirmation.Accepted(var accepted, var recovered) -> {
                     // Only empty action rounds lose both slots. Declines and paradox passes have different costs.
-                    if (accepted instanceof Candidate.RoundPlan plan && plan.isFallback()) {
-                        timings.passed(seat.policyId(), initial.faction(), forced);
+                    if (accepted instanceof Candidate.RoundPlan plan) {
+                        observePlan(seat.policyId(), latest, plan, forced);
                     }
                     return new DecisionResult.Submitted(accepted, codes, recovered);
                 }
@@ -87,6 +92,7 @@ public class DecisionWindowService implements PlayDecisionWindowUseCase {
                     if (!initial.window().ref().equals(refreshed.window().ref())) {
                         return new DecisionResult.PolicyExhausted(codes);
                     }
+                    latest = refreshed;
                     forced = seat.policy().allowsFallback() && codes.size() >= maxRejectedCandidates;
                     decision = forced
                             ? fallback(seat, refreshed, excluded)
@@ -119,6 +125,21 @@ public class DecisionWindowService implements PlayDecisionWindowUseCase {
             }
         }
         return new Confirmation.NotAccepted();
+    }
+
+    private void observePlan(String policyId, EntitledObservation view, Candidate.RoundPlan plan, boolean forced) {
+        if (view.window() instanceof ActionRound round) {
+            if (plan.isFallback()) {
+                timings.passed(policyId, view.faction(), forced);
+                timings.opportunity(
+                        policyId,
+                        view.faction(),
+                        round.cards().isEmpty() ? Opportunity.PASS_NO_CARD : Opportunity.PASS_WITH_CARD);
+            }
+            if (view.faction() == Faction.WEAVERS && round.round() <= 2) {
+                timings.opportunity(policyId, view.faction(), BaselinePolicies.movement(view, round));
+            }
+        }
     }
 
     /** Reads accepted state, polling a bounded number of times while it is not yet current. */

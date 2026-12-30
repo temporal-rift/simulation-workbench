@@ -7,6 +7,7 @@ import java.util.UUID;
 import io.github.temporalrift.workbench.policy.domain.decision.Candidate.Declare;
 import io.github.temporalrift.workbench.policy.domain.decision.Candidate.PlayCard;
 import io.github.temporalrift.workbench.policy.domain.decision.Candidate.PlaySpecial;
+import io.github.temporalrift.workbench.policy.domain.decision.CandidateGenerator;
 import io.github.temporalrift.workbench.policy.domain.decision.Target;
 import io.github.temporalrift.workbench.policy.domain.observation.Board;
 import io.github.temporalrift.workbench.policy.domain.observation.DealtCard;
@@ -15,6 +16,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.DeclarationMod
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
 import io.github.temporalrift.workbench.policy.domain.observation.EventView;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
+import io.github.temporalrift.workbench.policy.domain.port.out.DecisionTimings.Opportunity;
 import io.github.temporalrift.workbench.shared.game.CardType;
 import io.github.temporalrift.workbench.shared.game.Faction;
 import io.github.temporalrift.workbench.shared.game.SpecialAction;
@@ -29,9 +31,21 @@ final class PlanUtility {
     private final BoardReading board;
     private final boolean preview;
     private final UUID pending;
+    private final int roundNumber;
+    private final int highestVisible;
+    private final boolean behind;
 
     PlanUtility(EntitledObservation view) {
         board = BoardReading.of(view);
+        roundNumber = view.window() instanceof ActionRound window ? window.round() : 0;
+        var marks = view.board().objectiveMarks();
+        behind = marks != null && marks.others().stream().anyMatch(value -> value > marks.own());
+        highestVisible = view.events().stream()
+                .filter(event -> !event.stalled())
+                .flatMap(event -> event.outcomes().stream())
+                .mapToInt(BoardReading::key)
+                .max()
+                .orElse(0);
         var chain = view.board().chain();
         pending = view.faction() == Faction.WEAVERS
                         && chain != null
@@ -61,6 +75,28 @@ final class PlanUtility {
         // A trailing outcome leaves more headroom for personal gain.
         int headroom = 100 - outcomes.get(choice.outcomeId()).printedWeight();
         return headroom + (choice.mode() == DeclarationMode.MOMENTUM ? DIRECT_SUPPORT : 0);
+    }
+
+    static Opportunity movement(EntitledObservation view, ActionRound round) {
+        var utility = new PlanUtility(view);
+        if (utility.pending == null) {
+            return Opportunity.NO_PENDING;
+        }
+        if (round.specials().stream().noneMatch(s -> s.action() == SpecialAction.REWEAVE && !s.unavailable())) {
+            return Opportunity.MOVE_UNAVAILABLE;
+        }
+        var result = Opportunity.NO_ALTERNATIVE;
+        for (var candidate : CandidateGenerator.generate(view)) {
+            if (candidate instanceof PlaySpecial move
+                    && move.action() == SpecialAction.REWEAVE
+                    && utility.available(move)) {
+                if (utility.ability(move) > 0) {
+                    return Opportunity.MOVE_PREFERRED;
+                }
+                result = Opportunity.KEEP_PREFERRED;
+            }
+        }
+        return result;
     }
 
     boolean available(PlayCard card, ActionRound round) {
@@ -120,17 +156,43 @@ final class PlanUtility {
         var outcome = outcomes.get(outcomeId);
         int rank = board.rank(outcomeId);
         return switch (special.action()) {
-            case REWRITE -> OBJECTIVE - 2 * openingGap(event, outcome);
+            case REWRITE -> reversal(event, outcome);
             case ANNIHILATE -> soleLeader(event, outcome) ? OBJECTIVE + rank : 10;
-            case FORESIGHT -> OBJECTIVE + rank;
-            case THREAD -> OBJECTIVE + rank + matchBonus(event);
-            case REWEAVE -> moveValue(event, rank);
-            case TAPESTRY -> DIRECT_SUPPORT;
-            case SEAL -> board.isLow(outcomeId) ? -OBJECTIVE : rank;
-            case FULFILLMENT -> board.isHigh(outcomeId) ? DIRECT_SUPPORT : 20;
+            case FORESIGHT -> OBJECTIVE + defensibility(event, outcome);
+            case THREAD -> OBJECTIVE + defensibility(event, outcome) + matchBonus(event);
+            case REWEAVE -> moveValue(event, defensibility(event, outcome));
+            case TAPESTRY -> OBJECTIVE;
+            case SEAL -> soleLeader(event, outcome) ? DIRECT_SUPPORT + rank : -OBJECTIVE;
+            case FULFILLMENT -> board.isHigh(outcomeId) ? OBJECTIVE : 20;
             case MIMIC -> 60;
             default -> 10;
         };
+    }
+
+    private int reversal(EventView event, OutcomeView outcome) {
+        int gap = openingGap(event, outcome);
+        // A public commitment on the runner-up risks a reversal without our own transfer.
+        int shared = contested(outcome.outcomeId()) ? 45 : 0;
+        long references = event.outcomes().stream()
+                .filter(o -> o.printedWeight() == outcome.printedWeight() + gap)
+                .count();
+        int difficulty = references > 1 ? 25 : 0;
+        return OBJECTIVE - 2 * gap - shared - difficulty;
+    }
+
+    private boolean contested(UUID id) {
+        return board.isDeclaredByOther(id) || board.isPublicLink(id);
+    }
+
+    private int defensibility(EventView event, OutcomeView outcome) {
+        var id = outcome.outcomeId();
+        int rank = board.rank(id);
+        if (!soleLeader(event, outcome)) {
+            return rank;
+        }
+        // The global favorite is a predictable erasure target, even without seeing an opponent's hand.
+        int exposure = roundNumber <= 2 && BoardReading.key(outcome) == highestVisible ? 65 : 0;
+        return rank + 100 - exposure - (contested(id) ? 30 : 0);
     }
 
     private static int openingGap(EventView event, OutcomeView outcome) {
@@ -157,7 +219,7 @@ final class PlanUtility {
         if (current == null || current.stalled()) {
             return OBJECTIVE + rank + matchBonus(next);
         }
-        int gain = rank + matchBonus(next) - board.rank(pending) - matchBonus(current);
+        int gain = rank + matchBonus(next) - defensibility(current, outcomes.get(pending)) - matchBonus(current);
         return gain > 0 ? OBJECTIVE + gain : -OBJECTIVE;
     }
 
@@ -191,28 +253,71 @@ final class PlanUtility {
             return 0;
         }
         var dealt = hand.get(card.cardInstanceId());
-        if (card.target() instanceof Target.Players targets && targets.special()) {
-            return 45;
+        if (card.target() instanceof Target.Players(var ids, var specialSlot)) {
+            int pressure = ids.stream().anyMatch(board::playedShifterLastRound) ? 15 : 0;
+            return specialSlot == (roundNumber == 2) ? 45 + pressure : 25 + pressure;
         }
         var destination = switch (card.target()) {
             case Target.OutcomePair pair when dealt.type() == CardType.SWING -> pair.targetOutcomeId();
             case Target.EventOutcome pair when dealt.type() == CardType.PUSH -> pair.outcomeId();
             default -> null;
         };
-        if (dealt.type() == CardType.SUPPRESS
-                && card.target() instanceof Target.EventOutcome target
-                && (board.isDeclaredByOther(target.outcomeId()) || board.isPublicLink(target.outcomeId()))
-                && !board.isCommitment(target.outcomeId())) {
-            return 50;
-        }
         if (destination == null) {
-            return dealt.type() == CardType.SCAN ? 20 : 0;
+            return indirect(dealt.type(), card.target(), special);
         }
         if (!backs(destination, special)) {
-            return board.isDeclaredByOther(destination) || board.isPublicLink(destination) ? -1 : 0;
+            return interference(card.target(), destination, special);
         }
-        int donor = card.target() instanceof Target.OutcomePair pair ? board.rank(pair.sourceOutcomeId()) / 10 + 1 : 0;
-        return DIRECT_SUPPORT + donor + dealt.grade().ordinal();
+        return DIRECT_SUPPORT
+                + transfer(card.target(), destination)
+                + dealt.grade().ordinal();
+    }
+
+    private int transfer(Target target, UUID destination) {
+        if (!(target instanceof Target.OutcomePair pair)) {
+            return 0;
+        }
+        var source = outcomes.get(pair.sourceOutcomeId());
+        var goal = outcomes.get(destination);
+        boolean openingLeader = openingGap(events.get(pair.eventId()), source) == 0;
+        int reversalBonus = openingLeader && source.printedWeight() > goal.printedWeight() ? 20 : 0;
+        return reversalBonus + board.rank(pair.sourceOutcomeId()) / 10 + 1;
+    }
+
+    private int interference(Target target, UUID destination, PlaySpecial special) {
+        if (contested(destination) || board.isCommitment(destination)) {
+            return -1;
+        }
+        if (target instanceof Target.OutcomePair pair
+                && contested(pair.sourceOutcomeId())
+                && !board.isCommitment(pair.sourceOutcomeId())
+                && !backs(pair.sourceOutcomeId(), special)) {
+            return behind ? 80 : 50;
+        }
+        return 0;
+    }
+
+    private int indirect(CardType type, Target target, PlaySpecial special) {
+        if (type == CardType.SCAN) {
+            return roundNumber < 3 ? 20 : 0;
+        }
+        if (type == CardType.SUPPRESS
+                && target instanceof Target.EventOutcome(var eventId, var id)
+                && !board.isCommitment(id)
+                && !backs(id, special)) {
+            if (contested(id)) {
+                return behind ? 80 : 50;
+            }
+            boolean defending = events.get(eventId).outcomes().stream().anyMatch(o -> backs(o.outcomeId(), special));
+            return defending ? 30 + board.rank(id) : 0;
+        }
+        if (target instanceof Target.Player(var player) && board.playedShifterLastRound(player)) {
+            return switch (type) {
+                case JAM, INTERCEPT, TRACE -> 25;
+                default -> 0;
+            };
+        }
+        return 0;
     }
 
     private boolean backs(UUID destination, PlaySpecial special) {

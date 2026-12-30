@@ -50,12 +50,18 @@ class DecisionWindowServiceTest {
             public void passed(String policyId, Faction faction, boolean forced) {
                 outcomes.add(forced ? "forced" : "chosen");
             }
+
+            @Override
+            public void opportunity(String policyId, Faction faction, Opportunity kind) {
+                outcomes.add(kind.name());
+            }
         };
         var service = new DecisionWindowService(gateway, timings);
         service.play(List.of(new SeatPolicy(0, "test", BaselinePolicies.FACTION_GREEDY.policy(), 5)), 2);
         BotPolicy pass = (view, excluded, entropy) -> new PolicyDecision.Chosen(new Candidate.RoundPlan(null, null));
         service.play(List.of(new SeatPolicy(0, "test", pass, 5)), 2);
-        assertThat(outcomes).containsExactly("422-03", "422-03", "forced", "chosen");
+        assertThat(outcomes)
+                .containsExactly("422-03", "422-03", "forced", "PASS_WITH_CARD", "chosen", "PASS_WITH_CARD");
     }
 
     private static final int BUDGET = 3;

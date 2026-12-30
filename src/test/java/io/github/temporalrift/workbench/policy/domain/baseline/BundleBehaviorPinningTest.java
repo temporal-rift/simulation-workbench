@@ -17,7 +17,15 @@ class BundleBehaviorPinningTest {
         assertPinned(
                 BaselinePolicies.FACTION_UTILITY_ID,
                 BaselinePolicies.FACTION_UTILITY.policy(),
-                "1766e3bdbd9d4d58018be6ffe1fdc5fc629962107d7e6e4f4612689f40864b8c");
+                "99e9f56fb1e07358f0a67716022ae25205848d11a60e062e9ab08adf11c5c524");
+    }
+
+    @Test
+    void specialistDecidesAsRecorded() {
+        assertPinned(
+                BaselinePolicies.SPECIALIST_ID,
+                BaselinePolicies.SPECIALIST.policy(),
+                "ac33a970f388f96446ac26090b5e87d4835ac77384f0f5334f8ec395ab065193");
     }
 
     private static final String RANDOM = "9a5dbce2634bbfbdfa72f54df9ae9e1eb50996aef81be7e8b10f5b016bb2dece";
