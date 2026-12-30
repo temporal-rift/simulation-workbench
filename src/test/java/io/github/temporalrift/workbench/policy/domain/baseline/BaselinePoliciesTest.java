@@ -175,7 +175,8 @@ class BaselinePoliciesTest {
                         "faction-specialist",
                         "faction-reversal",
                         "faction-monte-carlo",
-                        "faction-anticipation");
+                        "faction-anticipation",
+                        "faction-selector");
     }
 
     @Test
