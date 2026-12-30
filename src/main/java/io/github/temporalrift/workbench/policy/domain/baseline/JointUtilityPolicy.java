@@ -28,7 +28,12 @@ final class JointUtilityPolicy implements BotPolicy {
         UTILITY,
         REVERSAL,
         MONTE_CARLO,
-        ANTICIPATION
+        ANTICIPATION,
+        UTILITY_THREAD;
+
+        boolean anticipates() {
+            return this == ANTICIPATION || this == UTILITY_THREAD;
+        }
     }
 
     private final Planning planning;
@@ -75,9 +80,8 @@ final class JointUtilityPolicy implements BotPolicy {
         }
         var mode = view.faction() == Faction.REVISIONISTS ? planning : Planning.UTILITY;
         var planner = mode == Planning.UTILITY ? null : new ReversalPlanner(view, round);
-        var forecast = mode == Planning.MONTE_CARLO || mode == Planning.ANTICIPATION
-                ? new ReversalForecast(view, round, entropy)
-                : null;
+        var forecast =
+                mode == Planning.MONTE_CARLO || mode.anticipates() ? new ReversalForecast(view, round, entropy) : null;
         var best = new BestPlan(excluded, planner, forecast);
         best.consider(cards, null, utility);
         for (var candidate : candidates) {
@@ -90,8 +94,8 @@ final class JointUtilityPolicy implements BotPolicy {
     }
 
     private PlanUtility utility(EntitledObservation view, PolicyEntropy entropy) {
-        return planning == Planning.ANTICIPATION && FactionForecast.applies(view)
-                ? new PlanUtility(view, new FactionForecast(view, entropy))
+        return planning.anticipates() && FactionForecast.applies(view)
+                ? new PlanUtility(view, new FactionForecast(view, entropy), planning == Planning.UTILITY_THREAD)
                 : new PlanUtility(view);
     }
 

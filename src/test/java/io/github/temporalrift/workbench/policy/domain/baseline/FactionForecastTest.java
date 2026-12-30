@@ -24,8 +24,57 @@ import io.github.temporalrift.workbench.policy.domain.observation.EntitledObserv
 import io.github.temporalrift.workbench.policy.domain.observation.EventView;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.shared.game.Faction;
+import io.github.temporalrift.workbench.shared.game.SpecialAction;
 
 class FactionForecastTest {
+    @Test
+    void hybridPreservesAnticipationOutsideThread() {
+        var before = PinnedDecisions.corpus();
+        var views = PinnedDecisions.corpus();
+        for (var view : views) {
+            if (view.faction() == Faction.WEAVERS
+                    && view.window() instanceof DecisionWindow.ActionRound round
+                    && round.specials().stream()
+                            .anyMatch(s -> s.action() == SpecialAction.THREAD && !s.unavailable())) {
+                continue;
+            }
+            var sample =
+                    PolicyEntropy.derive(47, view.seatIndex(), view.window().ref(), 0);
+            var control =
+                    PolicyEntropy.derive(47, view.seatIndex(), view.window().ref(), 0);
+            assertThat(BaselinePolicies.UTILITY_THREAD.policy().decide(view, Set.of(), sample))
+                    .isEqualTo(BaselinePolicies.ANTICIPATION.policy().decide(view, Set.of(), control));
+            assertThat(sample.nextIndex(Integer.MAX_VALUE)).isEqualTo(control.nextIndex(Integer.MAX_VALUE));
+        }
+        assertThat(views).isEqualTo(before);
+    }
+
+    @Test
+    void threadUsesUtilityWhilePreservingForecastEntropyAndRetryExclusions() {
+        var view = observation(Faction.WEAVERS);
+        var before = observation(Faction.WEAVERS);
+        Set<Candidate> excluded = Set.of();
+        for (int retry = 0; retry < 2; retry++) {
+            var sample = PolicyEntropy.derive(5, 0, view.window().ref(), retry);
+            var control = PolicyEntropy.derive(5, 0, view.window().ref(), retry);
+            var hybrid = BaselinePolicies.UTILITY_THREAD.policy().decide(view, excluded, sample);
+            var original = BaselinePolicies.ANTICIPATION.policy().decide(view, excluded, control);
+            var expected = BaselinePolicies.FACTION_UTILITY
+                    .policy()
+                    .decide(
+                            view,
+                            excluded,
+                            PolicyEntropy.derive(5, 0, view.window().ref(), retry));
+            assertThat(hybrid).isEqualTo(expected);
+            assertThat(sample.nextIndex(Integer.MAX_VALUE)).isEqualTo(control.nextIndex(Integer.MAX_VALUE));
+            if (retry == 0) {
+                assertThat(hybrid).isNotEqualTo(original);
+                excluded = Set.of(((PolicyDecision.Chosen) hybrid).candidate());
+            }
+        }
+        assertThat(view).isEqualTo(before);
+    }
+
     private static EntitledObservation observation(Faction faction) {
         boolean declaring = faction == Faction.ACTIVISTS;
         DecisionWindow window = declaring

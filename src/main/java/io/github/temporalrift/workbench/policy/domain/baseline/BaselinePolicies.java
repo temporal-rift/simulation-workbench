@@ -120,6 +120,12 @@ public final class BaselinePolicies {
                     Faction.REVISIONISTS, MONTE_CARLO.policy(),
                     Faction.WEAVERS, FACTION_UTILITY.policy())));
 
+    public static final PolicyBundle UTILITY_THREAD = bundle(
+            "faction-utility-thread",
+            "1-" + ANTICIPATION.revision(),
+            "Uses Anticipation with Utility scoring for Thread alone.",
+            new JointUtilityPolicy(JointUtilityPolicy.Planning.UTILITY_THREAD));
+
     private static final List<PolicyBundle> ALL = List.of(
             RANDOM,
             FACTION_GREEDY,
@@ -129,7 +135,8 @@ public final class BaselinePolicies {
             REVERSAL,
             MONTE_CARLO,
             ANTICIPATION,
-            SELECTOR);
+            SELECTOR,
+            UTILITY_THREAD);
 
     private BaselinePolicies() {}
 
