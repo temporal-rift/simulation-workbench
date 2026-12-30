@@ -13,6 +13,14 @@ import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
  */
 class BundleBehaviorPinningTest {
     @Test
+    void anticipationDecidesAsRecorded() {
+        assertThat(PinnedDecisions.reversalHash(BaselinePolicies.ANTICIPATION.policy()))
+                .isEqualTo("5da405429c12be81eb0aa4313e07783f9656fc1bc40129b95355544599484872");
+        assertThat(PinnedDecisions.revisionistsOnlyHash(BaselinePolicies.ANTICIPATION.policy()))
+                .isEqualTo(PinnedDecisions.revisionistsOnlyHash(BaselinePolicies.MONTE_CARLO.policy()));
+    }
+
+    @Test
     void forecastDecidesAsRecorded() {
         assertThat(PinnedDecisions.reversalHash(BaselinePolicies.MONTE_CARLO.policy()))
                 .isEqualTo("3b132de88f290cbccfdc1fff01f4623acce5aa81f2c487e4e5963a124ea02544");

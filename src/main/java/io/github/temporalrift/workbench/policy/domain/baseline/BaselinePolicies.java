@@ -88,8 +88,15 @@ public final class BaselinePolicies {
             "Samples rival support for Revisionist transfers and uses joint utility for the other factions.",
             new JointUtilityPolicy(JointUtilityPolicy.Planning.MONTE_CARLO));
 
-    private static final List<PolicyBundle> ALL =
-            List.of(RANDOM, FACTION_GREEDY, FACTION_SPREAD, FACTION_UTILITY, SPECIALIST, REVERSAL, MONTE_CARLO);
+    public static final String ANTICIPATION_ID = "faction-anticipation";
+    public static final PolicyBundle ANTICIPATION = bundle(
+            ANTICIPATION_ID,
+            "1-" + MONTE_CARLO.revision(),
+            "Estimates rival pressure on declarations, erasures, predictions, chain links and reversals.",
+            new JointUtilityPolicy(JointUtilityPolicy.Planning.ANTICIPATION));
+
+    private static final List<PolicyBundle> ALL = List.of(
+            RANDOM, FACTION_GREEDY, FACTION_SPREAD, FACTION_UTILITY, SPECIALIST, REVERSAL, MONTE_CARLO, ANTICIPATION);
 
     private BaselinePolicies() {}
 
