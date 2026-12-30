@@ -21,7 +21,7 @@ import io.github.temporalrift.workbench.shared.game.SpecialAction;
 
 /** Projects personal support using only the open hand. All values are preferences, not settlement weights. */
 final class ReversalPlanner {
-    private static final int LAST_ROUND = 3;
+    static final int LAST_ROUND = 3;
     private static final int FAVORITE_RISK = 32;
     private static final int COMMITMENT_RISK = 24;
     private final Map<UUID, Integer> adjustments = new HashMap<>();
@@ -45,7 +45,7 @@ final class ReversalPlanner {
         }
     }
 
-    private static int opening(EventView event) {
+    static int opening(EventView event) {
         return event.outcomes().stream()
                 .mapToInt(OutcomeView::printedWeight)
                 .max()
@@ -74,17 +74,23 @@ final class ReversalPlanner {
 
     /** For an additive estimate the best sequence is the strongest distinct cards fitting the remaining slots. */
     static int capacity(ActionRound round, int references) {
+        return capacity(round, references, null);
+    }
+
+    static int capacity(ActionRound round, int references, UUID spent) {
+        int slots = LAST_ROUND - round.round() + (spent == null ? 1 : 0);
         return round.cards().stream()
                 .map(PlayableCard::card)
+                .filter(card -> !card.cardInstanceId().equals(spent))
                 .distinct()
                 .map(card -> strength(card, references))
                 .sorted(Comparator.reverseOrder())
-                .limit(Math.max(0, LAST_ROUND - round.round() + 1))
+                .limit(Math.max(0, slots))
                 .mapToInt(Integer::intValue)
                 .sum();
     }
 
-    private static int strength(DealtCard card, int references) {
+    static int strength(DealtCard card, int references) {
         // A Swing can lower only one of several tied leaders. Do not count that advantage against every leader.
         int grade = card.grade().ordinal() + 1;
         return switch (card.type()) {

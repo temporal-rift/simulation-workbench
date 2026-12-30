@@ -173,7 +173,8 @@ class BaselinePoliciesTest {
                         "faction-spread",
                         "faction-utility",
                         "faction-specialist",
-                        "faction-reversal");
+                        "faction-reversal",
+                        "faction-monte-carlo");
     }
 
     @Test

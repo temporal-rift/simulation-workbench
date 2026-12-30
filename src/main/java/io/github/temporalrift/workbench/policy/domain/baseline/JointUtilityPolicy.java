@@ -23,14 +23,21 @@ import io.github.temporalrift.workbench.shared.game.SpecialAction;
 /** Compares the value of the complete plan, keeping the generator's stable order on equal utility. */
 final class JointUtilityPolicy implements BotPolicy {
     private final BotPolicy otherWindows = new FactionGreedyPolicy();
-    private final boolean planReversals;
 
-    JointUtilityPolicy() {
-        this(false);
+    enum Planning {
+        UTILITY,
+        REVERSAL,
+        MONTE_CARLO
     }
 
-    JointUtilityPolicy(boolean planReversals) {
-        this.planReversals = planReversals;
+    private final Planning planning;
+
+    JointUtilityPolicy() {
+        this(Planning.UTILITY);
+    }
+
+    JointUtilityPolicy(Planning planning) {
+        this.planning = planning;
     }
 
     @Override
@@ -51,10 +58,11 @@ final class JointUtilityPolicy implements BotPolicy {
         if (!(view.window() instanceof ActionRound round)) {
             return otherWindows.decide(view, excluded, entropy);
         }
-        return choosePlan(view, excluded, round);
+        return choosePlan(view, excluded, round, entropy);
     }
 
-    private PolicyDecision choosePlan(EntitledObservation view, Set<Candidate> excluded, ActionRound round) {
+    private PolicyDecision choosePlan(
+            EntitledObservation view, Set<Candidate> excluded, ActionRound round, PolicyEntropy entropy) {
         var utility = new PlanUtility(view);
         var candidates = CandidateGenerator.generate(view);
         var cards = new ArrayList<PlayCard>();
@@ -64,8 +72,10 @@ final class JointUtilityPolicy implements BotPolicy {
                 cards.add(card);
             }
         }
-        var planner = planReversals && view.faction() == Faction.REVISIONISTS ? new ReversalPlanner(view, round) : null;
-        var best = new BestPlan(excluded, planner);
+        var mode = view.faction() == Faction.REVISIONISTS ? planning : Planning.UTILITY;
+        var planner = mode == Planning.UTILITY ? null : new ReversalPlanner(view, round);
+        var forecast = mode == Planning.MONTE_CARLO ? new ReversalForecast(view, round, entropy) : null;
+        var best = new BestPlan(excluded, planner, forecast);
         best.consider(cards, null, utility);
         for (var candidate : candidates) {
             if (candidate instanceof PlaySpecial special && offered(round, special) && utility.available(special)) {
@@ -102,14 +112,15 @@ final class JointUtilityPolicy implements BotPolicy {
 
     private static final class BestPlan {
         private final Set<Candidate> excluded;
+        private final ReversalPlanner planner;
+        private final ReversalForecast forecast;
         private RoundPlan plan;
         private int score = Integer.MIN_VALUE;
 
-        private final ReversalPlanner planner;
-
-        BestPlan(Set<Candidate> excluded, ReversalPlanner planner) {
+        BestPlan(Set<Candidate> excluded, ReversalPlanner planner, ReversalForecast forecast) {
             this.excluded = excluded;
             this.planner = planner;
+            this.forecast = forecast;
         }
 
         void consider(List<PlayCard> cards, PlaySpecial special, PlanUtility utility) {
@@ -120,13 +131,21 @@ final class JointUtilityPolicy implements BotPolicy {
                     continue;
                 }
                 int value = base + utility.support(card, special);
-                if (value > score) {
-                    var pair = new RoundPlan(card, submitted);
-                    if (!excluded.contains(pair)) {
-                        score = value;
-                        plan = pair;
-                    }
+                if (forecast != null) {
+                    value += forecast.bonus(card, special);
                 }
+                retain(card, submitted, value);
+            }
+        }
+
+        private void retain(PlayCard card, PlaySpecial submitted, int value) {
+            if (value <= score) {
+                return;
+            }
+            var pair = new RoundPlan(card, submitted);
+            if (!excluded.contains(pair)) {
+                score = value;
+                plan = pair;
             }
         }
     }
