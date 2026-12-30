@@ -81,6 +81,25 @@ class FactionForecastTest {
         assertThat(view).usingRecursiveComparison().isEqualTo(before);
     }
 
+    @ParameterizedTest
+    @EnumSource(
+            value = Faction.class,
+            names = {"ERASERS", "WEAVERS", "PROPHETS", "ACTIVISTS"})
+    void completeDecisionConsumesExactlyOneForecast(Faction faction) {
+        var view = observation(faction);
+        var expected = PolicyEntropy.derive(5, view.seatIndex(), view.window().ref(), 0);
+        var actual = PolicyEntropy.derive(5, view.seatIndex(), view.window().ref(), 0);
+        var sample = new FactionForecast(view, expected);
+        assertThat(sample.confidence(PolicyFixtures.id(0xB3))).isPositive();
+
+        var result = BaselinePolicies.ANTICIPATION.policy().decide(view, Set.of(), actual);
+
+        assertThat(result).isInstanceOf(PolicyDecision.Chosen.class);
+        for (int i = 0; i < 8; i++) {
+            assertThat(actual.nextIndex(Integer.MAX_VALUE)).isEqualTo(expected.nextIndex(Integer.MAX_VALUE));
+        }
+    }
+
     @Test
     void additionalTargetsReuseTheSameSample() {
         var view = observation(Faction.ERASERS);
