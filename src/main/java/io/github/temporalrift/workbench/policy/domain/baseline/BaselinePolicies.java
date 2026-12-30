@@ -1,12 +1,14 @@
 package io.github.temporalrift.workbench.policy.domain.baseline;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
 import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow.ActionRound;
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
 import io.github.temporalrift.workbench.policy.domain.port.out.DecisionTimings.Opportunity;
+import io.github.temporalrift.workbench.shared.game.Faction;
 import io.github.temporalrift.workbench.shared.text.Sha256;
 
 /**
@@ -72,12 +74,12 @@ public final class BaselinePolicies {
             SPECIALIST_ID,
             SPECIALIST_REVISION,
             "Uses spread for Prophets and Weavers and joint utility for the other factions.",
-            new FactionSpecialist(
-                    FACTION_UTILITY.policy(),
-                    FACTION_UTILITY.policy(),
-                    FACTION_SPREAD.policy(),
-                    FACTION_UTILITY.policy(),
-                    FACTION_SPREAD.policy()));
+            new FactionSpecialist(Map.of(
+                    Faction.ACTIVISTS, FACTION_UTILITY.policy(),
+                    Faction.ERASERS, FACTION_UTILITY.policy(),
+                    Faction.PROPHETS, FACTION_SPREAD.policy(),
+                    Faction.REVISIONISTS, FACTION_UTILITY.policy(),
+                    Faction.WEAVERS, FACTION_SPREAD.policy())));
 
     public static final String REVERSAL_ID = "faction-reversal";
     public static final PolicyBundle REVERSAL = bundle(
@@ -111,12 +113,12 @@ public final class BaselinePolicies {
                     FACTION_UTILITY.revision()),
             "Uses Utility for Activists and Weavers, Anticipation for Erasers and Prophets,"
                     + " and Monte Carlo for Revisionists.",
-            new FactionSpecialist(
-                    FACTION_UTILITY.policy(),
-                    ANTICIPATION.policy(),
-                    ANTICIPATION.policy(),
-                    MONTE_CARLO.policy(),
-                    FACTION_UTILITY.policy()));
+            new FactionSpecialist(Map.of(
+                    Faction.ACTIVISTS, FACTION_UTILITY.policy(),
+                    Faction.ERASERS, ANTICIPATION.policy(),
+                    Faction.PROPHETS, ANTICIPATION.policy(),
+                    Faction.REVISIONISTS, MONTE_CARLO.policy(),
+                    Faction.WEAVERS, FACTION_UTILITY.policy())));
 
     private static final List<PolicyBundle> ALL = List.of(
             RANDOM,

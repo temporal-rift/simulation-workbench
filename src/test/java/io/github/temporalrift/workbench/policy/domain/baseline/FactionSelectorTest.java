@@ -1,7 +1,10 @@
 package io.github.temporalrift.workbench.policy.domain.baseline;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -11,8 +14,26 @@ import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
 import io.github.temporalrift.workbench.policy.domain.decision.PolicyDecision;
 import io.github.temporalrift.workbench.policy.domain.decision.PolicyEntropy;
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
+import io.github.temporalrift.workbench.shared.game.Faction;
 
 class FactionSelectorTest {
+    @Test
+    void rejectsIncompleteAssignments() {
+        var partial = Map.of(Faction.WEAVERS, BaselinePolicies.FACTION_UTILITY.policy());
+        assertThatIllegalArgumentException().isThrownBy(() -> new FactionSpecialist(partial));
+    }
+
+    @Test
+    void snapshotsAssignmentsAtConstruction() {
+        var assignments = new EnumMap<Faction, BotPolicy>(Faction.class);
+        for (var faction : Faction.values()) {
+            assignments.put(faction, BaselinePolicies.FACTION_UTILITY.policy());
+        }
+        var specialist = new FactionSpecialist(assignments);
+        assignments.clear();
+        assertThat(specialist.policies()).hasSize(Faction.values().length);
+    }
+
     @Test
     void selectorUsesOnlyItsAssignedDelegateAcrossWindowsAndRetries() {
         var before = PinnedDecisions.corpus();
