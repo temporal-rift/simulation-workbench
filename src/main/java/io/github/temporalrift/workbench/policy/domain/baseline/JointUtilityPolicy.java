@@ -17,11 +17,21 @@ import io.github.temporalrift.workbench.policy.domain.decision.Target;
 import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow.ActionRound;
 import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow.Declaration;
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
+import io.github.temporalrift.workbench.shared.game.Faction;
 import io.github.temporalrift.workbench.shared.game.SpecialAction;
 
 /** Compares the value of the complete plan, keeping the generator's stable order on equal utility. */
 final class JointUtilityPolicy implements BotPolicy {
     private final BotPolicy otherWindows = new FactionGreedyPolicy();
+    private final boolean planReversals;
+
+    JointUtilityPolicy() {
+        this(false);
+    }
+
+    JointUtilityPolicy(boolean planReversals) {
+        this.planReversals = planReversals;
+    }
 
     @Override
     public boolean supportsRoundPlans() {
@@ -50,7 +60,8 @@ final class JointUtilityPolicy implements BotPolicy {
                 cards.add(card);
             }
         }
-        var best = new BestPlan(excluded);
+        var planner = planReversals && view.faction() == Faction.REVISIONISTS ? new ReversalPlanner(view, round) : null;
+        var best = new BestPlan(excluded, planner);
         best.consider(cards, null, utility);
         for (var candidate : candidates) {
             if (candidate instanceof PlaySpecial special && offered(round, special) && utility.available(special)) {
@@ -90,15 +101,18 @@ final class JointUtilityPolicy implements BotPolicy {
         private RoundPlan plan;
         private int score = Integer.MIN_VALUE;
 
-        BestPlan(Set<Candidate> excluded) {
+        private final ReversalPlanner planner;
+
+        BestPlan(Set<Candidate> excluded, ReversalPlanner planner) {
             this.excluded = excluded;
+            this.planner = planner;
         }
 
         void consider(List<PlayCard> cards, PlaySpecial special, PlanUtility utility) {
             var submitted = utility.submitted(special);
-            int base = utility.ability(special);
+            int base = utility.ability(special) + (planner == null ? 0 : planner.adjustment(special));
             for (var card : cards) {
-                if (!utility.compatible(card, special)) {
+                if (!utility.compatible(card, special) || (planner != null && planner.undermines(card, special))) {
                     continue;
                 }
                 int value = base + utility.support(card, special);

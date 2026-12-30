@@ -39,6 +39,105 @@ class ObjectiveTacticsTest {
     }
 
     @Test
+    void plannerAvoidsAnExposedReferenceAndReplansAfterRefusal() {
+        var sheltered = new EventView(
+                PolicyFixtures.EVENT_B,
+                List.of(
+                        new OutcomeView(PolicyFixtures.id(110), 47, null),
+                        new OutcomeView(PolicyFixtures.id(111), 30, null),
+                        new OutcomeView(PolicyFixtures.id(112), 23, null)));
+        var events = List.of(EVENT, sheltered);
+        var plan = choose(BaselinePolicies.REVERSAL, Faction.REVISIONISTS, 1, Board.EMPTY, events);
+        assertThat(plan.special().target())
+                .isEqualTo(new Target.EventOutcome(sheltered.eventId(), PolicyFixtures.id(111)));
+        var rival = new Board.PublicDeclaration(
+                PolicyFixtures.players().getFirst(),
+                DeclarationMode.RALLY,
+                sheltered.eventId(),
+                PolicyFixtures.id(111));
+        var competition = new Board(List.of(rival), null, List.of(), null, List.of());
+        var alternative = choose(BaselinePolicies.REVERSAL, Faction.REVISIONISTS, 1, competition, events);
+        assertThat(alternative.special().target())
+                .isEqualTo(new Target.EventOutcome(EVENT.eventId(), PolicyFixtures.id(2)));
+        var round = new DecisionWindow.ActionRound(
+                1,
+                1,
+                List.of(new HandCard(SWING.card(), true)),
+                List.of(SWING),
+                PolicyFixtures.specialsOf(Faction.REVISIONISTS));
+        var view =
+                new EntitledObservation(0, Faction.REVISIONISTS, events, PolicyFixtures.players(), round, Board.EMPTY);
+        assertThat(BaselinePolicies.REVERSAL
+                        .policy()
+                        .decide(view, Set.of(plan), PolicyEntropy.derive(7, 0, round.ref(), 1)))
+                .isInstanceOfSatisfying(
+                        PolicyDecision.Chosen.class,
+                        next -> assertThat(next.candidate()).isNotEqualTo(plan));
+    }
+
+    @Test
+    void projectionUsesEachPlayableTransferOnceAndRespectsRemainingSlotsAndTies() {
+        var push = new PlayableCard(PolicyFixtures.card(2, CardType.PUSH), TargetShape.EVENT_OUTCOME, 1);
+        var cards = List.of(push, SWING);
+        var hand = cards.stream().map(card -> new HandCard(card.card(), true)).toList();
+        var early = new DecisionWindow.ActionRound(1, 1, hand, cards, List.of());
+        var late = new DecisionWindow.ActionRound(1, 3, hand, cards, List.of());
+        var duplicate = new DecisionWindow.ActionRound(1, 1, hand, List.of(SWING, SWING), List.of());
+        assertThat(ReversalPlanner.capacity(early, 1)).isGreaterThan(ReversalPlanner.capacity(late, 1));
+        assertThat(ReversalPlanner.capacity(early, 2)).isLessThan(ReversalPlanner.capacity(early, 1));
+        assertThat(ReversalPlanner.capacity(duplicate, 1)).isEqualTo(ReversalPlanner.capacity(late, 1));
+    }
+
+    @Test
+    void plannerNeverSuppressesEitherLockedOpeningLeaderEvenAfterAScan() {
+        var locked = new Board.OwnSubmission(
+                WindowKind.ACTION_ROUND,
+                1,
+                null,
+                null,
+                SpecialAction.REWRITE,
+                EVENT.eventId(),
+                PolicyFixtures.A_LOW,
+                null,
+                List.of(),
+                List.of());
+        var board = Board.EMPTY.withSubmissions(List.of(locked));
+        var suppress = PolicyFixtures.card(5, CardType.SUPPRESS);
+        var round = new DecisionWindow.ActionRound(
+                1,
+                3,
+                List.of(new HandCard(suppress, true)),
+                List.of(new PlayableCard(suppress, TargetShape.EVENT_OUTCOME, 1)),
+                List.of());
+        var tied = new EventView(
+                EVENT.eventId(),
+                List.of(
+                        new OutcomeView(PolicyFixtures.A_HIGH, 40, 25),
+                        new OutcomeView(PolicyFixtures.id(2), 40, 30),
+                        new OutcomeView(PolicyFixtures.A_LOW, 20, 45)));
+        var view =
+                new EntitledObservation(0, Faction.REVISIONISTS, List.of(tied), PolicyFixtures.players(), round, board);
+        var entropy = PolicyEntropy.derive(7, 0, round.ref(), 0);
+        assertThat(BaselinePolicies.REVERSAL.policy().decide(view, Set.of(), entropy))
+                .isEqualTo(new PolicyDecision.Chosen(new Candidate.RoundPlan(null, null)));
+    }
+
+    @Test
+    void plannerLeavesOtherFactionsOnUtility() {
+        for (var view : PinnedDecisions.corpus()) {
+            if (view.faction() != Faction.REVISIONISTS) {
+                var ref = view.window().ref();
+                assertThat(BaselinePolicies.REVERSAL
+                                .policy()
+                                .decide(view, Set.of(), PolicyEntropy.derive(7, 0, ref, 0)))
+                        .isEqualTo(BaselinePolicies.FACTION_UTILITY
+                                .policy()
+                                .decide(view, Set.of(), PolicyEntropy.derive(7, 0, ref, 0)));
+            }
+        }
+    }
+
+    @Test
     void specialistKeepsItsFactionAssignmentAcrossWindows() {
         for (var faction : Faction.values()) {
             var expected = faction == Faction.PROPHETS || faction == Faction.WEAVERS

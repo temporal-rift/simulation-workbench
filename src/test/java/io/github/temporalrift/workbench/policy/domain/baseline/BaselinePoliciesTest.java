@@ -167,7 +167,13 @@ class BaselinePoliciesTest {
     void allBaselineStrategiesAreDefined() {
         assertThat(BaselinePolicies.all())
                 .extracting(PolicyBundle::id)
-                .containsExactly("random", "faction-greedy", "faction-spread", "faction-utility", "faction-specialist");
+                .containsExactly(
+                        "random",
+                        "faction-greedy",
+                        "faction-spread",
+                        "faction-utility",
+                        "faction-specialist",
+                        "faction-reversal");
     }
 
     @Test
