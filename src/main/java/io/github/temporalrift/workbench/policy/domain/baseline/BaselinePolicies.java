@@ -79,10 +79,17 @@ public final class BaselinePolicies {
             REVERSAL_ID,
             "1-" + FACTION_UTILITY_REVISION,
             "Plans Revisionist transfers across the remaining hand and uses joint utility for other factions.",
-            new JointUtilityPolicy(true));
+            new JointUtilityPolicy(JointUtilityPolicy.Planning.REVERSAL));
+
+    public static final String MONTE_CARLO_ID = "faction-monte-carlo";
+    public static final PolicyBundle MONTE_CARLO = bundle(
+            MONTE_CARLO_ID,
+            "1-" + REVERSAL.revision(),
+            "Samples rival support for Revisionist transfers and uses joint utility for the other factions.",
+            new JointUtilityPolicy(JointUtilityPolicy.Planning.MONTE_CARLO));
 
     private static final List<PolicyBundle> ALL =
-            List.of(RANDOM, FACTION_GREEDY, FACTION_SPREAD, FACTION_UTILITY, SPECIALIST, REVERSAL);
+            List.of(RANDOM, FACTION_GREEDY, FACTION_SPREAD, FACTION_UTILITY, SPECIALIST, REVERSAL, MONTE_CARLO);
 
     private BaselinePolicies() {}
 
