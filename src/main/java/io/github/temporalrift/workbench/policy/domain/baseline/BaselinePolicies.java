@@ -4,6 +4,9 @@ import java.util.List;
 import java.util.Optional;
 
 import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
+import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow.ActionRound;
+import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
+import io.github.temporalrift.workbench.policy.domain.port.out.DecisionTimings.Opportunity;
 import io.github.temporalrift.workbench.shared.text.Sha256;
 
 /**
@@ -28,7 +31,8 @@ public final class BaselinePolicies {
 
     static final String FACTION_GREEDY_REVISION = "5";
     static final String FACTION_SPREAD_REVISION = "5";
-    static final String FACTION_UTILITY_REVISION = "1";
+    static final String FACTION_UTILITY_REVISION = "2";
+    static final String SPECIALIST_REVISION = "1-" + FACTION_UTILITY_REVISION + "-" + FACTION_SPREAD_REVISION;
 
     public static final PolicyBundle RANDOM = bundle(
             RANDOM_ID,
@@ -58,7 +62,20 @@ public final class BaselinePolicies {
             "Ranks complete plans using visible threats, commitments and available card support.",
             new JointUtilityPolicy());
 
-    private static final List<PolicyBundle> ALL = List.of(RANDOM, FACTION_GREEDY, FACTION_SPREAD, FACTION_UTILITY);
+    public static final String SPECIALIST_ID = "faction-specialist";
+
+    public static Opportunity movement(EntitledObservation view, ActionRound round) {
+        return PlanUtility.movement(view, round);
+    }
+
+    public static final PolicyBundle SPECIALIST = bundle(
+            SPECIALIST_ID,
+            SPECIALIST_REVISION,
+            "Uses spread for Prophets and Weavers and joint utility for the other factions.",
+            new FactionSpecialist(FACTION_UTILITY.policy(), FACTION_SPREAD.policy()));
+
+    private static final List<PolicyBundle> ALL =
+            List.of(RANDOM, FACTION_GREEDY, FACTION_SPREAD, FACTION_UTILITY, SPECIALIST);
 
     private BaselinePolicies() {}
 

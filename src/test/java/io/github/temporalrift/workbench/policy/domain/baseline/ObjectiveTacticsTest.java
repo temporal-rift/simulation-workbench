@@ -26,6 +26,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableCard;
 import io.github.temporalrift.workbench.policy.domain.observation.PublicBand;
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
+import io.github.temporalrift.workbench.policy.domain.port.out.DecisionTimings.Opportunity;
 import io.github.temporalrift.workbench.shared.game.CardType;
 import io.github.temporalrift.workbench.shared.game.Faction;
 import io.github.temporalrift.workbench.shared.game.SpecialAction;
@@ -33,6 +34,22 @@ import io.github.temporalrift.workbench.shared.game.SpecialAction;
 class ObjectiveTacticsTest {
     static List<PolicyBundle> policies() {
         return List.of(BaselinePolicies.FACTION_GREEDY, BaselinePolicies.FACTION_UTILITY);
+    }
+
+    @Test
+    void specialistKeepsItsFactionAssignmentAcrossWindows() {
+        for (var faction : Faction.values()) {
+            var expected = faction == Faction.PROPHETS || faction == Faction.WEAVERS
+                    ? BaselinePolicies.FACTION_SPREAD
+                    : BaselinePolicies.FACTION_UTILITY;
+            for (var view : PolicyFixtures.allWindows(faction)) {
+                var ref = view.window().ref();
+                assertThat(BaselinePolicies.SPECIALIST
+                                .policy()
+                                .decide(view, Set.of(), PolicyEntropy.derive(7, 0, ref, 0)))
+                        .isEqualTo(expected.policy().decide(view, Set.of(), PolicyEntropy.derive(7, 0, ref, 0)));
+            }
+        }
     }
 
     @Test
@@ -62,6 +79,15 @@ class ObjectiveTacticsTest {
                 .isInstanceOfSatisfying(
                         PolicyDecision.Chosen.class,
                         next -> assertThat(next.candidate()).isNotEqualTo(first));
+        var declaration = new Board.PublicDeclaration(
+                PolicyFixtures.players().getFirst(), DeclarationMode.RALLY, close.eventId(), PolicyFixtures.id(111));
+        var board = new Board(List.of(declaration), null, List.of(), null, List.of());
+        var alternative = choose(BaselinePolicies.FACTION_UTILITY, Faction.REVISIONISTS, 1, board, view.events());
+        assertThat(alternative.special().target())
+                .isEqualTo(new Target.EventOutcome(EVENT.eventId(), PolicyFixtures.id(2)));
+        var writing = choose(BaselinePolicies.FACTION_UTILITY, Faction.PROPHETS, 1, Board.EMPTY, view.events());
+        assertThat(writing.special().target())
+                .isEqualTo(new Target.EventOutcome(close.eventId(), PolicyFixtures.id(110)));
     }
 
     private static final EventView EVENT = new EventView(
@@ -138,6 +164,7 @@ class ObjectiveTacticsTest {
         var round =
                 new DecisionWindow.ActionRound(2, 2, List.of(), List.of(), PolicyFixtures.specialsOf(Faction.WEAVERS));
         var view = new EntitledObservation(0, Faction.WEAVERS, List.of(EVENT), List.of(), round, board);
+        assertThat(BaselinePolicies.movement(view, round)).isEqualTo(Opportunity.KEEP_PREFERRED);
         var key = SearchParameters.scoped(SearchParameters.TAPESTRY_LINKS, Faction.WEAVERS);
         var policy = new FactionSpreadPolicy(SearchParameters.of(Map.of(key, 4)));
         assertThat(ObjectiveTactics.ability(view, Set.of(), policy.tapestryThreshold()))
@@ -149,6 +176,8 @@ class ObjectiveTacticsTest {
                         new OutcomeView(PolicyFixtures.A_LOW, 35, null, new PublicBand(Band.HIGH, 2))));
         assertThat(choose(Faction.WEAVERS, 2, board, List.of(changed)).special().action())
                 .isEqualTo(SpecialAction.REWEAVE);
+        var risk = new EntitledObservation(0, Faction.WEAVERS, List.of(changed), List.of(), round, board);
+        assertThat(BaselinePolicies.movement(risk, round)).isEqualTo(Opportunity.MOVE_PREFERRED);
     }
 
     private static Candidate.RoundPlan choose(Faction faction, int number, Board board, List<EventView> events) {
