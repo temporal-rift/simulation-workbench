@@ -1,6 +1,9 @@
 package io.github.temporalrift.workbench.policy.domain.baseline;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.List;
 import java.util.Set;
@@ -48,12 +51,17 @@ class ReversalForecastTest {
         return new EntitledObservation(0, Faction.REVISIONISTS, PolicyFixtures.events(), List.of(RIVAL), LAST, board);
     }
 
-    @Test
-    void publicSignalsBiasARepeatableSampleWithoutConsumingTheObservation() {
+    private static EntitledObservation withSignals(Board.RoundSummary summary) {
         var declaration = new Board.PublicDeclaration(RIVAL, DeclarationMode.RALLY, EVENT, TARGET);
+        return observation(new Board(List.of(declaration), summary, List.of(), null, List.of()));
+    }
+
+    @Test
+    void publicSignalsBiasARepeatableSampleAndPreserveTheObservation() {
         var previous = new Board.ActionSummary(RIVAL, CardCategory.PROBABILITY_SHIFTER, Board.ActionFamily.CARD, false);
         var summary = new Board.RoundSummary(2, List.of(previous));
-        var view = observation(new Board(List.of(declaration), summary, List.of(), null, List.of()));
+        var view = withSignals(summary);
+        var before = withSignals(summary);
         var pressure = new RivalPressure(view, LAST, seed(5));
         var repeated = new RivalPressure(view, LAST, seed(5));
         var changed = new RivalPressure(view, LAST, seed(6));
@@ -62,12 +70,49 @@ class ReversalForecastTest {
                 .containsExactly(values(repeated))
                 .isNotEqualTo(values(changed));
         assertThat(total(pressure)).isGreaterThan(total(new RivalPressure(observation(Board.EMPTY), LAST, seed(5))));
-        assertThat(total(pressure))
-                .isGreaterThan(total(new RivalPressure(
-                        observation(new Board(List.of(declaration), null, List.of(), null, List.of())),
-                        LAST,
-                        seed(5))));
-        assertThat(view.board().lastRoundSummary()).isEqualTo(summary);
+        assertThat(total(pressure)).isGreaterThan(total(new RivalPressure(withSignals(null), LAST, seed(5))));
+        assertThat(view).isEqualTo(before);
+    }
+
+    @Test
+    void scoringAdditionalAlternativesConsumesNoMoreEntropy() {
+        var view = PolicyFixtures.actionRound(Faction.REVISIONISTS);
+        var round = (ActionRound) view.window();
+        var entropy = spy(PolicyEntropy.derive(5, view.seatIndex(), round.ref(), 0));
+        var forecast = new ReversalForecast(view, round, entropy);
+        clearInvocations(entropy);
+
+        int alternatives = 0;
+        for (var event : view.events()) {
+            for (var outcome : event.outcomes()) {
+                var target = new Target.EventOutcome(event.eventId(), outcome.outcomeId());
+                var push = new Candidate.PlayCard(PUSH.card().cardInstanceId(), target);
+                var rewrite = new Candidate.PlaySpecial(SpecialAction.REWRITE, target);
+                assertThat(forecast.bonus(push, rewrite)).isNotNegative();
+                alternatives++;
+            }
+        }
+        assertThat(alternatives).isGreaterThan(1);
+        verifyNoInteractions(entropy);
+    }
+
+    @Test
+    void completeDecisionConsumesExactlyOneSampleAndPreservesTheEntireObservation() {
+        var before = PolicyFixtures.actionRound(Faction.REVISIONISTS);
+        var view = PolicyFixtures.actionRound(Faction.REVISIONISTS);
+        var round = (ActionRound) view.window();
+        var expected = PolicyEntropy.derive(5, view.seatIndex(), round.ref(), 0);
+        var actual = PolicyEntropy.derive(5, view.seatIndex(), round.ref(), 0);
+        var sample = new RivalPressure(PolicyFixtures.actionRound(Faction.REVISIONISTS), round, expected);
+        assertThat(total(sample)).isPositive();
+
+        var decision = BaselinePolicies.MONTE_CARLO.policy().decide(view, Set.of(), actual);
+
+        assertThat(decision).isInstanceOf(PolicyDecision.Chosen.class);
+        assertThat(view).isEqualTo(before);
+        for (int i = 0; i < 8; i++) {
+            assertThat(actual.nextIndex(Integer.MAX_VALUE)).isEqualTo(expected.nextIndex(Integer.MAX_VALUE));
+        }
     }
 
     private static int[] values(RivalPressure pressure) {
@@ -121,7 +166,9 @@ class ReversalForecastTest {
     @Test
     void retriesExcludeTheSubmittedPlanAndOtherSeatsKeepTheirControl() {
         var policy = BaselinePolicies.MONTE_CARLO.policy();
-        for (var view : PinnedDecisions.corpus()) {
+        var observations = PinnedDecisions.corpus();
+        var before = PinnedDecisions.corpus();
+        for (var view : observations) {
             var ref = view.window().ref();
             var decision = policy.decide(view, Set.of(), PolicyEntropy.derive(8, 0, ref, 0));
             assertThat(policy.decide(view, Set.of(), PolicyEntropy.derive(8, 0, ref, 0)))
@@ -136,5 +183,6 @@ class ReversalForecastTest {
                         .isNotEqualTo(decision);
             }
         }
+        assertThat(observations).isEqualTo(before);
     }
 }
