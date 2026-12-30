@@ -106,7 +106,7 @@ final class ReversalPlanner {
     boolean undermines(PlayCard card, PlaySpecial special) {
         if (card == null
                 || hand.get(card.cardInstanceId()).type() != CardType.SUPPRESS
-                || !(card.target() instanceof Target.EventOutcome pair)) {
+                || !(card.target() instanceof Target.EventOutcome(var eventId, var outcomeId))) {
             return false;
         }
         UUID event = lockedEvent;
@@ -115,6 +115,6 @@ final class ReversalPlanner {
                 && special.target() instanceof Target.EventOutcome rewrite) {
             event = rewrite.eventId();
         }
-        return pair.eventId().equals(event) && openingLeaders.contains(pair.outcomeId());
+        return eventId.equals(event) && openingLeaders.contains(outcomeId);
     }
 }
