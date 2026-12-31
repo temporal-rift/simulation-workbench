@@ -22,7 +22,7 @@ final class TransferSequence {
 
     boolean leads() {
         for (int reference : references) {
-            if (target <= weights[reference]) {
+            if (weights[target] <= weights[reference]) {
                 return false;
             }
         }
@@ -30,19 +30,19 @@ final class TransferSequence {
     }
 
     TransferSequence move(int amount, int source) {
-        int gain = Math.min(amount, CEILING - target);
+        int gain = Math.min(amount, CEILING - weights[target]);
         if (source >= 0) {
             gain = Math.min(gain, weights[source]);
         }
         if (gain <= 0) {
             return this;
         }
-        int[] next = weights;
+        int[] next = weights.clone();
+        next[target] += gain;
         if (source >= 0) {
-            next = weights.clone();
             next[source] -= gain;
         }
-        return new TransferSequence(target + gain, next, references);
+        return new TransferSequence(target, next, references);
     }
 
     static int magnitude(DealtCard card) {
@@ -71,16 +71,21 @@ final class TransferSequence {
     }
 
     private boolean follow(DealtCard card, List<DealtCard> cards, UUID spent, int slots) {
-        int source = -1;
-        if (card.type() == CardType.SWING) {
-            for (int ref : references) {
-                if (source < 0 || weights[ref] > weights[source]) {
-                    source = ref;
-                }
+        if (card.type() != CardType.SWING) {
+            return move(magnitude(card), -1).canFinish(card, cards, spent, slots);
+        }
+        for (int source = 0; source < weights.length; source++) {
+            if (source != target
+                    && weights[source] > 0
+                    && move(magnitude(card), source).canFinish(card, cards, spent, slots)) {
+                return true;
             }
         }
-        var next = move(magnitude(card), source);
-        if (next.leads()) {
+        return false;
+    }
+
+    private boolean canFinish(DealtCard card, List<DealtCard> cards, UUID spent, int slots) {
+        if (leads()) {
             return true;
         }
         if (slots < 2) {
@@ -89,7 +94,7 @@ final class TransferSequence {
         for (var other : cards) {
             if (!other.cardInstanceId().equals(spent)
                     && !other.cardInstanceId().equals(card.cardInstanceId())
-                    && next.follow(other, cards, spent, 1)) {
+                    && follow(other, cards, spent, 1)) {
                 return true;
             }
         }

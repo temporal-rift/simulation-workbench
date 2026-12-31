@@ -2,8 +2,10 @@ package io.github.temporalrift.workbench.policy.domain.baseline;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.Set;
@@ -214,6 +216,42 @@ class ReversalForecastTest {
     void onlyStrictPersonalReversalsCount() {
         assertThat(ReversalForecast.decisiveTrials(new int[] {-1, 0, 9, 10, 11}, 10))
                 .isEqualTo(2);
+    }
+
+    @Test
+    void mimicOnlyCopiesCurrentSupportForTheLockedTarget() {
+        var current = mock(PolicyEntropy.class);
+        // A draw of zero always adds eight. Copying that eight beats the twelve-point gap.
+        assertThat(mimicBonus(3, current)).isEqualTo(6 * RivalPressure.TRIALS - 60);
+        var absent = mock(PolicyEntropy.class);
+        when(absent.nextIndex(100)).thenReturn(99);
+        assertThat(mimicBonus(3, absent)).isEqualTo(-60);
+        var later = mock(PolicyEntropy.class);
+        // Only the first trial has a single shift, in round three. Two shifts win without us.
+        when(later.nextIndex(100)).thenReturn(99, 0);
+        assertThat(mimicBonus(2, later)).isEqualTo(-60);
+    }
+
+    private static int mimicBonus(int number, PolicyEntropy entropy) {
+        var declaration = new Board.PublicDeclaration(RIVAL, DeclarationMode.RALLY, EVENT, TARGET);
+        var locked = new Board.OwnSubmission(
+                WindowKind.ACTION_ROUND,
+                1,
+                null,
+                null,
+                SpecialAction.REWRITE,
+                EVENT,
+                TARGET,
+                null,
+                List.of(),
+                List.of());
+        var board = new Board(List.of(declaration), null, List.of(), null, List.of()).withSubmissions(List.of(locked));
+        var event = new EventView(EVENT, List.of(new OutcomeView(LEADER, 56, 56), new OutcomeView(TARGET, 44, 44)));
+        var mimic = new PlayableSpecial(SpecialAction.MIMIC, TargetShape.EVENT_OUTCOME);
+        var round = new ActionRound(1, number, List.of(), List.of(), List.of(mimic));
+        var view = new EntitledObservation(0, Faction.REVISIONISTS, List.of(event), List.of(RIVAL), round, board);
+        return new EraForecast(view, round, entropy)
+                .bonus(null, new Candidate.PlaySpecial(SpecialAction.MIMIC, new Target.EventOutcome(EVENT, TARGET)));
     }
 
     @Test

@@ -62,6 +62,7 @@ final class EraForecast {
     private static List<Sample> samples(
             List<OutcomeView> outcomes, OutcomeView target, int[] refs, RivalPressure pressure, int[] copies) {
         var samples = new ArrayList<Sample>();
+        int targetIndex = outcomes.indexOf(target);
         for (int trial = 0; trial < RivalPressure.TRIALS; trial++) {
             var weights = new int[outcomes.size()];
             for (int i = 0; i < weights.length; i++) {
@@ -70,9 +71,10 @@ final class EraForecast {
                 weights[i] =
                         pressure.removed(id, trial) ? -1 : Math.max(0, outcome.knownWeight() + pressure.at(id, trial));
             }
-            int base = weights[outcomes.indexOf(target)];
-            var scenario = new TransferSequence(base, weights, refs);
-            if (base >= 0 && !scenario.leads() && IntStream.of(refs).allMatch(r -> weights[r] >= 0)) {
+            var scenario = new TransferSequence(targetIndex, weights, refs);
+            if (weights[targetIndex] >= 0
+                    && !scenario.leads()
+                    && IntStream.of(refs).allMatch(r -> weights[r] >= 0)) {
                 samples.add(new Sample(scenario, copies == null ? 0 : copies[trial]));
             }
         }

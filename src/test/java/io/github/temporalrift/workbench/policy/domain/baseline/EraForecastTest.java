@@ -20,15 +20,24 @@ import io.github.temporalrift.workbench.shared.game.SpecialAction;
 class EraForecastTest {
     @Test
     void strictLeadNeedsEveryReferenceAndActualSourceWeight() {
-        var tie = new TransferSequence(10, new int[] {40, 40, 4}, new int[] {0, 1});
+        var tie = new TransferSequence(3, new int[] {40, 40, 4, 10}, new int[] {0, 1});
         assertThat(tie.move(30, 0).leads()).isFalse();
         assertThat(tie.move(45, 2).leads()).isFalse();
         assertThat(tie.move(30, 0).move(1, -1).leads()).isTrue();
         assertThat(tie.leads()).isFalse();
-        assertThat(new TransferSequence(80, new int[] {90}, new int[] {0})
+        assertThat(new TransferSequence(1, new int[] {90, 80}, new int[] {0})
                         .move(30, -1)
                         .leads())
                 .isFalse();
+    }
+
+    @Test
+    void futureSwingCanDrawFromANonleaderButNeverFromTheTargetOrARemovedOutcome() {
+        var cards = List.of(PolicyFixtures.card(2, CardType.SWING));
+        var reachable = new TransferSequence(2, new int[] {0, 90, 0}, new int[] {0});
+        assertThat(reachable.reachable(cards, null, 1)).isTrue();
+        var depleted = new TransferSequence(2, new int[] {0, -1, 0}, new int[] {0});
+        assertThat(depleted.reachable(cards, null, 1)).isFalse();
     }
 
     @Test
@@ -36,7 +45,7 @@ class EraForecastTest {
         var push = PolicyFixtures.card(1, CardType.PUSH);
         var swing = PolicyFixtures.card(2, CardType.SWING);
         var cards = List.of(push, swing);
-        var state = new TransferSequence(5, new int[] {75}, new int[] {0});
+        var state = new TransferSequence(1, new int[] {75, 5}, new int[] {0});
         assertThat(state.reachable(cards, null, 2)).isTrue();
         assertThat(state.reachable(cards, null, 1)).isFalse();
         assertThat(state.reachable(cards, push.cardInstanceId(), 2)).isFalse();
