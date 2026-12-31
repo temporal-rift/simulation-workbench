@@ -17,12 +17,18 @@ final class RivalPressure {
     private static final int COMMITMENT_PREFERENCE = 75;
     private final UUID[] removed = new UUID[TRIALS];
     private final Map<UUID, int[]> samples = new HashMap<>();
+    private final Map<UUID, int[]> copies;
 
     RivalPressure(EntitledObservation view, ActionRound round, PolicyEntropy entropy) {
         this(view, round.round(), ReversalPlanner.LAST_ROUND, entropy);
     }
 
     RivalPressure(EntitledObservation view, int first, int last, PolicyEntropy entropy) {
+        this(view, first, last, entropy, null);
+    }
+
+    RivalPressure(EntitledObservation view, int first, int last, PolicyEntropy entropy, Map<UUID, int[]> copies) {
+        this.copies = copies;
         var live = view.events().stream()
                 .filter(e -> !e.stalled())
                 .flatMap(e -> e.outcomes().stream())
@@ -53,12 +59,18 @@ final class RivalPressure {
             int draw = entropy.nextIndex(100);
             shifted = rates.shifter(draw);
             if (shifted) {
-                shift(trial, plan, outcomes, entropy, draw < rates.support());
+                shift(trial, plan, outcomes, entropy, draw < rates.support(), round == first);
             }
         }
     }
 
-    private void shift(int trial, RivalPlans.Plan plan, List<UUID> outcomes, PolicyEntropy entropy, boolean support) {
+    private void shift(
+            int trial,
+            RivalPlans.Plan plan,
+            List<UUID> outcomes,
+            PolicyEntropy entropy,
+            boolean support,
+            boolean current) {
         boolean committed = support
                 && plan.role() != Faction.ERASERS
                 && samples.containsKey(plan.goal())
@@ -66,6 +78,10 @@ final class RivalPressure {
         UUID target = committed ? plan.goal() : outcomes.get(entropy.nextIndex(outcomes.size()));
         int amount = 8 * (1 + entropy.nextIndex(3));
         samples.get(target)[trial] += support ? amount : -amount;
+        if (copies != null && current && support) {
+            var gains = copies.computeIfAbsent(target, ignored -> new int[TRIALS]);
+            gains[trial] = Math.max(gains[trial], amount);
+        }
         if (committed && plan.source() != null) {
             samples.get(plan.source())[trial] -= amount;
         }
