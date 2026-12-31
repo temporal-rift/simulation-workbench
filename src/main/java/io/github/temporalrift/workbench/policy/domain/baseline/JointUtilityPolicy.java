@@ -37,13 +37,19 @@ final class JointUtilityPolicy implements BotPolicy {
     }
 
     private final Planning planning;
+    private final ReservationPolicy reservations;
 
     JointUtilityPolicy() {
         this(Planning.UTILITY);
     }
 
     JointUtilityPolicy(Planning planning) {
+        this(planning, ReservationPolicy.FIRST_MAXIMUM);
+    }
+
+    JointUtilityPolicy(Planning planning, ReservationPolicy reservations) {
         this.planning = planning;
+        this.reservations = reservations;
     }
 
     @Override
@@ -89,7 +95,7 @@ final class JointUtilityPolicy implements BotPolicy {
                 best.consider(cards, special, utility);
             }
         }
-        considerForecasts(round, cards, utility, best);
+        considerForecasts(view, round, cards, utility, best);
         return best.plan == null ? new PolicyDecision.Exhausted() : new PolicyDecision.Chosen(best.plan);
     }
 
@@ -99,7 +105,8 @@ final class JointUtilityPolicy implements BotPolicy {
                 : new PlanUtility(view);
     }
 
-    private static void considerForecasts(ActionRound round, List<PlayCard> cards, PlanUtility utility, BestPlan best) {
+    private void considerForecasts(
+            EntitledObservation view, ActionRound round, List<PlayCard> cards, PlanUtility utility, BestPlan best) {
         for (var offer : round.specials()) {
             if (offer.action() == SpecialAction.FORESIGHT
                     && !offer.unavailable()
@@ -107,20 +114,23 @@ final class JointUtilityPolicy implements BotPolicy {
                     && offer.forecast() != null
                     && !offer.forecast().preview()) {
                 var forecast = offer.forecast();
-                Target target = forecast.catalogEventId() == null
-                        ? new Target.Preview(null)
-                        : new Target.Reservation(forecast.catalogEventId(), forecast.outcomeIndex());
-                best.consider(cards, new PlaySpecial(offer.action(), target), utility);
+                Target target = reservations.choose(view, forecast);
+                if (target != null) {
+                    best.consider(cards, new PlaySpecial(offer.action(), target), utility);
+                }
             }
         }
     }
 
-    private static boolean offered(ActionRound round, PlaySpecial special) {
+    private boolean offered(ActionRound round, PlaySpecial special) {
         return RoundPlanPolicy.inWindow(special.action(), round)
                 && round.specials().stream()
                         .anyMatch(s -> s.action() == special.action()
                                 && !s.unavailable()
-                                && (s.forecast() == null || s.forecast().preview()));
+                                && (s.forecast() == null
+                                        || s.forecast().preview()
+                                        || (reservations != ReservationPolicy.FIRST_MAXIMUM
+                                                && s.forecast().write())));
     }
 
     private static final class BestPlan {

@@ -177,7 +177,10 @@ class BaselinePoliciesTest {
                         "faction-monte-carlo",
                         "faction-anticipation",
                         "faction-selector",
-                        "faction-utility-thread");
+                        "faction-utility-thread",
+                        "reserve-conservative",
+                        "reserve-adaptive",
+                        "reserve-decline");
     }
 
     @Test

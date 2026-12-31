@@ -91,9 +91,10 @@ record RoundPlanPolicy(BotPolicy strategy) implements BotPolicy {
             return null;
         }
         if (forecast != null && !forecast.preview()) {
-            Target target = forecast.catalogEventId() == null
-                    ? new Target.Preview(null)
-                    : new Target.Reservation(forecast.catalogEventId(), forecast.outcomeIndex());
+            Target target = ReservationPolicy.FIRST_MAXIMUM.choose(view, forecast);
+            if (target == null) {
+                return null;
+            }
             var intent = new Candidate.PlaySpecial(SpecialAction.FORESIGHT, target);
             return refused.contains(intent) ? null : intent;
         }

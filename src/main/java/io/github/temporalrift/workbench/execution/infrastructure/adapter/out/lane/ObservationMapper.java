@@ -27,6 +27,7 @@ import io.github.temporalrift.workbench.policy.domain.observation.HandCard;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableCard;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial;
+import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial.ReservationOption;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
 import io.github.temporalrift.workbench.shared.execution.FailureCode;
 import io.github.temporalrift.workbench.shared.game.CardGrade;
@@ -193,7 +194,7 @@ final class ObservationMapper {
         }
         var exhausted = exhaustedActions(state);
         var reasons = unavailableReasons(state);
-        var forecast = forecast(state);
+        var forecast = forecast(state, round);
         if (forecast != null) {
             exhausted.remove(SpecialAction.FORESIGHT);
             reasons.remove(SpecialAction.FORESIGHT);
@@ -215,35 +216,42 @@ final class ObservationMapper {
     }
 
     /** Only modes offered to this seat may be used. Reservation indices follow the preview order. */
-    private static PlayableSpecial.Forecast forecast(PlayerGameStateResponse state) {
+    private static PlayableSpecial.Forecast forecast(PlayerGameStateResponse state, int round) {
+        if (state.getMyFaction() == null
+                || !Faction.PROPHETS.name().equals(state.getMyFaction().name())) {
+            return null;
+        }
         var modes = state.getMySpecialAvailability().stream()
                 .filter(a -> a.getSpecialAction().name().equals("FORESIGHT")
                         && Boolean.TRUE.equals(a.getIsAvailableThisRound()))
                 .filter(a -> a.getForesightModes() != null)
                 .flatMap(a -> a.getForesightModes().stream())
                 .toList();
-        if (modes.contains(ForesightMode.WRITE_AND_PREVIEW) && state.getMyWriting() == null) {
-            return new PlayableSpecial.Forecast(true, null, -1);
-        }
-        if (modes.contains(ForesightMode.PREVIEW_ONLY) && state.getMyWriting() != null) {
-            return new PlayableSpecial.Forecast(false, null, -1);
-        }
+        boolean unwritten = state.getMyWriting() == null;
+        boolean preview = round == 1 && unwritten && modes.contains(ForesightMode.WRITE_AND_PREVIEW);
+        boolean previewOnly = round == 1 && modes.contains(ForesightMode.PREVIEW_ONLY);
+        boolean write = unwritten && modes.contains(ForesightMode.WRITE);
+        var options = round == 2 && modes.contains(ForesightMode.RESERVE)
+                ? reservations(state)
+                : List.<ReservationOption>of();
+        return preview || previewOnly || !options.isEmpty()
+                ? new PlayableSpecial.Forecast(preview, previewOnly, write, options)
+                : null;
+    }
+
+    private static List<ReservationOption> reservations(PlayerGameStateResponse state) {
         var preview = state.getMyForesightPreview();
-        if (preview == null || !modes.contains(ForesightMode.RESERVE)) {
-            return null;
+        if (preview == null || preview.getNextEraNumber() != state.getEraNumber() + 1) {
+            return List.of();
         }
-        int best = -1;
-        PlayableSpecial.Forecast reservation = null;
+        var options = new ArrayList<ReservationOption>();
         for (var event : preview.getRevealedEvents()) {
             for (int i = 0; i < event.getOutcomes().size(); i++) {
                 int weight = event.getOutcomes().get(i).getInitialProbability();
-                if (weight > best) {
-                    best = weight;
-                    reservation = new PlayableSpecial.Forecast(false, event.getCatalogEventId(), i);
-                }
+                options.add(new ReservationOption(event.getCatalogEventId(), i, weight));
             }
         }
-        return reservation;
+        return options;
     }
 
     private static Map<SpecialAction, String> unavailableReasons(PlayerGameStateResponse state) {
