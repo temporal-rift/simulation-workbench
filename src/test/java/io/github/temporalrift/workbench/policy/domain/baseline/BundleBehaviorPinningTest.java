@@ -2,9 +2,25 @@ package io.github.temporalrift.workbench.policy.domain.baseline;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 
+import io.github.temporalrift.workbench.policy.PolicyFixtures;
 import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
+import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
+import io.github.temporalrift.workbench.policy.domain.decision.PolicyDecision;
+import io.github.temporalrift.workbench.policy.domain.decision.PolicyEntropy;
+import io.github.temporalrift.workbench.policy.domain.decision.Target;
+import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow.ActionRound;
+import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
+import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial;
+import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial.Forecast;
+import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial.ReservationOption;
+import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
+import io.github.temporalrift.workbench.shared.game.Faction;
+import io.github.temporalrift.workbench.shared.game.SpecialAction;
 
 /**
  * Pins what each baseline bundle decides over {@link PinnedDecisions}. When a hash here fails, the behavior of the
@@ -12,6 +28,40 @@ import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
  * layer shared by {@code faction-greedy} and {@code faction-spread} moves both hashes, so both revisions are bumped.
  */
 class BundleBehaviorPinningTest {
+    @Test
+    void reservationBundlesKeepTheirLowAndHighExposureDecisions() {
+        var favorite = new Target.Reservation(PolicyFixtures.EVENT_A, 1);
+        var alternative = new Target.Reservation(PolicyFixtures.EVENT_B, 0);
+        assertReservations("reserve-conservative", alternative, alternative);
+        assertReservations("reserve-adaptive", favorite, alternative);
+        assertReservations("reserve-decline", null, null);
+    }
+
+    private static void assertReservations(String id, Target lowRisk, Target highRisk) {
+        var policy = BaselinePolicies.find(id).orElseThrow().policy();
+        var forecast = new Forecast(
+                false,
+                false,
+                false,
+                List.of(
+                        new ReservationOption(PolicyFixtures.EVENT_A, 0, 40),
+                        new ReservationOption(PolicyFixtures.EVENT_A, 1, 60),
+                        new ReservationOption(PolicyFixtures.EVENT_B, 0, 50),
+                        new ReservationOption(PolicyFixtures.EVENT_B, 1, 50)));
+        var offer = new PlayableSpecial(SpecialAction.FORESIGHT, TargetShape.EVENT_OUTCOME, null, forecast);
+        var round = new ActionRound(1, 2, List.of(), List.of(), List.of(offer));
+        for (int rivals : List.of(2, 3)) {
+            var view = new EntitledObservation(
+                    0, Faction.PROPHETS, List.of(), PolicyFixtures.players().subList(0, rivals), round);
+            var target = rivals == 2 ? lowRisk : highRisk;
+            var special = target == null ? null : new Candidate.PlaySpecial(SpecialAction.FORESIGHT, target);
+            var expected = new PolicyDecision.Chosen(new Candidate.RoundPlan(null, special));
+            assertThat(policy.decide(view, Set.of(), PolicyEntropy.derive(47, 0, round.ref(), 0)))
+                    .as("%s with %s rivals", id, rivals)
+                    .isEqualTo(expected);
+        }
+    }
+
     @Test
     void revisionistPlannerKeepsItsRoundDecisions() {
         assertThat(PinnedDecisions.reversalHash(BaselinePolicies.find("revisionist-rounds")

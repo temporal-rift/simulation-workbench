@@ -19,10 +19,15 @@ import io.github.temporalrift.workbench.execution.domain.run.Winner;
 import io.github.temporalrift.workbench.policy.domain.decision.Candidate;
 import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow;
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
+import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial;
+import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial.Forecast;
+import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial.ReservationOption;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
 import io.github.temporalrift.workbench.policy.domain.observation.TapestryProtection;
+import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
 import io.github.temporalrift.workbench.shared.game.EndReason;
 import io.github.temporalrift.workbench.shared.game.Faction;
+import io.github.temporalrift.workbench.shared.game.SpecialAction;
 import io.github.temporalrift.workbench.shared.window.WindowKind;
 import io.github.temporalrift.workbench.shared.window.WindowRef;
 
@@ -30,6 +35,54 @@ class DivergenceFinderTest {
 
     private static final WindowRef WINDOW = WindowRef.of(WindowKind.HAND_SELECTION, 1);
     private static final String DIGEST = "d".repeat(64);
+
+    @Test
+    void comparesOnlyTheRecordedFirstMaximumButDetectsAChangedTargetOrFullPreview() {
+        var event = new UUID(0, 7);
+        var coordinate = new ReservationOption(event, 1, null);
+        var saved = foresight(new Forecast(false, false, false, List.of(coordinate), true));
+        var high = new ReservationOption(event, 1, 60);
+        var low = new ReservationOption(event, 0, 40);
+        var live = foresight(new Forecast(false, false, true, List.of(low, high)));
+        var tie = foresight(new Forecast(false, false, true, List.of(new ReservationOption(event, 0, 60), high)));
+        var changed = foresight(new Forecast(false, false, true, List.of(new ReservationOption(event, 0, 39), high)));
+        assertThat(DivergenceFinder.first(saved, live, result(), result())).isEmpty();
+        assertThat(DivergenceFinder.first(saved, saved, result(), result())).isEmpty();
+        assertThat(DivergenceFinder.first(saved, tie, result(), result()))
+                .get()
+                .isInstanceOf(Divergence.Observation.class);
+        assertThat(DivergenceFinder.first(live, changed, result(), result()))
+                .get()
+                .isInstanceOf(Divergence.Observation.class);
+    }
+
+    @Test
+    void comparesRecordedPreviewModeWithoutInventingAdditionalModes() {
+        var saved = foresight(new Forecast(true, false, false, List.of(), true));
+        var live = foresight(new Forecast(true, true, true, List.of()));
+        var changed = foresight(new Forecast(false, true, false, List.of()));
+        assertThat(DivergenceFinder.first(saved, live, result(), result())).isEmpty();
+        assertThat(DivergenceFinder.first(saved, changed, result(), result()))
+                .get()
+                .isInstanceOf(Divergence.Observation.class);
+    }
+
+    private static List<StepRecord> foresight(Forecast forecast) {
+        var offer = new PlayableSpecial(SpecialAction.FORESIGHT, TargetShape.EVENT_OUTCOME, null, forecast);
+        var window = new DecisionWindow.ActionRound(
+                1, forecast.reservations().isEmpty() ? 1 : 2, List.of(), List.of(), List.of(offer));
+        var view = new EntitledObservation(0, Faction.PROPHETS, List.of(), List.of(), window);
+        return List.of(new StepRecord(
+                0,
+                0,
+                window.ref(),
+                Instant.EPOCH,
+                view,
+                new Candidate.RoundPlan(null, null),
+                StepOutcome.ACCEPTED,
+                null,
+                null));
+    }
 
     @Test
     void identicalAcceptedStepsAndEndingsDoNotDiverge() {

@@ -11,7 +11,9 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.util.StdConverter;
 
 import io.github.temporalrift.workbench.policy.domain.observation.Board;
 import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow;
@@ -19,6 +21,8 @@ import io.github.temporalrift.workbench.policy.domain.observation.EntitledObserv
 import io.github.temporalrift.workbench.policy.domain.observation.EventView;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial;
+import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial.Forecast;
+import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial.ReservationOption;
 import io.github.temporalrift.workbench.policy.domain.observation.PublicBand;
 import io.github.temporalrift.workbench.policy.domain.observation.StandingsFormat;
 import io.github.temporalrift.workbench.policy.domain.observation.TableRules;
@@ -40,6 +44,7 @@ public final class ObservationJson {
             .addMixIn(EntitledObservation.class, BoardWhenPresent.class)
             .addMixIn(OutcomeView.class, BandWhenPublished.class)
             .addMixIn(PlayableSpecial.class, ReasonWhenUnavailable.class)
+            .addMixIn(Forecast.class, RecordingShape.class)
             .addMixIn(EventView.class, StalledWhenTrue.class)
             .addMixIn(Board.class, FactsWhenKnown.class)
             .addMixIn(Board.OwnSubmission.class, ReceiptWhenPresent.class)
@@ -47,6 +52,40 @@ public final class ObservationJson {
             .addMixIn(Board.Scores.class, DerivedScores.class)
             .addMixIn(TableRules.class, ChainRulesWhenKnown.class)
             .build();
+
+    private interface RecordingShape {
+        @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+        boolean singleTargetRecording();
+    }
+
+    // Recorded decisions can predate full previews. Replay only the coordinate that the policy observed.
+    private record RecordedForecast(
+            boolean preview,
+            boolean previewOnly,
+            boolean write,
+            List<ReservationOption> reservations,
+            boolean singleTargetRecording,
+            UUID catalogEventId,
+            Integer outcomeIndex) {}
+
+    static final class ReadForecast extends StdConverter<RecordedForecast, Forecast> {
+        @Override
+        public Forecast convert(RecordedForecast value) {
+            if (value.reservations() != null) {
+                return new Forecast(
+                        value.preview(),
+                        value.previewOnly(),
+                        value.write(),
+                        value.reservations(),
+                        value.singleTargetRecording());
+            }
+            if (value.catalogEventId() != null) {
+                var target = new ReservationOption(value.catalogEventId(), value.outcomeIndex(), null);
+                return new Forecast(false, false, false, List.of(target), true);
+            }
+            return new Forecast(value.preview(), !value.preview(), false, List.of(), true);
+        }
+    }
 
     private ObservationJson() {}
 
@@ -121,6 +160,7 @@ public final class ObservationJson {
         String unavailableReason();
 
         @JsonInclude(JsonInclude.Include.NON_NULL)
+        @JsonDeserialize(converter = ReadForecast.class)
         PlayableSpecial.Forecast forecast();
 
         /** Derived from {@code unavailableReason}; never written. */

@@ -126,6 +126,14 @@ public final class BaselinePolicies {
             "Uses Anticipation with Utility scoring for Thread alone.",
             new JointUtilityPolicy(JointUtilityPolicy.Planning.UTILITY_THREAD));
 
+    private static PolicyBundle reservation(String id, String description, ReservationPolicy policy) {
+        return bundle(
+                id,
+                "1-" + ANTICIPATION.revision(),
+                description,
+                new JointUtilityPolicy(JointUtilityPolicy.Planning.ANTICIPATION, policy));
+    }
+
     private static final List<PolicyBundle> ALL = List.of(
             RANDOM,
             FACTION_GREEDY,
@@ -141,7 +149,12 @@ public final class BaselinePolicies {
                     "revisionist-rounds",
                     "1-" + MONTE_CARLO.revision(),
                     "Estimates decisive transfers over the remaining rounds.",
-                    new JointUtilityPolicy(JointUtilityPolicy.Planning.ERA)));
+                    new JointUtilityPolicy(JointUtilityPolicy.Planning.ERA)),
+            reservation(
+                    "reserve-conservative", "Avoids reserving the global favorite.", ReservationPolicy.CONSERVATIVE),
+            reservation("reserve-adaptive", "Estimates erasure exposure before reserving.", ReservationPolicy.ADAPTIVE),
+            reservation(
+                    "reserve-decline", "Declines reservations and keeps other options.", ReservationPolicy.DECLINE));
 
     private BaselinePolicies() {}
 
