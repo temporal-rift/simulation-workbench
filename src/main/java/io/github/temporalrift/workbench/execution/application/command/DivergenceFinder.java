@@ -67,10 +67,9 @@ final class DivergenceFinder {
                 && original.specials().stream()
                         .map(PlayableSpecial::forecast)
                         .anyMatch(f -> f != null && f.singleTargetRecording())
-                && current.window() instanceof ActionRound round) {
-            var offers =
-                    round.specials().stream().map(DivergenceFinder::asRecorded).toList();
-            var window = new ActionRound(round.era(), round.round(), round.hand(), round.cards(), offers);
+                && current.window() instanceof ActionRound(var era, var round, var hand, var cards, var specials)) {
+            var offers = specials.stream().map(DivergenceFinder::asRecorded).toList();
+            var window = new ActionRound(era, round, hand, cards, offers);
             current = new EntitledObservation(
                     current.seatIndex(),
                     current.faction(),
