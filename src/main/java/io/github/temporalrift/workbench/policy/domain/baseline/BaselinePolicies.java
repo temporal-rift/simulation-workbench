@@ -145,6 +145,11 @@ public final class BaselinePolicies {
             ANTICIPATION,
             SELECTOR,
             UTILITY_THREAD,
+            bundle(
+                    "revisionist-rounds",
+                    "1-" + MONTE_CARLO.revision(),
+                    "Estimates decisive transfers over the remaining rounds.",
+                    new JointUtilityPolicy(JointUtilityPolicy.Planning.ERA)),
             reservation(
                     "reserve-conservative", "Avoids reserving the global favorite.", ReservationPolicy.CONSERVATIVE),
             reservation("reserve-adaptive", "Estimates erasure exposure before reserving.", ReservationPolicy.ADAPTIVE),

@@ -178,6 +178,7 @@ class BaselinePoliciesTest {
                         "faction-anticipation",
                         "faction-selector",
                         "faction-utility-thread",
+                        "revisionist-rounds",
                         "reserve-conservative",
                         "reserve-adaptive",
                         "reserve-decline");
