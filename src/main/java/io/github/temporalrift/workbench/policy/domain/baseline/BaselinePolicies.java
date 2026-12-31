@@ -136,7 +136,12 @@ public final class BaselinePolicies {
             MONTE_CARLO,
             ANTICIPATION,
             SELECTOR,
-            UTILITY_THREAD);
+            UTILITY_THREAD,
+            bundle(
+                    "revisionist-rounds",
+                    "1-" + MONTE_CARLO.revision(),
+                    "Estimates decisive transfers over the remaining rounds.",
+                    new JointUtilityPolicy(JointUtilityPolicy.Planning.ERA)));
 
     private BaselinePolicies() {}
 

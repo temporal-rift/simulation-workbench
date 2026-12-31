@@ -19,13 +19,16 @@ import io.github.temporalrift.workbench.policy.domain.decision.PolicyEntropy;
 import io.github.temporalrift.workbench.policy.domain.decision.Target;
 import io.github.temporalrift.workbench.policy.domain.observation.Board;
 import io.github.temporalrift.workbench.policy.domain.observation.CardCategory;
+import io.github.temporalrift.workbench.policy.domain.observation.DealtCard;
 import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow.ActionRound;
+import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow.HandSelection;
 import io.github.temporalrift.workbench.policy.domain.observation.DeclarationMode;
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
 import io.github.temporalrift.workbench.policy.domain.observation.EventView;
 import io.github.temporalrift.workbench.policy.domain.observation.HandCard;
 import io.github.temporalrift.workbench.policy.domain.observation.OutcomeView;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableCard;
+import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial;
 import io.github.temporalrift.workbench.policy.domain.observation.TargetShape;
 import io.github.temporalrift.workbench.shared.game.CardType;
 import io.github.temporalrift.workbench.shared.game.Faction;
@@ -54,6 +57,71 @@ class ReversalForecastTest {
     private static EntitledObservation withSignals(Board.RoundSummary summary) {
         var declaration = new Board.PublicDeclaration(RIVAL, DeclarationMode.RALLY, EVENT, TARGET);
         return observation(new Board(List.of(declaration), summary, List.of(), null, List.of()));
+    }
+
+    @Test
+    void keepsBothTransferTypesAcrossDifferentOpeningDeficitsAndRetries() {
+        var deal = List.of(
+                PolicyFixtures.card(1, CardType.PUSH),
+                PolicyFixtures.card(2, CardType.SWING),
+                PolicyFixtures.card(3, CardType.REDIRECT),
+                PolicyFixtures.card(4, CardType.DETONATE),
+                PolicyFixtures.card(5, CardType.STABILIZE),
+                PolicyFixtures.card(6, CardType.SCAN),
+                PolicyFixtures.card(7, CardType.TRACE));
+        var hand = new HandSelection(1, deal, 5);
+        var policy = BaselinePolicies.MONTE_CARLO.policy();
+        for (int opening : List.of(51, 70)) {
+            var event = new EventView(
+                    EVENT,
+                    List.of(new OutcomeView(LEADER, opening, null), new OutcomeView(TARGET, 100 - opening, null)));
+            var view = new EntitledObservation(0, Faction.REVISIONISTS, List.of(event), List.of(RIVAL), hand);
+            var first = policy.decide(view, Set.of(), PolicyEntropy.derive(47, 0, hand.ref(), 0));
+            var kept = (Candidate.KeepHand) ((PolicyDecision.Chosen) first).candidate();
+            assertThat(kept.cardInstanceIds())
+                    .containsExactlyInAnyOrderElementsOf(deal.stream()
+                            .limit(5)
+                            .map(DealtCard::cardInstanceId)
+                            .toList());
+            var retry = policy.decide(view, Set.of(kept), PolicyEntropy.derive(47, 0, hand.ref(), 1));
+            var alternative = (Candidate.KeepHand) ((PolicyDecision.Chosen) retry).candidate();
+            assertThat(alternative).isNotEqualTo(kept);
+            assertThat(alternative.cardInstanceIds())
+                    .hasSize(5)
+                    .contains(deal.getFirst().cardInstanceId(), deal.get(1).cardInstanceId());
+        }
+    }
+
+    @Test
+    void lastRoundCanMimicOnlyAnExistingCommitmentWhenAvailable() {
+        var target = new Target.EventOutcome(EVENT, TARGET);
+        var mimic = new PlayableSpecial(SpecialAction.MIMIC, TargetShape.EVENT_OUTCOME);
+        var blocked = new PlayableSpecial(SpecialAction.MIMIC, TargetShape.EVENT_OUTCOME, "EXHAUSTED");
+        var locked = new Board.OwnSubmission(
+                WindowKind.ACTION_ROUND,
+                1,
+                null,
+                null,
+                SpecialAction.REWRITE,
+                EVENT,
+                TARGET,
+                null,
+                List.of(),
+                List.of());
+        var board = Board.EMPTY.withSubmissions(List.of(locked));
+        assertThat(lastSpecial(board, mimic)).isEqualTo(new Candidate.PlaySpecial(SpecialAction.MIMIC, target));
+        assertThat(lastSpecial(board, blocked)).isNull();
+        assertThat(lastSpecial(Board.EMPTY, mimic)).isNull();
+    }
+
+    private static Candidate.PlaySpecial lastSpecial(Board board, PlayableSpecial mimic) {
+        var rewrite = new PlayableSpecial(SpecialAction.REWRITE, TargetShape.EVENT_OUTCOME);
+        var round = new ActionRound(1, 3, List.of(), List.of(), List.of(rewrite, mimic));
+        var view =
+                new EntitledObservation(0, Faction.REVISIONISTS, PolicyFixtures.events(), List.of(RIVAL), round, board);
+        var decision = BaselinePolicies.MONTE_CARLO.policy().decide(view, Set.of(), seed(5));
+        var plan = (Candidate.RoundPlan) ((PolicyDecision.Chosen) decision).candidate();
+        return plan.special();
     }
 
     @Test
@@ -177,7 +245,10 @@ class ReversalForecastTest {
                         new OutcomeView(SECOND, 40, second),
                         new OutcomeView(TARGET, 20, 20)));
         var view = new EntitledObservation(0, Faction.REVISIONISTS, List.of(event), List.of(), LAST, board);
-        return new ReversalForecast(view, LAST, seed(5)).bonus(card, null);
+        int predicted = new EraForecast(view, LAST, seed(5)).bonus(card, null);
+        int reference = new ReversalForecast(view, LAST, seed(5)).bonus(card, null);
+        assertThat(predicted).isEqualTo(3 * reference);
+        return reference;
     }
 
     @Test

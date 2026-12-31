@@ -177,7 +177,8 @@ class BaselinePoliciesTest {
                         "faction-monte-carlo",
                         "faction-anticipation",
                         "faction-selector",
-                        "faction-utility-thread");
+                        "faction-utility-thread",
+                        "revisionist-rounds");
     }
 
     @Test

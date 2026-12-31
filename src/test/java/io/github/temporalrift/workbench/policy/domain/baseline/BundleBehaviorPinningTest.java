@@ -13,6 +13,14 @@ import io.github.temporalrift.workbench.policy.domain.decision.BotPolicy;
  */
 class BundleBehaviorPinningTest {
     @Test
+    void revisionistPlannerKeepsItsRoundDecisions() {
+        assertThat(PinnedDecisions.reversalHash(BaselinePolicies.find("revisionist-rounds")
+                        .orElseThrow()
+                        .policy()))
+                .isEqualTo("8371c35c9f79bf24296608f37f83c9d812028541f7deba34f2eeeb547340f8ed");
+    }
+
+    @Test
     void utilityThreadDecidesAsRecorded() {
         assertThat(PinnedDecisions.hashOf(BaselinePolicies.UTILITY_THREAD.policy()))
                 .isEqualTo("a0b05ce30266833a31b09c1d2fad0017bb5dee8800633e26187c350cec3f78d3");

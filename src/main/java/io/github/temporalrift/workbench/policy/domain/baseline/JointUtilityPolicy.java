@@ -28,6 +28,7 @@ final class JointUtilityPolicy implements BotPolicy {
         UTILITY,
         REVERSAL,
         MONTE_CARLO,
+        ERA,
         ANTICIPATION,
         UTILITY_THREAD;
 
@@ -80,8 +81,11 @@ final class JointUtilityPolicy implements BotPolicy {
         }
         var mode = view.faction() == Faction.REVISIONISTS ? planning : Planning.UTILITY;
         var planner = mode == Planning.UTILITY ? null : new ReversalPlanner(view, round);
-        var forecast =
-                mode == Planning.MONTE_CARLO || mode.anticipates() ? new ReversalForecast(view, round, entropy) : null;
+        PlanForecast forecast = switch (mode) {
+            case ERA -> new EraForecast(view, round, entropy)::bonus;
+            case MONTE_CARLO, ANTICIPATION, UTILITY_THREAD -> new ReversalForecast(view, round, entropy)::bonus;
+            default -> null;
+        };
         var best = new BestPlan(excluded, planner, forecast);
         best.consider(cards, null, utility);
         for (var candidate : candidates) {
@@ -123,14 +127,18 @@ final class JointUtilityPolicy implements BotPolicy {
                                 && (s.forecast() == null || s.forecast().preview()));
     }
 
+    private interface PlanForecast {
+        int bonus(PlayCard card, PlaySpecial special);
+    }
+
     private static final class BestPlan {
         private final Set<Candidate> excluded;
         private final ReversalPlanner planner;
-        private final ReversalForecast forecast;
+        private final PlanForecast forecast;
         private RoundPlan plan;
         private int score = Integer.MIN_VALUE;
 
-        BestPlan(Set<Candidate> excluded, ReversalPlanner planner, ReversalForecast forecast) {
+        BestPlan(Set<Candidate> excluded, ReversalPlanner planner, PlanForecast forecast) {
             this.excluded = excluded;
             this.planner = planner;
             this.forecast = forecast;
