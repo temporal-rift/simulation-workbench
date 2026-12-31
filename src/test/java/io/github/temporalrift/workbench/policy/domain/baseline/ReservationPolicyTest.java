@@ -16,6 +16,7 @@ import io.github.temporalrift.workbench.policy.domain.decision.PolicyEntropy;
 import io.github.temporalrift.workbench.policy.domain.decision.Target;
 import io.github.temporalrift.workbench.policy.domain.observation.Board;
 import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow.ActionRound;
+import io.github.temporalrift.workbench.policy.domain.observation.DeclarationMode;
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial;
 import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial.Forecast;
@@ -34,10 +35,14 @@ class ReservationPolicyTest {
     private static final Target ALTERNATIVE = new Target.Reservation(PolicyFixtures.EVENT_B, 0);
 
     private static EntitledObservation seat(int rivals, Forecast forecast) {
+        return seat(rivals, forecast, Board.EMPTY);
+    }
+
+    private static EntitledObservation seat(int rivals, Forecast forecast, Board board) {
         var offer = new PlayableSpecial(SpecialAction.FORESIGHT, TargetShape.EVENT_OUTCOME, null, forecast);
         var round = new ActionRound(1, 2, List.of(), List.of(), List.of(offer));
         return new EntitledObservation(
-                0, Faction.PROPHETS, List.of(), PolicyFixtures.players().subList(0, rivals), round, Board.EMPTY);
+                0, Faction.PROPHETS, List.of(), PolicyFixtures.players().subList(0, rivals), round, board);
     }
 
     @Test
@@ -54,7 +59,55 @@ class ReservationPolicyTest {
         assertThat(ReservationPolicy.DECLINE.choose(view, forecast)).isNull();
         var only = new Forecast(false, false, false, OPTIONS.subList(0, 2));
         assertThat(ReservationPolicy.CONSERVATIVE.choose(view, only)).isNull();
-        assertThatThrownBy(() -> forecast.reservations().clear()).isInstanceOf(UnsupportedOperationException.class);
+        var snapshot = forecast.reservations();
+        assertThatThrownBy(snapshot::clear).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void adaptiveChangesTargetOnlyWithEnoughPublicEvidence() {
+        var forecast = new Forecast(false, false, false, OPTIONS);
+        var declaration = new Board.PublicDeclaration(
+                PolicyFixtures.players().getFirst(),
+                DeclarationMode.RALLY,
+                PolicyFixtures.EVENT_A,
+                PolicyFixtures.A_HIGH);
+        var pending = new Board.PendingLink(PolicyFixtures.EVENT_A, PolicyFixtures.A_LOW);
+        var emptyChain = new Board.ChainView(Board.ChainStatus.ACTIVE, 0);
+        var threshold = new Board(List.of(declaration), null, List.of(), emptyChain, List.of());
+        assertThat(ReservationPolicy.ADAPTIVE.choose(seat(3, forecast, threshold), forecast))
+                .isEqualTo(ALTERNATIVE);
+        for (var chain : List.of(
+                new Board.ChainView(Board.ChainStatus.ACTIVE, 0, pending),
+                new Board.ChainView(Board.ChainStatus.ACTIVE, 1))) {
+            var identified = new Board(List.of(declaration), null, List.of(), chain, List.of());
+            assertThat(ReservationPolicy.ADAPTIVE.choose(seat(3, forecast, identified), forecast))
+                    .isEqualTo(FAVORITE);
+        }
+    }
+
+    @Test
+    void preservesPreviewAndOnlyReplaysRecordedCoordinates() {
+        var preview = new Forecast(false, true, false, List.of());
+        var recorded = new ReservationOption(PolicyFixtures.EVENT_A, 1, null);
+        var replay = new Forecast(false, false, false, List.of(recorded));
+        for (var policy : ReservationPolicy.values()) {
+            assertThat(policy.choose(seat(3, preview), preview)).isEqualTo(new Target.Preview(null));
+            assertThat(policy.choose(seat(3, replay), replay))
+                    .isEqualTo(policy == ReservationPolicy.DECLINE ? null : FAVORITE);
+        }
+        var incomplete = List.of(recorded, OPTIONS.getFirst());
+        assertThatThrownBy(() -> new Forecast(false, false, false, incomplete))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void rejectsImpossibleReservationCoordinatesAndWeights() {
+        assertThatThrownBy(() -> new ReservationOption(PolicyFixtures.EVENT_A, -1, 50))
+                .isInstanceOf(IllegalArgumentException.class);
+        for (int weight : List.of(-1, 101)) {
+            assertThatThrownBy(() -> new ReservationOption(PolicyFixtures.EVENT_A, 0, weight))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
     }
 
     @Test

@@ -44,6 +44,7 @@ public final class ObservationJson {
             .addMixIn(EntitledObservation.class, BoardWhenPresent.class)
             .addMixIn(OutcomeView.class, BandWhenPublished.class)
             .addMixIn(PlayableSpecial.class, ReasonWhenUnavailable.class)
+            .addMixIn(Forecast.class, RecordingShape.class)
             .addMixIn(EventView.class, StalledWhenTrue.class)
             .addMixIn(Board.class, FactsWhenKnown.class)
             .addMixIn(Board.OwnSubmission.class, ReceiptWhenPresent.class)
@@ -52,12 +53,18 @@ public final class ObservationJson {
             .addMixIn(TableRules.class, ChainRulesWhenKnown.class)
             .build();
 
+    private interface RecordingShape {
+        @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+        boolean singleTargetRecording();
+    }
+
     // Recorded decisions can predate full previews. Replay only the coordinate that the policy observed.
     private record RecordedForecast(
             boolean preview,
             boolean previewOnly,
             boolean write,
             List<ReservationOption> reservations,
+            boolean singleTargetRecording,
             UUID catalogEventId,
             Integer outcomeIndex) {}
 
@@ -65,13 +72,18 @@ public final class ObservationJson {
         @Override
         public Forecast convert(RecordedForecast value) {
             if (value.reservations() != null) {
-                return new Forecast(value.preview(), value.previewOnly(), value.write(), value.reservations());
+                return new Forecast(
+                        value.preview(),
+                        value.previewOnly(),
+                        value.write(),
+                        value.reservations(),
+                        value.singleTargetRecording());
             }
             if (value.catalogEventId() != null) {
                 var target = new ReservationOption(value.catalogEventId(), value.outcomeIndex(), null);
-                return new Forecast(false, false, false, List.of(target));
+                return new Forecast(false, false, false, List.of(target), true);
             }
-            return new Forecast(value.preview(), !value.preview(), false, List.of());
+            return new Forecast(value.preview(), !value.preview(), false, List.of(), true);
         }
     }
 

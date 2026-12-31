@@ -48,6 +48,27 @@ class ObservationForecastTest {
     }
 
     @Test
+    void openingPreviewDoesNotOfferAnotherWriteAfterWriting() {
+        var state = ProjectionStates.actionRound(1, 1, List.of());
+        state.setMyFaction(Faction.PROPHETS);
+        state.setMySpecialActions(List.of(SpecialAction.FORESIGHT));
+        state.setMySpecialAvailability(List.of(new SpecialActionAvailability(SpecialAction.FORESIGHT, true)
+                .foresightModes(
+                        Set.of(ForesightMode.PREVIEW_ONLY, ForesightMode.WRITE_AND_PREVIEW, ForesightMode.WRITE))));
+        var opening = round(state).specials().getFirst().forecast();
+        assertThat(opening.preview()).isTrue();
+        assertThat(opening.write()).isTrue();
+        assertThat(opening.previewOnly()).isTrue();
+        assertThat(opening.reservations()).isEmpty();
+
+        state.setMyWriting(new OutcomeTarget(ProjectionStates.EVENT, ProjectionStates.OUTCOME_HIGH));
+        var written = round(state).specials().getFirst().forecast();
+        assertThat(written.previewOnly()).isTrue();
+        assertThat(written.preview()).isFalse();
+        assertThat(written.write()).isFalse();
+    }
+
+    @Test
     void preservesWriteAlongsideReserveAndRejectsAbsentOrUnauthorizedPreviews() {
         var state = simultaneousOffers();
         var forecast = round(state).specials().getFirst().forecast();
@@ -78,6 +99,8 @@ class ObservationForecastTest {
                 + "\",\"outcomeIndex\":1}" + json.substring(end);
         var restored =
                 (DecisionWindow.ActionRound) ObservationJson.parse(stored).window();
+        assertThat(restored.specials().getFirst().forecast().singleTargetRecording())
+                .isTrue();
         assertThat(restored.specials().getFirst().forecast().reservations())
                 .containsExactly(new ReservationOption(ProjectionStates.EVENT, 1, null));
     }

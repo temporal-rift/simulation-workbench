@@ -14,7 +14,16 @@ import io.github.temporalrift.workbench.shared.game.SpecialAction;
  */
 public record PlayableSpecial(SpecialAction action, TargetShape shape, String unavailableReason, Forecast forecast) {
     /** The offered writing modes and the seat's own next-era choices in deck order. */
-    public record Forecast(boolean preview, boolean previewOnly, boolean write, List<ReservationOption> reservations) {
+    public record Forecast(
+            boolean preview,
+            boolean previewOnly,
+            boolean write,
+            List<ReservationOption> reservations,
+            boolean singleTargetRecording) {
+        public Forecast(boolean preview, boolean previewOnly, boolean write, List<ReservationOption> reservations) {
+            this(preview, previewOnly, write, reservations, false);
+        }
+
         public Forecast {
             reservations = List.copyOf(reservations);
             if (reservations.size() > 1 && reservations.stream().anyMatch(option -> option.printedWeight() == null)) {

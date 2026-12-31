@@ -1,12 +1,17 @@
 package io.github.temporalrift.workbench.execution.application.command;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
 import io.github.temporalrift.workbench.execution.domain.evidence.StepRecord;
 import io.github.temporalrift.workbench.execution.domain.reproduction.Divergence;
 import io.github.temporalrift.workbench.execution.domain.run.CaseResult;
+import io.github.temporalrift.workbench.policy.domain.observation.DecisionWindow.ActionRound;
 import io.github.temporalrift.workbench.policy.domain.observation.EntitledObservation;
+import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial;
+import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial.Forecast;
+import io.github.temporalrift.workbench.policy.domain.observation.PlayableSpecial.ReservationOption;
 
 /**
  * Finds the first place a reproduction differs from the saved case. Only accepted commands take part:
@@ -57,8 +62,41 @@ final class DivergenceFinder {
      * recorded with the retired Tapestry boolean matches a reproduction that attaches the mode it meant.
      */
     private static boolean sameObservation(EntitledObservation saved, EntitledObservation again) {
-        return saved.withRules(saved.tableRules().effective())
-                .equals(again.withRules(again.tableRules().effective()));
+        var current = again.withRules(again.tableRules().effective());
+        if (saved.window() instanceof ActionRound original
+                && original.specials().stream()
+                        .map(PlayableSpecial::forecast)
+                        .anyMatch(f -> f != null && f.singleTargetRecording())
+                && current.window() instanceof ActionRound round) {
+            var offers =
+                    round.specials().stream().map(DivergenceFinder::asRecorded).toList();
+            var window = new ActionRound(round.era(), round.round(), round.hand(), round.cards(), offers);
+            current = new EntitledObservation(
+                    current.seatIndex(),
+                    current.faction(),
+                    current.events(),
+                    current.otherPlayerIds(),
+                    window,
+                    current.board(),
+                    current.rules());
+        }
+        return saved.withRules(saved.tableRules().effective()).equals(current);
+    }
+
+    /** Compare only the choice visible in a single-target recording. Full recordings retain strict equality. */
+    private static PlayableSpecial asRecorded(PlayableSpecial offer) {
+        var forecast = offer.forecast();
+        if (forecast == null || forecast.singleTargetRecording()) {
+            return offer;
+        }
+        var target = forecast.reservations().stream()
+                .max(Comparator.comparingInt(ReservationOption::printedWeight))
+                .map(o -> new ReservationOption(o.catalogEventId(), o.outcomeIndex(), null))
+                .stream()
+                .toList();
+        var recorded =
+                new Forecast(forecast.preview(), !forecast.preview() && forecast.previewOnly(), false, target, true);
+        return new PlayableSpecial(offer.action(), offer.shape(), offer.unavailableReason(), recorded);
     }
 
     private static Optional<Divergence> ending(int step, CaseResult expected, CaseResult actual) {
